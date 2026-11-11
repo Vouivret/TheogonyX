@@ -85,17 +85,17 @@ public sealed class BuildingView
         // 建て増しの枠では、廃墟と建物の足元が同じ高さになる。Y ソートで同じ高さなら先に足したものが後ろになるので、廃墟を先に足す
         foreach (var ruin in ruins)
         {
-            AddSprite($"Ruin{ruin.Id}", _ruinTexture, ruin.Column, ruin.Row, shadow: false);
+            AddSprite(-1 - ruin.Id, $"Ruin{ruin.Id}", _ruinTexture, ruin.Column, ruin.Row, shadow: false);
         }
         foreach (var building in buildings)
         {
             var overbuilt = building.Type.IsHouse() && ruins.Any(ruin => ruin.Column == building.Column && ruin.Row == building.Row);
-            AddSprite($"Building{building.Id}", overbuilt ? _overbuiltHouseTexture : _textures[building.Type], building.Column, building.Row, shadow: true);
+            AddSprite(building.Id, $"Building{building.Id}", overbuilt ? _overbuiltHouseTexture : _textures[building.Type], building.Column, building.Row, shadow: true);
         }
         _shownIds = ids;
     }
 
-    private void AddSprite(string name, Texture2D texture, int column, int row, bool shadow)
+    private void AddSprite(int id, string name, Texture2D texture, int column, int row, bool shadow)
     {
         var sprite = new Sprite2D
         {
@@ -106,6 +106,11 @@ public sealed class BuildingView
             Position = FootPosition(_terrainOrigin, column, row),
             LightMask = 1 | SpriteLighting.LitMask,
         };
+        // 見た目のばらつき（plan/feat-settlement-growth.md 段 S0）。建物の ID から決まるので、同じ建物はいつも同じ見た目になる
+        var look = BuildingLook.For(id);
+        sprite.FlipH = look.FlipH;
+        sprite.Position += new Vector2(look.OffsetX, look.OffsetY);
+        sprite.Modulate = new Color(look.Red, look.Green, look.Blue);
         if (shadow)
         {
             SpriteLighting.AddShadow(sprite, texture.GetWidth(), Vector2.Zero, _lightingSettings);

@@ -434,7 +434,6 @@ public class SaveDataTests
     [InlineData("{ \"tech\": 0.25, \"culture\": 0.1, \"techStage\": 1, \"cultureStage\": 0 },", "", "invalid_civilization")] // 地域が 7 個
     [InlineData("\"type\": \"WORKSHOP\"", "\"type\": \"CASTLE\"", "invalid_civilization")]
     [InlineData("\"column\": 6", "\"column\": 8", "invalid_civilization")] // 地域 3 の外
-    [InlineData("\"row\": 2", "\"row\": 3", "invalid_civilization")] // 枠の左上ではない
     [InlineData("\"row\": 2", "\"row\": 8", "invalid_civilization")] // 2 × 2 が地表からはみ出す
     [InlineData("\"id\": 0", "\"id\": 4", "invalid_civilization")] // 次の ID 以上
     [InlineData("\"id\": 1", "\"id\": 0", "invalid_civilization")] // 建物と廃墟で ID が重なる

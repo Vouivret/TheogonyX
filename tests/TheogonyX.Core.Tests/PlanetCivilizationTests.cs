@@ -44,7 +44,7 @@ public class PlanetCivilizationTests
 
     [Fact]
     [Trait("TS", "TS-regional-environment-011")]
-    public void AdvanceYear_建物は陸の建てられる2x2の枠だけに建ち_枠は地域の中に収まる()
+    public void AdvanceYear_建物は陸の建てられる2x2のタイルだけに建ち_足元は地域の中に収まる()
     {
         var world = Make(1);
         var tiles = PlanetTiles.Classify(world, TestRules.Terrain.Anomalies);
@@ -54,14 +54,32 @@ public class PlanetCivilizationTests
         Assert.NotEmpty(civilization.Buildings);
         foreach (var building in civilization.Buildings)
         {
-            Assert.Equal(0, building.Column % 2);
-            Assert.Equal(0, building.Row % 2);
             Assert.Equal(building.Region, world.RegionAt(building.Column, building.Row));
             Assert.Equal(building.Region, world.RegionAt(building.Column + 1, building.Row + 1));
             foreach (var (dx, dy) in new[] { (0, 0), (1, 0), (0, 1), (1, 1) })
             {
                 Assert.True(tiles[building.Column + dx, building.Row + dy] is TileType.Grassland or TileType.Jungle);
             }
+        }
+    }
+
+    [Fact]
+    public void AdvanceYear_建物の置き場所は枠に縛られず_足元は重ならず_同じ入力で同じ結果()
+    {
+        var world = Make(1);
+        var tiles = PlanetTiles.Classify(world, TestRules.Terrain.Anomalies);
+
+        var first = Run(world, tiles, 200, seed: 1);
+        var second = Run(Make(1), tiles, 200, seed: 1); // Run は年を進めるので、作り直した星で 2 回目を走らせる
+
+        var positions = first.Buildings.Select(building => (building.Column, building.Row)).ToList();
+        Assert.Equal(second.Buildings.Select(building => (building.Column, building.Row)), positions);
+        Assert.Contains(positions, position => position.Column % 2 == 1 || position.Row % 2 == 1);
+        foreach (var building in first.Buildings)
+        {
+            Assert.DoesNotContain(
+                first.Buildings,
+                other => other.Id != building.Id && Math.Abs(other.Column - building.Column) < 2 && Math.Abs(other.Row - building.Row) < 2);
         }
     }
 

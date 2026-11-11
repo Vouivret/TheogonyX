@@ -130,7 +130,7 @@ public class CivilizationSimulatorTests
 
         var building = Assert.Single(civilization.Buildings);
         Assert.Equal(new Building(0, BuildingType.Workshop, 6, 12, building.Row, building.CollapseYear), building);
-        Assert.Contains(building.Row, new[] { 0, 2, 4, 6 });
+        Assert.InRange(building.Row, 0, 7); // 地域の中に収まる 2 × 2（地表の高さ 9 マス）
         Assert.InRange(building.CollapseYear, 201, 401); // 年 1 に建ち、寿命は 200〜400 年
         Assert.Equal(1, civilization.Regions[6].TechStage);
         Assert.Equal(1, civilization.NextBuildingId);
@@ -157,9 +157,9 @@ public class CivilizationSimulatorTests
 
     [Fact]
     [Trait("TS", "TS-emergent-progression-008")]
-    public void AdvanceYear_湖のある地域_水場にかかる枠には建たない()
+    public void AdvanceYear_湖のある地域_水場にかかる位置には建たない()
     {
-        // 地域 5（列 10・11）は、行 3〜5 が水場。建てられる枠は行 0 と行 6 だけ
+        // 地域 5（列 10・11）は、行 3〜5 が水場。水場にかからない 2 × 2 は、行 0・1・6・7 から始まるものだけ
         for (var year = 1; year <= 20; year++)
         {
             var world = GrasslandWorld();
@@ -167,7 +167,7 @@ public class CivilizationSimulatorTests
 
             var civilization = Advance(world, [], WithRegion(5, new RegionCivilization(0.195, 0, 0, 0)), TestRules.TerrainWithLake);
 
-            Assert.Contains(Assert.Single(civilization.Buildings).Row, new[] { 0, 6 });
+            Assert.Contains(Assert.Single(civilization.Buildings).Row, new[] { 0, 1, 6, 7 });
         }
     }
 

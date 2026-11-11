@@ -144,7 +144,7 @@ public static class PlanetCivilizationSimulator
         civilization.Buildings.Count(building => building.Region == region && building.Type == type);
 
     /// <summary>
-    /// 地域ごとに、住人が住みつける（海の地域でなく、建てられる 2 × 2 の枠が 1 つ以上ある）か。山・氷河だけの地域は false。
+    /// 地域ごとに、住人が住みつける（海の地域でなく、建てられる 2 × 2 のタイルが 1 つ以上ある）か。山・氷河だけの地域は false。
     /// </summary>
     public static bool[] Settleable(RegionalWorld world, TileType[,] tiles, CivilizationRules rules)
     {
@@ -160,9 +160,9 @@ public static class PlanetCivilizationSimulator
                 continue;
             }
             var (firstColumn, firstRow) = FirstTile(world, region);
-            for (var column = firstColumn; column < firstColumn + world.RegionSize && !result[region]; column += 2)
+            for (var column = firstColumn; column + 1 < firstColumn + world.RegionSize && !result[region]; column++)
             {
-                for (var row = firstRow; row < firstRow + world.RegionSize && !result[region]; row += 2)
+                for (var row = firstRow; row + 1 < firstRow + world.RegionSize && !result[region]; row++)
                 {
                     result[region] = layout.IsBuildable(tiles[column, row]) && layout.IsBuildable(tiles[column + 1, row])
                         && layout.IsBuildable(tiles[column, row + 1]) && layout.IsBuildable(tiles[column + 1, row + 1]);

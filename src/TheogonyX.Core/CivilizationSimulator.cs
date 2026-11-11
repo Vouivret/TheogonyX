@@ -128,21 +128,32 @@ public static class CivilizationSimulator
     private static int CountStanding(Civilization civilization, int region, BuildingType type) =>
         civilization.Buildings.Count(building => building.Region == region && building.Type == type);
 
-    // 地域の 2 × 2 の枠のうち、建物が無く、4 マスとも草地（水場・異常のタイルでない）の枠から乱数で選んで建てる。
-    // 廃墟のある枠（建て増し）を先に選び、無ければ空いている枠から選ぶ。寿命も同じ乱数で決める。住人が家を建てるのにも使う
+    // 地域の中の、4 マスとも建てられるタイルの 2 × 2（左上を 1 マスずつずらした全ての位置）から、乱数で選んで建てる。
+    // ほかの建物・廃墟の足元と重なる位置は除く（廃墟と足元がちょうど同じ位置だけは建て増しの候補）。
+    // 廃墟のある位置（建て増し）を先に選び、無ければ空いている位置から選ぶ。地域に建物が既にあるときは、近い位置を選ばれやすくする。
+    // 寿命も同じ乱数で決める。住人が家を建てるのにも使う（docs/domain/emergent-progression.md、plan/feat-settlement-growth.md 段 S2）
     internal static bool TryBuild(
         Civilization civilization, TileType[,] tiles, int region, BuildingType type, int year, CivilizationRules rules, Func<Random> random)
     {
         var (first, top, width, height) = rules.Layout.TileRect(region, rules.Rows);
         var ruined = new List<(int Column, int Row)>();
         var free = new List<(int Column, int Row)>();
-        for (var column = first; column < first + width; column += 2)
+        for (var column = first; column + 1 < first + width; column++)
         {
-            for (var row = top; row + 1 < top + height; row += 2)
+            for (var row = top; row + 1 < top + height; row++)
             {
-                if (IsBuildable(tiles, column, row, rules.Layout) && !civilization.HasBuildingAt(column, row))
+                if (!IsBuildable(tiles, column, row, rules.Layout) || civilization.HasBuildingAt(column, row)
+                    || civilization.Buildings.Any(building => Overlaps(building.Column, building.Row, column, row)))
                 {
-                    (civilization.RuinAt(column, row) is null ? free : ruined).Add((column, row));
+                    continue;
+                }
+                if (civilization.RuinAt(column, row) is not null)
+                {
+                    ruined.Add((column, row));
+                }
+                else if (!civilization.Ruins.Any(ruin => Overlaps(ruin.Column, ruin.Row, column, row)))
+                {
+                    free.Add((column, row));
                 }
             }
         }
@@ -151,7 +162,7 @@ public static class CivilizationSimulator
         {
             return false;
         }
-        var (c, r) = candidates[random().Next(candidates.Count)];
+        var (c, r) = ruined.Count > 0 ? candidates[random().Next(candidates.Count)] : PickFree(civilization, tiles, region, candidates, rules, random);
         if (ruined.Count > 0)
         {
             StrataTransitions.Next(StrataState.Ruin, StrataTrigger.Overbuild);
@@ -160,6 +171,56 @@ public static class CivilizationSimulator
         civilization.AddBuilding(type, region, c, r, year + lifespan);
         return true;
     }
+
+    // TODO(AI_UNSURE): 寄り集まりの重み（4 倍）と近さ（左上の位置が 4 マス以内）は仮の値。仕様書に無いので、データ定義へ移して人間が決める
+    private const int NearTiles = 4;
+    private const int NearWeight = 4;
+    private const int SeaNearTiles = 3;
+
+    // 地域に建物が既にあれば、近い位置ほど選ばれやすい。最初の 1 軒は、水際に近い位置があればそれだけから選ぶ
+    private static (int Column, int Row) PickFree(
+        Civilization civilization, TileType[,] tiles, int region, List<(int Column, int Row)> candidates, CivilizationRules rules, Func<Random> random)
+    {
+        var standing = civilization.Buildings.Where(building => building.Region == region).ToList();
+        if (standing.Count == 0)
+        {
+            var coastal = candidates.Where(position => NearWater(tiles, position.Column, position.Row)).ToList();
+            var pool = coastal.Count > 0 ? coastal : candidates;
+            return pool[random().Next(pool.Count)];
+        }
+        int Weight((int Column, int Row) position) =>
+            standing.Any(building => Math.Max(Math.Abs(building.Column - position.Column), Math.Abs(building.Row - position.Row)) <= NearTiles) ? NearWeight : 1;
+        var total = candidates.Sum(Weight);
+        var pick = random().Next(total);
+        foreach (var position in candidates)
+        {
+            pick -= Weight(position);
+            if (pick < 0)
+            {
+                return position;
+            }
+        }
+        return candidates[^1];
+    }
+
+    private static bool NearWater(TileType[,] tiles, int column, int row)
+    {
+        for (var c = Math.Max(0, column - SeaNearTiles); c <= Math.Min(tiles.GetLength(0) - 1, column + 1 + SeaNearTiles); c++)
+        {
+            for (var r = Math.Max(0, row - SeaNearTiles); r <= Math.Min(tiles.GetLength(1) - 1, row + 1 + SeaNearTiles); r++)
+            {
+                if (tiles[c, r] == TileType.Water)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // 2 × 2 の足元が重なるか
+    private static bool Overlaps(int column, int row, int otherColumn, int otherRow) =>
+        Math.Abs(column - otherColumn) < 2 && Math.Abs(row - otherRow) < 2;
 
     private static bool IsBuildable(TileType[,] tiles, int column, int row, RegionLayout layout) =>
         layout.IsBuildable(tiles[column, row]) && layout.IsBuildable(tiles[column + 1, row])

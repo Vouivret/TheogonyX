@@ -1096,12 +1096,12 @@ public static class SaveDataSerializer
         return new RegionCivilization(tech, culture, techStage, cultureStage);
     }
 
-    // 地域の中の、2 × 2 の枠の左上のマス
+    // 地域の中に収まる 2 × 2 の左上のマス（枠の偶数の位置とは限らない。plan/feat-settlement-growth.md 段 S2）
     private static bool IsSlot(int column, int row, int region, CivilizationRules rules)
     {
         var offset = column - rules.Regions.FirstColumn(region);
-        return offset >= 0 && offset + 1 < rules.Regions.ColumnsPerRegion && offset % 2 == 0
-            && row >= 0 && row + 1 < rules.Rows && row % 2 == 0;
+        return offset >= 0 && offset + 1 < rules.Regions.ColumnsPerRegion
+            && row >= 0 && row + 1 < rules.Rows;
     }
 
     private static Dogma ReadDogma(JsonElement element, HashSet<string> symbolIds)
