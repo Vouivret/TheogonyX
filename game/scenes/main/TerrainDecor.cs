@@ -17,9 +17,15 @@ public static class TerrainDecor
     private const int RockCount = 3;
     private const int IceCount = 2;
     private const int CactusCount = 2;
+    private const int BushCount = 2;
+    private const int FlowerCount = 3;
+    private const int TuftCount = 2;
+    private const int PebbleCount = 2;
+    private const int DriftCount = 2;
+    private const int SmallBase = ObjectBase + TreeCount + RockCount + IceCount + CactusCount;
 
     /// <summary>飾りの列の数。</summary>
-    public const int Columns = ObjectBase + TreeCount + RockCount + IceCount + CactusCount;
+    public const int Columns = SmallBase + BushCount + FlowerCount + TuftCount + PebbleCount + DriftCount;
 
     /// <summary>飾りの絵を横に並べた 1 枚。</summary>
     public static Image CreateAtlas(int size)
@@ -45,6 +51,26 @@ public static class TerrainDecor
         for (var i = 0; i < CactusCount; i++)
         {
             DrawCactus(image, (ObjectBase + TreeCount + RockCount + IceCount + i) * size, i);
+        }
+        for (var i = 0; i < BushCount; i++)
+        {
+            DrawBush(image, (SmallBase + i) * size, i);
+        }
+        for (var i = 0; i < FlowerCount; i++)
+        {
+            DrawFlowers(image, (SmallBase + BushCount + i) * size, i);
+        }
+        for (var i = 0; i < TuftCount; i++)
+        {
+            DrawTuft(image, (SmallBase + BushCount + FlowerCount + i) * size, i);
+        }
+        for (var i = 0; i < PebbleCount; i++)
+        {
+            DrawPebbles(image, (SmallBase + BushCount + FlowerCount + TuftCount + i) * size, i, "ash", "stone");
+        }
+        for (var i = 0; i < DriftCount; i++)
+        {
+            DrawPebbles(image, (SmallBase + BushCount + FlowerCount + TuftCount + PebbleCount + i) * size, i, "snow", "ice");
         }
         return image;
     }
@@ -74,13 +100,49 @@ public static class TerrainDecor
         }
         var roll = (int)(unchecked((uint)((x * 668265263) ^ (y * 40503) ^ 0x9e3779b9)) % 1000);
         var pick = (int)(unchecked((uint)((x * 374761393) + (y * 668265263))) >> 7) % 4;
+        var bush = SmallBase;
+        var flower = bush + BushCount;
+        var tuft = flower + FlowerCount;
+        var pebble = tuft + TuftCount;
+        var drift = pebble + PebbleCount;
+        var rock = ObjectBase + TreeCount;
+        var ice = rock + RockCount;
+        var cactus = ice + IceCount;
         return type switch
         {
-            TileType.Grassland when roll < 90 => ObjectBase + pick,
-            TileType.Jungle when roll < 420 => ObjectBase + pick,
-            TileType.Scorched when roll < 120 => ObjectBase + TreeCount + (pick % RockCount),
-            TileType.Glacier when roll < 80 => ObjectBase + TreeCount + RockCount + (pick % IceCount),
-            TileType.Desert when roll < 60 => ObjectBase + TreeCount + RockCount + IceCount + (pick % CactusCount),
+            TileType.Grassland => roll switch
+            {
+                < 170 => ObjectBase + pick,
+                < 250 => bush + (pick % BushCount),
+                < 400 => flower + (pick % FlowerCount),
+                < 560 => tuft + (pick % TuftCount),
+                _ => -1,
+            },
+            TileType.Jungle => roll switch
+            {
+                < 620 => ObjectBase + pick,
+                < 740 => bush + (pick % BushCount),
+                < 820 => tuft + (pick % TuftCount),
+                _ => -1,
+            },
+            TileType.Scorched => roll switch
+            {
+                < 200 => rock + (pick % RockCount),
+                < 420 => pebble + (pick % PebbleCount),
+                _ => -1,
+            },
+            TileType.Glacier => roll switch
+            {
+                < 150 => ice + (pick % IceCount),
+                < 330 => drift + (pick % DriftCount),
+                _ => -1,
+            },
+            TileType.Desert => roll switch
+            {
+                < 110 => cactus + (pick % CactusCount),
+                < 300 => pebble + (pick % PebbleCount),
+                _ => -1,
+            },
             _ => -1,
         };
     }
@@ -185,6 +247,56 @@ public static class TerrainDecor
             }
         }
         Shadow(image, originX, 9, 13, 3);
+    }
+
+    private static void DrawBush(Image image, int originX, int variant)
+    {
+        Shadow(image, originX, 8, 12, 4);
+        Disc(image, originX, 7 + variant, 9, 3, GamePalette.Of("forest"));
+        Disc(image, originX, 10 - variant, 10, 2, GamePalette.Of("forest"));
+        Disc(image, originX, 7 + variant, 8, 2, GamePalette.Of("leaf"));
+        Put(image, originX, 6 + variant, 7, GamePalette.Of("grass"));
+        Put(image, originX, 9, 11, GamePalette.Of("deep_forest"));
+    }
+
+    private static void DrawFlowers(Image image, int originX, int variant)
+    {
+        string[] petals = ["red", "sun", "magic"];
+        var rng = new Random(variant + 11);
+        for (var i = 0; i < 6; i++)
+        {
+            var x = 2 + rng.Next(12);
+            var y = 3 + rng.Next(10);
+            Put(image, originX, x, y + 1, GamePalette.Of("leaf"));
+            Put(image, originX, x, y, GamePalette.Of(petals[(variant + i) % petals.Length]));
+        }
+    }
+
+    private static void DrawTuft(Image image, int originX, int variant)
+    {
+        var rng = new Random(variant + 23);
+        for (var i = 0; i < 5; i++)
+        {
+            var x = 2 + rng.Next(12);
+            var y = 4 + rng.Next(9);
+            Put(image, originX, x, y, GamePalette.Of("meadow"));
+            Put(image, originX, x, y + 1, GamePalette.Of("leaf"));
+            Put(image, originX, x + 1, y + 1, GamePalette.Of("forest"));
+        }
+    }
+
+    private static void DrawPebbles(Image image, int originX, int variant, string light, string dark)
+    {
+        var rng = new Random(variant + 37);
+        for (var i = 0; i < 4; i++)
+        {
+            var x = 2 + rng.Next(11);
+            var y = 4 + rng.Next(9);
+            Put(image, originX, x, y, GamePalette.Of(light));
+            Put(image, originX, x + 1, y, GamePalette.Of(light));
+            Put(image, originX, x, y + 1, GamePalette.Of(dark));
+            Put(image, originX, x + 1, y + 1, GamePalette.Of(dark));
+        }
     }
 
     private static void DrawCactus(Image image, int originX, int variant)
