@@ -13,6 +13,7 @@ public sealed class PlanetView
     private readonly TileMapLayer _west;
     private readonly TileMapLayer _east;
     private readonly PlanetMap _map;
+    private readonly TileMapLayer[] _decor;
     private TileType[,]? _drawn;
 
     /// <param name="terrain">地表の本体。左右の絵は、これと同じタイルセットで、この両隣に置く。</param>
@@ -26,6 +27,7 @@ public sealed class PlanetView
         Bounds = new Rect2(terrain.Position, new Vector2(width, tiles.GetLength(1) * size));
         _west = AddCopy(terrain, "PlanetWest", new Vector2(-width, 0));
         _east = AddCopy(terrain, "PlanetEast", new Vector2(width, 0));
+        _decor = [AddDecor(terrain, "DecorWest", new Vector2(-width, 0)), AddDecor(terrain, "DecorMain", Vector2.Zero), AddDecor(terrain, "DecorEast", new Vector2(width, 0))];
         _map = new PlanetMap(terrain.GetParent(), terrain.Position, world);
         Redraw(tiles);
     }
@@ -39,6 +41,10 @@ public sealed class PlanetView
         _terrain.Visible = !star;
         _west.Visible = !star;
         _east.Visible = !star;
+        foreach (var layer in _decor)
+        {
+            layer.Visible = !star;
+        }
         _map.SetVisible(star, _drawn!);
     }
 
@@ -51,6 +57,7 @@ public sealed class PlanetView
     /// <summary>左右の絵を描き直す（前に描いたものと違うマスだけ）。</summary>
     public void Redraw(TileType[,] tiles)
     {
+        var changed = false;
         for (var x = 0; x < tiles.GetLength(0); x++)
         {
             for (var y = 0; y < tiles.GetLength(1); y++)
@@ -59,6 +66,7 @@ public sealed class PlanetView
                 {
                     continue;
                 }
+                changed = true;
                 var cell = new Vector2I(x, y);
                 var atlas = new Vector2I(((int)tiles[x, y] * TerrainArt.Variants) + TerrainArt.VariantAt(x, y), 0);
                 _west.SetCell(cell, 0, atlas);
@@ -66,7 +74,58 @@ public sealed class PlanetView
             }
         }
         _drawn = tiles;
+        if (changed)
+        {
+            RedrawDecor(tiles);
+        }
         _map.Invalidate(tiles);
+    }
+
+    // 水際・木・岩などの飾りは、隣のマスで決まるので、種別が変わったときに全マスを描き直す
+    private void RedrawDecor(TileType[,] tiles)
+    {
+        for (var x = 0; x < tiles.GetLength(0); x++)
+        {
+            for (var y = 0; y < tiles.GetLength(1); y++)
+            {
+                var column = TerrainDecor.ColumnAt(tiles, x, y);
+                foreach (var layer in _decor)
+                {
+                    if (column < 0)
+                    {
+                        layer.EraseCell(new Vector2I(x, y));
+                    }
+                    else
+                    {
+                        layer.SetCell(new Vector2I(x, y), 0, new Vector2I(column, 0));
+                    }
+                }
+            }
+        }
+    }
+
+    private static TileMapLayer AddDecor(TileMapLayer terrain, string name, Vector2 offset)
+    {
+        var source = new TileSetAtlasSource
+        {
+            Texture = ImageTexture.CreateFromImage(TerrainDecor.CreateAtlas(WorldScreen.TileSize)),
+            TextureRegionSize = new Vector2I(WorldScreen.TileSize, WorldScreen.TileSize),
+        };
+        var tileSet = new TileSet { TileSize = new Vector2I(WorldScreen.TileSize, WorldScreen.TileSize) };
+        tileSet.AddSource(source, 0);
+        for (var column = 0; column < TerrainDecor.Columns; column++)
+        {
+            source.CreateTile(new Vector2I(column, 0));
+        }
+        var layer = new TileMapLayer
+        {
+            Name = name,
+            TileSet = tileSet,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            Position = terrain.Position + offset,
+        };
+        terrain.GetParent().AddChild(layer);
+        return layer;
     }
 
     private static TileMapLayer AddCopy(TileMapLayer terrain, string name, Vector2 offset)
