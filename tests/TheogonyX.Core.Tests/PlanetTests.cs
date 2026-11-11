@@ -316,4 +316,48 @@ public class PlanetTests
         }
         return [.. list];
     }
+
+    [Theory]
+    [Trait("TS", "TS-regional-environment-002")]
+    [InlineData(1)]
+    [InlineData(7)]
+    [InlineData(2026)]
+    public void Generate_タイルの標高_東西の端でつながり_沿岸の海岸線はまっすぐでない(int seed)
+    {
+        var world = Make(seed);
+
+        // 東西の輪: 列 0 と列 191 の標高の差は、列 0 と列 1 の差と同じ程度（段差で切れていない）
+        var seam = 0L;
+        var inner = 0L;
+        for (var y = 0; y < world.Height; y++)
+        {
+            seam += Math.Abs(world.ElevationAt(0, y) - world.ElevationAt(world.Width - 1, y));
+            inner += Math.Abs(world.ElevationAt(0, y) - world.ElevationAt(1, y));
+        }
+        Assert.True(seam <= inner * 3 + world.Height * 200L, $"継ぎ目の差 {seam} が内側の差 {inner} に比べて大きい");
+
+        // 沿岸の地域に、海と陸の両方のタイルがあり、海陸の境が地域の端から同じ幅の帯でない
+        var coastRegions = Enumerable.Range(0, world.Grid.Count).Where(r => world.Terrain[r] == BaseTerrain.Coast).ToList();
+        Assert.NotEmpty(coastRegions);
+        var ragged = false;
+        foreach (var region in coastRegions)
+        {
+            var ox = world.Grid.ColumnOf(region) * world.RegionSize;
+            var oy = world.Grid.BandOf(region) * world.RegionSize;
+            var sea = 0;
+            var landTiles = 0;
+            var rowSeaCounts = new HashSet<int>();
+            for (var ly = 0; ly < world.RegionSize; ly++)
+            {
+                var rowSea = 0;
+                for (var lx = 0; lx < world.RegionSize; lx++)
+                {
+                    if (world.IsLandAt(ox + lx, oy + ly)) { landTiles++; } else { sea++; rowSea++; }
+                }
+                rowSeaCounts.Add(rowSea);
+            }
+            ragged |= rowSeaCounts.Count > 1;
+        }
+        Assert.True(ragged);
+    }
 }

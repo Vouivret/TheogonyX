@@ -9,20 +9,37 @@ namespace TheogonyX.Scenes.Main;
 /// </summary>
 public sealed class PlanetView
 {
+    private readonly TileMapLayer _terrain;
     private readonly TileMapLayer _west;
     private readonly TileMapLayer _east;
+    private readonly PlanetMap _map;
     private TileType[,]? _drawn;
 
     /// <param name="terrain">地表の本体。左右の絵は、これと同じタイルセットで、この両隣に置く。</param>
     /// <param name="tiles">最初のタイルの種別。星の大きさ（列 × 行）を決める。</param>
-    public PlanetView(TileMapLayer terrain, TileType[,] tiles)
+    /// <param name="world">星の標高と地域の値（星の視点の地図の絵に使う）。</param>
+    public PlanetView(TileMapLayer terrain, TileType[,] tiles, RegionalWorld world)
     {
+        _terrain = terrain;
         var size = WorldScreen.TileSize;
         var width = tiles.GetLength(0) * size;
         Bounds = new Rect2(terrain.Position, new Vector2(width, tiles.GetLength(1) * size));
         _west = AddCopy(terrain, "PlanetWest", new Vector2(-width, 0));
         _east = AddCopy(terrain, "PlanetEast", new Vector2(width, 0));
+        _map = new PlanetMap(terrain.GetParent(), terrain.Position, world);
         Redraw(tiles);
+    }
+
+    /// <summary>いちばん引いた段の地球儀を作る（星の地図の絵を球に貼る）。</summary>
+    public GlobeView CreateGlobe(Control container) => new(container, _map.Texture, _map.CloudNoise);
+
+    /// <summary>星の視点なら、タイルの絵をやめて星全体の地図の絵を出す（plan/feat-planet-look.md 段 B）。</summary>
+    public void SetStarView(bool star)
+    {
+        _terrain.Visible = !star;
+        _west.Visible = !star;
+        _east.Visible = !star;
+        _map.SetVisible(star, _drawn!);
     }
 
     /// <summary>星の地表の範囲（世界の px。本体の 1 枚）。</summary>
@@ -49,6 +66,7 @@ public sealed class PlanetView
             }
         }
         _drawn = tiles;
+        _map.Invalidate(tiles);
     }
 
     private static TileMapLayer AddCopy(TileMapLayer terrain, string name, Vector2 offset)

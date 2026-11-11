@@ -38,6 +38,10 @@ namespace TheogonyX.Core;
 /// <param name="SeaForestOffset">海の森林量の補正。</param>
 /// <param name="SmoothRate">隣の地域の平均へ近づける割合（1 年あたり）。</param>
 /// <param name="ZeroInfluenceDistance">ドグマの効き目が 0 になる、予言者の地域からの距離。</param>
+/// <param name="NoiseCell">タイルの地形のノイズの、いちばん粗い層の格子の間隔（タイル）。</param>
+/// <param name="NoiseOctaves">ノイズの層の数。</param>
+/// <param name="CoastNoiseWidth">沿岸の海岸線が、CoastSeaWidth から前後にゆれる幅（タイル）。</param>
+/// <param name="ShelfTiles">海の標高が、陸から離れて深くなりきるまでのタイルの数。</param>
 public sealed record PlanetRules(
     int Columns,
     int Bands,
@@ -73,7 +77,11 @@ public sealed record PlanetRules(
     float ForestForestOffset,
     float SeaForestOffset,
     float SmoothRate,
-    int ZeroInfluenceDistance)
+    int ZeroInfluenceDistance,
+    int NoiseCell = 8,
+    int NoiseOctaves = 3,
+    int CoastNoiseWidth = 2,
+    int ShelfTiles = 12)
 {
     /// <summary>地域の数。</summary>
     public int RegionCount => Columns * Bands;
@@ -105,6 +113,10 @@ public sealed record PlanetRules(
         Require(BandTemperatureOffsets is not null && BandTemperatureOffsets.Count == Bands, "段ごとの気温の補正の数が段の数と違う");
         Require(SmoothRate is >= 0 and <= 1, "ならす速さが範囲外");
         Require(ZeroInfluenceDistance >= 1, "ドグマの効き目の距離が範囲外");
+        Require(NoiseOctaves >= 1 && NoiseCell >= 1 && NoiseCell % (1 << (NoiseOctaves - 1)) == 0, "ノイズの格子が範囲外");
+        Require(Columns * RegionSize % (NoiseCell * 2) == 0, "東西のタイルの数がノイズの格子で割り切れない");
+        Require(CoastNoiseWidth >= 0 && CoastNoiseWidth < CoastSeaWidth && CoastSeaWidth + CoastNoiseWidth < RegionSize / 2, "海岸線のゆれが範囲外");
+        Require(ShelfTiles >= 1, "大陸棚の幅が範囲外");
     }
 
     private static void Require(bool condition, string message)

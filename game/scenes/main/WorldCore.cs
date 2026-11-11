@@ -146,11 +146,12 @@ public partial class WorldCore : Node2D
         _ambience = new AmbienceView(this, timeControl, ambienceRules, prophetSettings, campfireSettings, lightingSettings, civilizationRules);
         _sky = new SkyView(this, _ambience, civilizationRules, seed);
         var terrainNode = GetNode<TileMapLayer>("%Terrain");
-        var planet = new PlanetView(terrainNode, timeControl.Tiles!);
+        var planet = new PlanetView(terrainNode, timeControl.Tiles!, timeControl.Planet!);
         _screen.TerrainDrawn += planet.Redraw;
         var startRect = layout.TileRect(timeControl.Prophet!.Region, 0);
         var startFoot = terrainNode.Position + (new Vector2(startRect.Column + (startRect.Width / 2f), startRect.Row) * WorldScreen.TileSize);
         _camera = new CameraView(this, cameraSettings, planet, startFoot);
+        _camera.Globe = planet.CreateGlobe(GetNode<Control>("WorldView"));
         _layout = new HudLayout(this);
         _buildings = new BuildingView(this, timeControl, lightingSettings);
         _screen.TerrainDrawn += _buildings.Refresh;
@@ -177,6 +178,7 @@ public partial class WorldCore : Node2D
             _residents.SetOpacity(viewLevel == CameraViewLevel.Star ? 0f : 1f);
             _crowd.SetOpacity(viewLevel == CameraViewLevel.Star ? 1f : 0f);
             _residents.SetLifeView(viewLevel == CameraViewLevel.Life);
+            planet.SetStarView(viewLevel == CameraViewLevel.Star);
         };
         _camera.LevelChanged += level;
         level(_camera.Level);

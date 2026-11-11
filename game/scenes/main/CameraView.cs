@@ -36,8 +36,14 @@ public sealed class CameraView
 
     private bool _dragging;
 
+    // この倍率より引くと、平らな地図でなく地球儀を出す（rules.json の zoomSteps の最初の段）
+    private const double GlobeBelowZoom = 0.125;
+
     /// <summary>視点の段（星・街・暮らし）が変わったとき。</summary>
     public event System.Action<CameraViewLevel>? LevelChanged;
+
+    /// <summary>地球儀（いちばん引いた段）。つないだら、引いたときに出し、経度を合わせる。</summary>
+    public GlobeView? Globe { get; set; }
 
     /// <summary>今の視点の段。</summary>
     public CameraViewLevel Level => CameraZoom.LevelOf(_zoom);
@@ -120,6 +126,7 @@ public sealed class CameraView
         _centerY = CameraZoom.ZoomAround(_centerY, anchorOffset.Y, _zoom, next);
         _zoom = next;
         Apply();
+        Globe?.SetActive(_zoom < GlobeBelowZoom);
         _focusElapsed = 0;
         SetBlock(FocusSteps[0].Block);
         if (Level != before)
@@ -165,5 +172,6 @@ public sealed class CameraView
         var y = CameraZoom.SnapCenter(_centerY, _zoom);
         _camera.Position = new Vector2((float)x, (float)y);
         _camera.Zoom = new Vector2((float)_zoom, (float)_zoom);
+        Globe?.SetLongitude((_centerX - _bounds.Position.X) / _circumference);
     }
 }

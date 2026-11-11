@@ -57,7 +57,7 @@ public static class PlanetGenerator
             }
         }
 
-        var (elevation, isLand) = BuildTiles(rules, grid, terrain, random);
+        var (elevation, isLand) = BuildTiles(rules, grid, terrain, seed);
         PlaceTileIslands(rules, grid, terrain, boundary, elevation, isLand, random);
         Smooth(rules, grid.Columns * rules.RegionSize, grid.Bands * rules.RegionSize, elevation, isLand);
 
@@ -178,13 +178,20 @@ public static class PlanetGenerator
         _ => rules.MountainLand,
     };
 
-    private static (int[] Elevation, bool[] Land) BuildTiles(PlanetRules rules, PlanetGrid grid, BaseTerrain[] terrain, Random random)
+    // つながった地形（plan/feat-planet-look.md 段 A）: タイルの標高をノイズで決める。
+    // 沿岸の海岸線はノイズでゆらし、山岳の地域は尾根のノイズで山脈にし、海は陸から離れるほど深くする。地域の土台の地形と海陸は変えない。
+    private static (int[] Elevation, bool[] Land) BuildTiles(PlanetRules rules, PlanetGrid grid, BaseTerrain[] terrain, int seed)
     {
         var size = rules.RegionSize;
         var width = grid.Columns * size;
         var height = grid.Bands * size;
+        var noiseRandom = new Random(unchecked(seed * 31 + 7919));
+        var hills = new TileNoise(noiseRandom, width, height, rules.NoiseCell, rules.NoiseOctaves);
+        var coastline = new TileNoise(noiseRandom, width, height, rules.NoiseCell, rules.NoiseOctaves);
+        var ridges = new TileNoise(noiseRandom, width, height, rules.NoiseCell * 2, rules.NoiseOctaves);
         var elevation = new int[width * height];
         var land = new bool[width * height];
+        var regionOf = new int[width * height];
         for (var region = 0; region < grid.Count; region++)
         {
             var originX = grid.ColumnOf(region) * size;
@@ -193,23 +200,42 @@ public static class PlanetGenerator
             {
                 for (var lx = 0; lx < size; lx++)
                 {
-                    var sea = terrain[region] == BaseTerrain.Sea || (terrain[region] == BaseTerrain.Coast && IsCoastSea(rules, grid, terrain, region, lx, ly));
                     var index = (originY + ly) * width + originX + lx;
+                    regionOf[index] = region;
+                    var threshold = rules.CoastSeaWidth + (coastline.Sample(originX + lx + 0.5f, originY + ly + 0.5f) - 0.5f) * 2f * rules.CoastNoiseWidth;
+                    var sea = terrain[region] == BaseTerrain.Sea || (terrain[region] == BaseTerrain.Coast && IsCoastSea(rules, grid, terrain, region, lx, ly, threshold));
                     land[index] = !sea;
-                    elevation[index] = terrain[region] == BaseTerrain.Sea
-                        ? rules.DeepSea.Pick(random)
-                        : sea ? rules.ShallowSea.Pick(random) : LandRange(rules, terrain[region]).Pick(random);
                 }
+            }
+        }
+
+        var distance = DistanceFromLand(width, height, land);
+        for (var index = 0; index < elevation.Length; index++)
+        {
+            var x = index % width + 0.5f;
+            var y = index / width + 0.5f;
+            var region = regionOf[index];
+            if (land[index])
+            {
+                var t = terrain[region] == BaseTerrain.Mountain ? ridges.Ridge(x, y) : hills.Sample(x, y);
+                elevation[index] = Lerp(LandRange(rules, terrain[region]), t);
+            }
+            else
+            {
+                var depth = Math.Min(1f, distance[index] / (float)rules.ShelfTiles) * (0.6f + 0.4f * hills.Sample(x, y));
+                var range = terrain[region] == BaseTerrain.Sea ? rules.DeepSea : rules.ShallowSea;
+                elevation[index] = Math.Clamp(rules.ShallowSea.Max + (int)MathF.Round(depth * (rules.DeepSea.Min - rules.ShallowSea.Max)), range.Min, range.Max);
             }
         }
         return (elevation, land);
     }
 
-    // 沿岸の地域のタイルが、海の隣の向きの端から CoastSeaWidth 以内なら海にする（斜めの隣の海は角のタイル）
-    private static bool IsCoastSea(PlanetRules rules, PlanetGrid grid, BaseTerrain[] terrain, int region, int lx, int ly)
+    private static int Lerp(IntRange range, float t) => Math.Clamp(range.Min + (int)MathF.Round(t * (range.Max - range.Min)), range.Min, range.Max);
+
+    // 沿岸の地域のタイルが、海の隣の向きの端から threshold 未満なら海にする（斜めの隣の海は角のタイル）
+    private static bool IsCoastSea(PlanetRules rules, PlanetGrid grid, BaseTerrain[] terrain, int region, int lx, int ly, float threshold)
     {
         var size = rules.RegionSize;
-        var width = rules.CoastSeaWidth;
         for (var dy = -1; dy <= 1; dy++)
         {
             for (var dx = -1; dx <= 1; dx++)
@@ -218,9 +244,9 @@ public static class PlanetGenerator
                 {
                     continue;
                 }
-                var inX = dx == 0 || (dx < 0 ? lx < width : lx >= size - width);
-                var inY = dy == 0 || (dy < 0 ? ly < width : ly >= size - width);
-                if (inX && inY)
+                var edgeX = dx == 0 ? 0 : (dx < 0 ? lx : size - 1 - lx);
+                var edgeY = dy == 0 ? 0 : (dy < 0 ? ly : size - 1 - ly);
+                if (Math.Max(edgeX, edgeY) < threshold)
                 {
                     return true;
                 }
