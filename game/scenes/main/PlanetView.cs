@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using TheogonyX.Core;
 
@@ -14,6 +15,7 @@ public sealed class PlanetView
     private readonly TileMapLayer _east;
     private readonly PlanetMap _map;
     private readonly TileMapLayer[] _decor;
+    private readonly TileMapLayer[] _blend;
     private TileType[,]? _drawn;
 
     /// <param name="terrain">地表の本体。左右の絵は、これと同じタイルセットで、この両隣に置く。</param>
@@ -27,6 +29,7 @@ public sealed class PlanetView
         Bounds = new Rect2(terrain.Position, new Vector2(width, tiles.GetLength(1) * size));
         _west = AddCopy(terrain, "PlanetWest", new Vector2(-width, 0));
         _east = AddCopy(terrain, "PlanetEast", new Vector2(width, 0));
+        _blend = [AddLayer(terrain, "BlendWest", new Vector2(-width, 0), TerrainBlend.CreateAtlas(size), TerrainBlend.Columns), AddLayer(terrain, "BlendMain", Vector2.Zero, TerrainBlend.CreateAtlas(size), TerrainBlend.Columns), AddLayer(terrain, "BlendEast", new Vector2(width, 0), TerrainBlend.CreateAtlas(size), TerrainBlend.Columns)];
         _decor = [AddDecor(terrain, "DecorWest", new Vector2(-width, 0)), AddDecor(terrain, "DecorMain", Vector2.Zero), AddDecor(terrain, "DecorEast", new Vector2(width, 0))];
         _map = new PlanetMap(terrain.GetParent(), terrain.Position, world);
         Redraw(tiles);
@@ -41,7 +44,7 @@ public sealed class PlanetView
         _terrain.Visible = !star;
         _west.Visible = !star;
         _east.Visible = !star;
-        foreach (var layer in _decor)
+        foreach (var layer in _blend.Concat(_decor))
         {
             layer.Visible = !star;
         }
@@ -88,6 +91,18 @@ public sealed class PlanetView
         {
             for (var y = 0; y < tiles.GetLength(1); y++)
             {
+                var blend = TerrainBlend.ColumnAt(tiles, x, y);
+                foreach (var layer in _blend)
+                {
+                    if (blend < 0)
+                    {
+                        layer.EraseCell(new Vector2I(x, y));
+                    }
+                    else
+                    {
+                        layer.SetCell(new Vector2I(x, y), 0, new Vector2I(blend, 0));
+                    }
+                }
                 var column = TerrainDecor.ColumnAt(tiles, x, y);
                 foreach (var layer in _decor)
                 {
@@ -104,16 +119,19 @@ public sealed class PlanetView
         }
     }
 
-    private static TileMapLayer AddDecor(TileMapLayer terrain, string name, Vector2 offset)
+    private static TileMapLayer AddDecor(TileMapLayer terrain, string name, Vector2 offset) =>
+        AddLayer(terrain, name, offset, TerrainDecor.CreateAtlas(WorldScreen.TileSize), TerrainDecor.Columns);
+
+    private static TileMapLayer AddLayer(TileMapLayer terrain, string name, Vector2 offset, Image atlas, int columns)
     {
         var source = new TileSetAtlasSource
         {
-            Texture = ImageTexture.CreateFromImage(TerrainDecor.CreateAtlas(WorldScreen.TileSize)),
+            Texture = ImageTexture.CreateFromImage(atlas),
             TextureRegionSize = new Vector2I(WorldScreen.TileSize, WorldScreen.TileSize),
         };
         var tileSet = new TileSet { TileSize = new Vector2I(WorldScreen.TileSize, WorldScreen.TileSize) };
         tileSet.AddSource(source, 0);
-        for (var column = 0; column < TerrainDecor.Columns; column++)
+        for (var column = 0; column < columns; column++)
         {
             source.CreateTile(new Vector2I(column, 0));
         }

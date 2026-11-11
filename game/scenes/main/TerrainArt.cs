@@ -13,6 +13,9 @@ namespace TheogonyX.Scenes.Main;
 /// </summary>
 public static class TerrainArt
 {
+    /// <summary>タイル種別の地の色の、パレットの名前。</summary>
+    public static string BaseColorName(TileType type) => BaseColors[type];
+
     /// <summary>タイルの 1 種類あたりの模様の数。</summary>
     public const int Variants = 4;
 
