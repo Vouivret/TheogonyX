@@ -88,6 +88,8 @@ public partial class WorldCore : Node2D
         var layout = new PlanetRegionLayout(new PlanetGrid(planetRules.Columns, planetRules.Bands), planetRules.RegionSize);
         civilizationRules = civilizationRules with { Layout = layout };
         var needsRules = GameDataLoader.ParseNeeds(rulesJson);
+        // TODO(AI_UNSURE): 人のまとまりの値はすべて仮（plan/feat-population-3a.md）。遊んで決める
+        var populationRules = GameDataLoader.ParsePopulation(rulesJson);
         var historyRules = GameDataLoader.ParseHistory(rulesJson);
         var beliefRules = GameDataLoader.ParseBelief(rulesJson);
         var journeyRules = GameDataLoader.ParseJourney(rulesJson);
@@ -118,7 +120,7 @@ public partial class WorldCore : Node2D
         // シードはセーブのもの、無ければ起動時の時刻から作り、記録する（同じシードで同じデッキの並びを再現できる）
         var seed = saved?.Seed ?? (int)(TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds() & int.MaxValue);
         var timeControl = new TimeControl(
-            worldRules, timeSettings.JumpYears, new CivilizationSetup(civilizationRules, terrainRules, seed, needsRules), historyRules, beliefRules, journeyRules,
+            worldRules, timeSettings.JumpYears, new CivilizationSetup(civilizationRules, terrainRules, seed, needsRules, populationRules), historyRules, beliefRules, journeyRules,
             new MarkSetup(markRules, []), new PlanetSetup(planetRules));
         _timeControl = timeControl;
         var clock = new AutoPlayClock(new Dictionary<AutoPlaySpeed, double>

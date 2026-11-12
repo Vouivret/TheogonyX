@@ -33,7 +33,8 @@ public static class SaveGame
             prophet.Deck.Capture(),
             prophet.Faith.Capture(),
             timeControl.Prophet,
-            prophet.Script?.Capture());
+            prophet.Script?.Capture(),
+            timeControl.Population?.Copy());
     }
 
     /// <summary>
@@ -51,7 +52,7 @@ public static class SaveGame
         {
             scriptState.Restore(script);
         }
-        timeControl.Restore(data.World, data.Dogmas, data.Civilization, data.Residents, data.History, data.Chapter, data.Prophet);
+        timeControl.Restore(data.World, data.Dogmas, data.Civilization, data.Residents, data.History, data.Chapter, data.Prophet, data.Population);
         prophet.Restore(data.RequestId, data.AnsweredYears);
         prophet.Deck.Restore(data.Deck);
         prophet.RestoreFaith(data.Faith.Value, data.Faith.RecentYears);

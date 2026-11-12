@@ -237,6 +237,26 @@ public static class GameDataLoader
         return needs;
     }
 
+    /// <summary>人のまとまりの定義（plan/feat-population-3a.md）。値はすべて仮。</summary>
+    public static PopulationRules ParsePopulation(string rulesJson)
+    {
+        var section = Parse<PopulationSection>(rulesJson, "rules.json").Population
+            ?? throw new InvalidDataException("人のまとまりの定義が無い: file=rules.json key=population");
+        PopulationRules population;
+        try
+        {
+            population = section.Deserialize<PopulationRules>(StrictOptions)
+                ?? throw new InvalidDataException("人のまとまりの定義が空: file=rules.json key=population");
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("人のまとまりの定義を読めない: file=rules.json key=population", ex);
+        }
+        return population.Validate() is { } reason
+            ? throw new InvalidDataException($"人のまとまりの定義の値が範囲外: file=rules.json key=population reason={reason}")
+            : population;
+    }
+
     public static BeliefRules ParseBelief(string rulesJson)
     {
         var section = Parse<BeliefSection>(rulesJson, "rules.json").Belief
@@ -516,6 +536,8 @@ public static class GameDataLoader
         IReadOnlyList<double>? Thresholds);
 
     private sealed record NeedsSection(JsonElement? Needs);
+
+    private sealed record PopulationSection(JsonElement? Population);
 
     private sealed record BeliefSection(JsonElement? Belief);
 

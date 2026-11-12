@@ -9,10 +9,10 @@ namespace TheogonyX.Core.Persistence;
 public static class SaveDataSerializer
 {
     /// <summary>今の形式のバージョン。形を変えたら上げる（.agent/rules/save-data.md）。</summary>
-    public const int SaveVersion = 23;
+    public const int SaveVersion = 24;
 
     // 版 19 は住人の好感度を足しただけなので、版 18 のセーブは好感度が空として読む
-    private const int OldestReadableVersion = 23;
+    private const int OldestReadableVersion = 24;
 
     // 壊れたセーブで巨大な配列を作らないための上限（信仰の定義の上限より十分大きい）
     private const int MaxSavedBeliefs = 16;
@@ -220,6 +220,9 @@ public static class SaveDataSerializer
                 pruneCharges = data.Deck.PruneCharges,
             },
             faith = new { value = data.Faith.Value, recentYears = data.Faith.RecentYears },
+            population = data.Population is null
+                ? null
+                : new { regions = data.Population.Regions.Select(pop => new[] { pop.Children, pop.Adults, pop.Elders }) },
             script = data.Script is null
                 ? null
                 : new
@@ -390,9 +393,11 @@ public static class SaveDataSerializer
 
         var prophet = ReadProphet(root, civilizationRules.Regions.Count);
         var script = ReadScript(root, world.Year);
+        var population = ReadPopulation(root, civilizationRules.Regions.Count);
 
         return new SaveData(
-            seed, world, dogmas, requestId, answeredYears, speed.Key, elapsedSeconds, civilization, residents, history, chapter, deck, faith, prophet, script);
+            seed, world, dogmas, requestId, answeredYears, speed.Key, elapsedSeconds, civilization, residents, history, chapter, deck, faith, prophet, script,
+            population);
     }
 
     // 神託のデッキ。カードは定義にある記号か、汚染ルーン・上位のルーン。シャッフルの回数は 0 以上、混ぜた回数は 0 以上で閾値の数以下
@@ -426,6 +431,31 @@ public static class SaveDataSerializer
     // 版 17 で足した項目。無い（または null）なら、星の字は星を作るときのものから始める。
     // 部品が字の定義に合うかは、読み込んだ後に ScriptState.Restore が確かめる（ここでは形だけ）。
     // 版 19 までは崩れが 1 回だけ: decayed（真なら 1 回目の後）・similarPair（1 組）を読み、語はどれも 1 回目に崩れる
+    // 人のまとまり（plan/feat-population-3a.md）。無ければ null。あれば地域の数と同じ長さで、層の人数は 0 以上の整数
+    private static Population? ReadPopulation(JsonElement root, int regionCount)
+    {
+        if (!root.TryGetProperty("population", out var element) || element.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidSaveDataException("invalid_field");
+        }
+        var regions = Property(element, "regions", JsonValueKind.Array).EnumerateArray()
+            .Select(item =>
+            {
+                var counts = item.ValueKind == JsonValueKind.Array
+                    ? item.EnumerateArray().Select(count => count.ValueKind == JsonValueKind.Number && count.TryGetInt32(out var value) && value >= 0
+                        ? value
+                        : throw new InvalidSaveDataException("invalid_population")).ToList()
+                    : throw new InvalidSaveDataException("invalid_population");
+                return counts.Count == 3 ? new RegionPop(counts[0], counts[1], counts[2]) : throw new InvalidSaveDataException("invalid_population");
+            })
+            .ToList();
+        return regions.Count == regionCount ? new Population(regions) : throw new InvalidSaveDataException("invalid_population");
+    }
+
     private static ScriptSave? ReadScript(JsonElement root, int currentYear)
     {
         if (!root.TryGetProperty("script", out var element) || element.ValueKind == JsonValueKind.Null)

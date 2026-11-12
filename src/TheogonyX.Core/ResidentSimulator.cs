@@ -26,6 +26,7 @@ public static class ResidentSimulator
     /// <summary>
     /// 1 年進める。<paramref name="residents"/>・<paramref name="civilization"/>（狂乱で壊れる建物と、住人が建てる家）・<paramref name="world"/>（狂乱で上がるカオス度）を書き換える。
     /// 文明の計算の後に呼ぶ。星が崩壊した年には呼ばない。
+    /// <paramref name="residentCapacity"/>（地域の名のある住人の上限。null なら家の数で決める）は、人のまとまりがあるときに渡す。
     /// 新しい星では、<paramref name="mayImmigrate"/>（移り住んでよい地域。null ならすべて）と <paramref name="tilesOverride"/>（家を建てるタイルの種別。null なら今の地表から求める）を渡す。
     /// </summary>
     /// <returns>その年に起きた出来事（移り住む・死・精神崩壊・誕生・つがい）。</returns>
@@ -41,7 +42,8 @@ public static class ResidentSimulator
         BeliefRules? belief = null,
         IReadOnlySet<int>? closedRegions = null,
         Func<int, bool>? mayImmigrate = null,
-        TileType[,]? tilesOverride = null)
+        TileType[,]? tilesOverride = null,
+        Func<int, int>? residentCapacity = null)
     {
         ArgumentNullException.ThrowIfNull(residents);
         ArgumentNullException.ThrowIfNull(civilization);
@@ -304,7 +306,7 @@ public static class ResidentSimulator
                 var fertile = first.Breakdown is null && second.Breakdown is null
                     && first.AgeIn(year) <= rules.FertileUntilAge && second.AgeIn(year) <= rules.FertileUntilAge;
                 if (fertile
-                    && PeopleIn(region) < rules.BaseCapacity + houses[region] * rules.CapacityPerHouse
+                    && PeopleIn(region) < (residentCapacity?.Invoke(region) ?? rules.BaseCapacity + houses[region] * rules.CapacityPerHouse)
                     && Rng(region).NextDouble() < rules.BirthProbability)
                 {
                     var child = new Resident(

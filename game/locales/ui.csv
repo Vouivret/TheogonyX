@@ -1,5 +1,6 @@
 keys,ja,en
 HUD_YEAR,創世紀 {0} 年,Genesis Year {0}
+HUD_YEAR_POPULATION,創世紀 {0} 年　人口 {1:N0},Genesis Year {0}  Population {1:N0}
 HUD_CHAOS,カオス度 {0:F1}%,Chaos {0:F1}%
 HUD_HARMONY,調和度 {0:F1}%,Harmony {0:F1}%
 HUD_FOREST,森 {0:F1}%,Forest {0:F1}%

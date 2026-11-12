@@ -29,4 +29,5 @@ public sealed record SaveData(
     OracleDeckState Deck,
     OracleFaithState Faith,
     ProphetState? Prophet = null,
-    ScriptSave? Script = null);
+    ScriptSave? Script = null,
+    Population? Population = null);

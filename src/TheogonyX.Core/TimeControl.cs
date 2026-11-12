@@ -67,6 +67,7 @@ public sealed class TimeControl
         Prophet = InitialProphet();
         Civilization = civilization is null ? null : Civilization.CreateInitial(civilization.Rules);
         Residents = civilization?.Needs is null ? null : Residents.CreateInitial();
+        Population = InitialPopulation();
         History = history is null ? null : new History([], history, new ChapterStart(World.Year, World.ChaosLevel));
     }
 
@@ -87,6 +88,9 @@ public sealed class TimeControl
 
     /// <summary>住人と墓。住人の計算をしないなら null。</summary>
     public Residents? Residents { get; private set; }
+
+    /// <summary>地域ごとの人のまとまり（plan/feat-population-3a.md）。新しい星で、人のまとまりの定義を渡していないなら null。</summary>
+    public Population? Population { get; private set; }
 
     /// <summary>星の年表。年表を残さないなら null。</summary>
     public History? History { get; private set; }
@@ -224,6 +228,7 @@ public sealed class TimeControl
         ProphetMoves = [];
         Prophet = InitialProphet();
         World = initial;
+        Population = InitialPopulation();
         _dogmas.Clear();
         State = next;
     }
@@ -231,11 +236,12 @@ public sealed class TimeControl
     /// <summary>セーブから読み込んだ世界・ドグマ・文明・住人に置き換える。崩壊していれば崩壊、そうでなければ止まった状態にする。</summary>
     /// <param name="civilization">文明の計算をしないなら無視する。</param>
     /// <param name="residents">住人の計算をしないなら無視する。</param>
+    /// <param name="population">人のまとまり。人のまとまりの計算をしないなら無視する。null なら始まりの群れから始める。</param>
     /// <param name="history">年表の行（古い順）。年表を残さないなら無視する。null なら年表を空にする。</param>
     /// <param name="chapter">年表の今の章の始まり。年表を残さないなら無視する。null なら今の年・カオス度から始める。</param>
     public void Restore(
         WorldState world, IEnumerable<Dogma> dogmas, Civilization civilization, Residents residents, IEnumerable<HistoryEntry>? history = null,
-        ChapterStart? chapter = null, ProphetState? prophet = null)
+        ChapterStart? chapter = null, ProphetState? prophet = null, Population? population = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(dogmas);
@@ -252,6 +258,7 @@ public sealed class TimeControl
         }
         Civilization = _civilizationSetup is null ? null : civilization.Copy();
         Residents = _civilizationSetup?.Needs is null ? null : residents.Copy();
+        Population = InitialPopulation() is { } initialPopulation ? population?.Copy() ?? initialPopulation : null;
         History = History is null ? null : new History(history ?? [], History.Rules, chapter ?? new ChapterStart(world.Year, world.ChaosLevel));
         ResidentEvents = [];
         ForgottenDogmas = [];
@@ -291,12 +298,27 @@ public sealed class TimeControl
                     {
                         CivilizationSimulator.AdvanceYear(civilization, World, _dogmas, setup.Terrain, setup.Rules, setup.Seed, share, Prophet?.Region);
                     }
+                    if (_planet is not null && Population is { } population && setup.Population is { } populationRules)
+                    {
+                        PopulationSimulator.AdvanceYear(
+                            population, PopulationSimulator.Capacities(_planet, Tiles!, populationRules), World.Year, setup.Seed, populationRules);
+                    }
                     if (residents is not null && setup.Needs is not null)
                     {
                         var closed = _marks is { } setupMarks ? MarkSimulator.ClosedRegions(civilization.Marks, World.Year, setupMarks.Rules) : null;
                         yearEvents.AddRange(ResidentSimulator.AdvanceYear(
                             residents, civilization, World, _dogmas, setup.Needs, setup.Rules, setup.Terrain, setup.Seed, belief, closed,
-                            _planet is null ? null : MayImmigrate(residents, setup), Tiles));
+                            _planet is null ? null : MayImmigrate(residents, setup), Tiles,
+                            Population is { } livingPopulation && setup.Population is { } livingRules
+                                ? region => PopulationSimulator.ResidentCapacity(livingPopulation.Of(region).Total, livingRules)
+                                : null));
+                        if (Population is { } counted)
+                        {
+                            foreach (var death in yearEvents.Where(item => item.Type == ResidentEventType.Died && item.Resident.Region < counted.Regions.Count))
+                            {
+                                PopulationSimulator.RemoveResident(counted, death.Resident.Region, death.Resident.AgeIn(World.Year), setup.Needs);
+                            }
+                        }
                         if (belief is not null)
                         {
                             BeliefSimulator.Spread(residents, World.Year, setup.Seed, belief, setup.Needs.Affinity);
@@ -460,9 +482,17 @@ public sealed class TimeControl
             .ToDictionary(group => group.Key, group => group.Count());
         var layout = setup.Rules.Layout;
         var start = _planet!.ProphetRegion;
+        var population = Population;
         return region => settleable[region]
+            && (population is null || population.Of(region).Adults > 0)
             && (region == start || layout.Neighbors(region).Any(other => adults.GetValueOrDefault(other) >= needs.ImmigrateBelowAdults));
     }
+
+    // 新しい星で、人のまとまりの定義があれば、始まりの群れを置いた人のまとまり
+    private Population? InitialPopulation() =>
+        _planet is null || _civilizationSetup?.Population is not { } rules
+            ? null
+            : PopulationSimulator.CreateInitial(_planet, Tiles!, rules, _civilizationSetup.Seed);
 
     // 信者が 0 人になった教えを一覧から消し、年表に残す
     private void ForgetDogmas(Residents residents, List<Dogma> forgotten)
@@ -484,7 +514,7 @@ public sealed class TimeControl
 /// <summary>地域の文明（と住人）の計算に使う定義と乱数のシード。</summary>
 /// <param name="Terrain">毎年のタイル種別（建てられる場所と環境の倍率）を求めるのに使う。</param>
 /// <param name="Needs">住人の欲求と健康の定義。null なら住人の計算をしない。</param>
-public sealed record CivilizationSetup(CivilizationRules Rules, TerrainRules Terrain, int Seed, NeedsRules? Needs = null);
+public sealed record CivilizationSetup(CivilizationRules Rules, TerrainRules Terrain, int Seed, NeedsRules? Needs = null, PopulationRules? Population = null);
 
 /// <summary>新しい星（地域ごとの環境の値）の定義。星の形は <see cref="PlanetGenerator"/>、シードは <see cref="CivilizationSetup.Seed"/>。</summary>
 public sealed record PlanetSetup(PlanetRules Rules);

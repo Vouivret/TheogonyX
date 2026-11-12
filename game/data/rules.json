@@ -190,6 +190,21 @@
   "journey": {
     "wanderProbability": 0.1
   },
+  "population": {
+    "capacityPerLandTile": 5.0,
+    "initialFillMin": 0.3,
+    "initialFillMax": 0.7,
+    "initialChildShare": 0.3,
+    "initialElderShare": 0.1,
+    "birthPerAdult": 0.1,
+    "childDeath": 0.03,
+    "adultDeath": 0.02,
+    "elderDeath": 0.12,
+    "crowdingDeathBoost": 0.5,
+    "childToAdult": 0.0667,
+    "adultToElder": 0.025,
+    "residentsPerLog": 2.0
+  },
   "needs": {
     "immigrantAge": 20,
     "immigrateBelowAdults": 2,
