@@ -104,6 +104,9 @@ public sealed class TimeControl
     /// <summary>直前の跳躍・1 年の進みで、予言者が動いた記録（ログに出す）。</summary>
     public IReadOnlyList<ProphetMove> ProphetMoves { get; private set; } = [];
 
+    /// <summary>直前の跳躍・1 年の進みで、倉の木材が足りなくて建物が建たなかった（年, 地域）の記録（ログに出す。plan/feat-population-3a.md 段 3a-3a）。</summary>
+    public IReadOnlyList<(int Year, int Region)> ConstructionStalls { get; private set; } = [];
+
     /// <summary>直前の跳躍・1 年の進みで、教えの対立で地域を追われた記録（ログに出す）。</summary>
     public IReadOnlyList<Exile> Exiles { get; private set; } = [];
 
@@ -279,6 +282,7 @@ public sealed class TimeControl
         var forgotten = new List<Dogma>();
         var moves = new List<ProphetMove>();
         var exiles = new List<Exile>();
+        var stalls = new List<(int Year, int Region)>();
         var history = History;
         var belief = _belief;
         Func<Dogma, double>? share = belief is null || residents is null ? null : dogma => BeliefSimulator.Share(dogma, residents);
@@ -292,7 +296,8 @@ public sealed class TimeControl
                 {
                     if (_planet is not null)
                     {
-                        PlanetCivilizationSimulator.AdvanceYear(civilization, _planet, Tiles!, _dogmas, setup.Rules, setup.Seed, share, Prophet?.Region);
+                        PlanetCivilizationSimulator.AdvanceYear(
+                            civilization, _planet, Tiles!, _dogmas, setup.Rules, setup.Seed, share, Prophet?.Region, autoBuild: Population is null || setup.Population is null);
                     }
                     else
                     {
@@ -313,7 +318,8 @@ public sealed class TimeControl
                                 : null,
                             Population is { } hungry && setup.Population is { } hungryRules
                                 ? region => PopulationSimulator.IsFamine(hungry, region, hungryRules)
-                                : null));
+                                : null,
+                            Population, setup.Population, region => stalls.Add((World.Year, region))));
                         if (Population is { } counted)
                         {
                             foreach (var death in yearEvents.Where(item => item.Type == ResidentEventType.Died && item.Resident.Region < counted.Regions.Count))
@@ -377,6 +383,7 @@ public sealed class TimeControl
         ForgottenDogmas = forgotten;
         ProphetMoves = moves;
         Exiles = exiles;
+        ConstructionStalls = stalls;
         if (World.IsDestroyed && !wasDestroyed)
         {
             history?.Add(new HistoryEntry(World.Year, HistoryEventType.WorldDestroyed));

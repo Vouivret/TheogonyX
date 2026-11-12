@@ -9,10 +9,10 @@ namespace TheogonyX.Core.Persistence;
 public static class SaveDataSerializer
 {
     /// <summary>今の形式のバージョン。形を変えたら上げる（.agent/rules/save-data.md）。</summary>
-    public const int SaveVersion = 25;
+    public const int SaveVersion = 26;
 
     // 版 19 は住人の好感度を足しただけなので、版 18 のセーブは好感度が空として読む
-    private const int OldestReadableVersion = 25;
+    private const int OldestReadableVersion = 26;
 
     // 壊れたセーブで巨大な配列を作らないための上限（信仰の定義の上限より十分大きい）
     private const int MaxSavedBeliefs = 16;
@@ -227,6 +227,7 @@ public static class SaveDataSerializer
                     regions = data.Population.Regions.Select(pop => new[] { pop.Children, pop.Adults, pop.Elders }),
                     stocks = data.Population.Stocks,
                     famine = data.Population.Famine,
+                    woods = data.Population.Woods,
                 },
             script = data.Script is null
                 ? null
@@ -465,8 +466,9 @@ public static class SaveDataSerializer
             .ToList();
         var stocks = ReadValues("stocks", double.MaxValue);
         var famine = ReadValues("famine", 1);
-        return regions.Count == regionCount && stocks.Count == regionCount && famine.Count == regionCount
-            ? new Population(regions, stocks, famine)
+        var woods = ReadValues("woods", double.MaxValue);
+        return regions.Count == regionCount && stocks.Count == regionCount && famine.Count == regionCount && woods.Count == regionCount
+            ? new Population(regions, stocks, famine, woods)
             : throw new InvalidSaveDataException("invalid_population");
     }
 

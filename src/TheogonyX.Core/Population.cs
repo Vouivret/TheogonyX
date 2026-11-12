@@ -13,16 +13,20 @@ public sealed class Population
     private readonly RegionPop[] _regions;
     private readonly double[] _stocks;
     private readonly double[] _famine;
+    private readonly double[] _woods;
 
     /// <param name="stocks">地域ごとの食料の蓄え。null なら全地域 0。</param>
+    /// <param name="woods">地域ごとの倉の木材。null なら全地域 0。</param>
     /// <param name="famine">地域ごとの飢えの強さ（0〜1）。null なら全地域 0。</param>
-    public Population(IEnumerable<RegionPop> regions, IEnumerable<double>? stocks = null, IEnumerable<double>? famine = null)
+    public Population(IEnumerable<RegionPop> regions, IEnumerable<double>? stocks = null, IEnumerable<double>? famine = null, IEnumerable<double>? woods = null)
     {
         ArgumentNullException.ThrowIfNull(regions);
         _regions = [.. regions];
         _stocks = stocks is null ? new double[_regions.Length] : [.. stocks];
         _famine = famine is null ? new double[_regions.Length] : [.. famine];
-        if (_stocks.Length != _regions.Length || _famine.Length != _regions.Length
+        _woods = woods is null ? new double[_regions.Length] : [.. woods];
+        if (_stocks.Length != _regions.Length || _famine.Length != _regions.Length || _woods.Length != _regions.Length
+            || _woods.Any(value => value < 0 || !double.IsFinite(value))
             || _stocks.Any(value => value < 0 || !double.IsFinite(value)) || _famine.Any(value => value is < 0 or > 1 || !double.IsFinite(value)))
         {
             throw new ArgumentException("蓄えか飢えの強さが合わない", nameof(regions));
@@ -41,15 +45,20 @@ public sealed class Population
     /// <summary>地域ごとの飢えの強さ（0〜1）。その年に食料が足りなかった割合。</summary>
     public IReadOnlyList<double> Famine => _famine;
 
+    /// <summary>地域ごとの倉の木材（plan/feat-population-3a.md 段 3a-3a）。</summary>
+    public IReadOnlyList<double> Woods => _woods;
+
     /// <summary>星全体の人口。</summary>
     public long Total => _regions.Sum(pop => (long)pop.Total);
 
     public RegionPop Of(int region) => _regions[region];
 
     /// <summary>今の値と同じ中身の、別の状態（セーブに書き出す写し）。</summary>
-    public Population Copy() => new(_regions, _stocks, _famine);
+    public Population Copy() => new(_regions, _stocks, _famine, _woods);
 
     internal void Set(int region, RegionPop pop) => _regions[region] = pop;
+
+    internal void SetWood(int region, double wood) => _woods[region] = Math.Max(0, wood);
 
     internal void SetFood(int region, double stock, double famine)
     {

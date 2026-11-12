@@ -13,10 +13,11 @@ public static class PlanetCivilizationSimulator
     /// 建てる場所と寿命は、シード・年・地域から作った乱数で選ぶ。
     /// </summary>
     /// <param name="tiles">マスごとのタイル種別（<see cref="PlanetTiles.Classify"/>）。添字は [列, 行]。</param>
+    /// <param name="autoBuild">false なら、閾値を越えても工房・祠を自動では建てない（人のまとまりがあるとき、住人の欲求で建てる。<see cref="ResidentSimulator"/>）。</param>
     /// <param name="prophetRegion">ドグマの効きの中心の地域。null なら <see cref="RegionalWorld.ProphetRegion"/>。</param>
     public static void AdvanceYear(
         Civilization civilization, RegionalWorld world, TileType[,] tiles, IReadOnlyList<Dogma> dogmas, CivilizationRules rules, int seed,
-        Func<Dogma, double>? share = null, int? prophetRegion = null)
+        Func<Dogma, double>? share = null, int? prophetRegion = null, bool autoBuild = true)
     {
         ArgumentNullException.ThrowIfNull(civilization);
         ArgumentNullException.ThrowIfNull(world);
@@ -79,11 +80,11 @@ public static class PlanetCivilizationSimulator
             var techStage = Math.Max(before.TechStage, Civilization.StageOf(tech, rules));
             var cultureStage = Math.Max(before.CultureStage, Civilization.StageOf(culture, rules));
             civilization.SetRegion(region, new RegionCivilization(tech, culture, techStage, cultureStage));
-            while (CountStanding(civilization, region, BuildingType.Workshop) < techStage
+            while (autoBuild && CountStanding(civilization, region, BuildingType.Workshop) < techStage
                 && CivilizationSimulator.TryBuild(civilization, tiles, region, BuildingType.Workshop, world.Year, rules, Rng))
             {
             }
-            while (CountStanding(civilization, region, BuildingType.Shrine) < cultureStage
+            while (autoBuild && CountStanding(civilization, region, BuildingType.Shrine) < cultureStage
                 && CivilizationSimulator.TryBuild(civilization, tiles, region, BuildingType.Shrine, world.Year, rules, Rng))
             {
             }

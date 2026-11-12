@@ -26,6 +26,8 @@ public static class ResidentSimulator
     /// <summary>
     /// 1 年進める。<paramref name="residents"/>・<paramref name="civilization"/>（狂乱で壊れる建物と、住人が建てる家）・<paramref name="world"/>（狂乱で上がるカオス度）を書き換える。
     /// 文明の計算の後に呼ぶ。星が崩壊した年には呼ばない。
+    /// <paramref name="population"/> と <paramref name="populationRules"/> を渡すと、家・祠・工房は倉の木材と家の数の上限の中で、住人の欲求で建つ
+    /// （plan/feat-population-3a.md 段 3a-3a）。木材が足りなくて建てられなかった地域は <paramref name="onStalled"/> に渡す。
     /// <paramref name="regionFamine"/>（地域が飢饉か。null なら星全体の森林量・水資源で決める）は、人のまとまりがあるときに渡す。
     /// <paramref name="residentCapacity"/>（地域の名のある住人の上限。null なら家の数で決める）は、人のまとまりがあるときに渡す。
     /// 新しい星では、<paramref name="mayImmigrate"/>（移り住んでよい地域。null ならすべて）と <paramref name="tilesOverride"/>（家を建てるタイルの種別。null なら今の地表から求める）を渡す。
@@ -45,7 +47,10 @@ public static class ResidentSimulator
         Func<int, bool>? mayImmigrate = null,
         TileType[,]? tilesOverride = null,
         Func<int, int>? residentCapacity = null,
-        Func<int, bool>? regionFamine = null)
+        Func<int, bool>? regionFamine = null,
+        Population? population = null,
+        PopulationRules? populationRules = null,
+        Action<int>? onStalled = null)
     {
         ArgumentNullException.ThrowIfNull(residents);
         ArgumentNullException.ThrowIfNull(civilization);
@@ -280,9 +285,26 @@ public static class ResidentSimulator
         {
             tiles ??= TerrainClassifier.ClassifyTiles(world, terrain);
             var house = HouseFor(civilization.Regions[region].TechStage, rules);
+            if (population is not null && populationRules is not null)
+            {
+                // 家の数の上限（人口 ÷ 家 1 軒あたりの人数）と、倉の木材。足りなければ建てず、次の年にまた試す
+                if (HousesIn(region) >= population.Of(region).Total / populationRules.PeoplePerHouse)
+                {
+                    continue;
+                }
+                if (population.Woods[region] < populationRules.HouseWood)
+                {
+                    onStalled?.Invoke(region);
+                    continue;
+                }
+            }
             if (!CivilizationSimulator.TryBuild(civilization, tiles, region, house, year, civilizationRules, () => Rng(region)))
             {
                 continue;
+            }
+            if (population is not null && populationRules is not null)
+            {
+                population.SetWood(region, population.Woods[region] - populationRules.HouseWood);
             }
             var builder = people
                 .Select((person, index) => (Person: person, Index: index))
@@ -294,6 +316,38 @@ public static class ResidentSimulator
                 HousesBuilt = built,
                 Epithet = builder.Person.Epithet ?? (built >= rules.BuilderHouses ? new ResidentEpithet(Epithets.Builder) : null),
             };
+        }
+
+        // 7b. 祠・工房を、住人の欲求で建てる（人のまとまりがあるときだけ。閾値を越えて空きがあり、承認・自己実現の欲求が閾値以上の住人がいて、
+        //     倉に木材があれば、1 年に各 1 軒まで）
+        if (population is not null && populationRules is not null)
+        {
+            for (var region = 0; region < regionCount; region++)
+            {
+                var stages = civilization.Regions[region];
+                foreach (var (type, stage, wood, wants) in new (BuildingType, int, double, Func<Resident, bool>)[]
+                {
+                    (BuildingType.Shrine, stages.CultureStage, populationRules.ShrineWood, person => person.Esteem >= rules.EsteemAtOrAbove),
+                    (BuildingType.Workshop, stages.TechStage, populationRules.WorkshopWood, person => person.Actualization >= rules.ActualizationAtOrAbove),
+                })
+                {
+                    if (stage <= civilization.Buildings.Count(building => building.Region == region && building.Type == type)
+                        || !people.Any(person => person.Region == region && person.Breakdown is null && wants(person)))
+                    {
+                        continue;
+                    }
+                    if (population.Woods[region] < wood)
+                    {
+                        onStalled?.Invoke(region);
+                        continue;
+                    }
+                    tiles ??= TerrainClassifier.ClassifyTiles(world, terrain);
+                    if (CivilizationSimulator.TryBuild(civilization, tiles, region, type, year, civilizationRules, () => Rng(region)))
+                    {
+                        population.SetWood(region, population.Woods[region] - wood);
+                    }
+                }
+            }
         }
 
         // 8. 子供が生まれる（地域ごとに、つがいを ID の小さい順に見る。人数が上限より少ないときだけ。上限はその年の初めの家の数で決める）

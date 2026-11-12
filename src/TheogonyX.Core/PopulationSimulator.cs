@@ -129,6 +129,9 @@ public static class PopulationSimulator
                 stock = 0;
             }
             population.SetFood(region, stock, famine);
+            // 倉に木材が入る（大人の人数 × 森林の係数。容量を越えたぶんは捨てる。海の地域は入らない）
+            var forest = land == 0 ? 0 : Math.Clamp(world.Values[region].ForestAmount / rules.EnvScale, 0, 1);
+            population.SetWood(region, Math.Min(rules.WoodCapacity, population.Woods[region] + (pop.Adults * rules.WoodPerAdult * forest)));
             if (pop.Total == 0)
             {
                 continue;

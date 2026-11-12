@@ -183,6 +183,66 @@ public class PopulationTests
         }
     }
 
+    private static TimeControl MakeWith(PopulationRules rules, int seed) => new(
+        PlanetTests.World, 100, new CivilizationSetup(TestRules.Civilization, TestRules.Terrain, seed, TestRules.Needs, rules),
+        planet: new PlanetSetup(PlanetTests.Rules));
+
+    [Fact]
+    public void 倉の木材_大人の数と森林で増え_容量を越えない()
+    {
+        var (time, land, sea) = Regions();
+        var population = new Population(Enumerable.Range(0, 96).Select(region => region == land ? new RegionPop(0, 100, 0) : default), woods: new double[96]);
+
+        PopulationSimulator.AdvanceYear(population, time.Planet!, time.Tiles!, 1, 1, Rules);
+        var first = population.Woods[land];
+
+        Assert.True(first > 0);
+        Assert.Equal(0, population.Woods[sea]);
+        for (var year = 2; year <= 400; year++)
+        {
+            PopulationSimulator.AdvanceYear(population, time.Planet!, time.Tiles!, year, 1, Rules);
+        }
+        Assert.True(population.Woods[land] <= Rules.WoodCapacity);
+    }
+
+    [Fact]
+    public void 木材が入らない_家も祠も工房も建たず_建たなかった地域が記録される()
+    {
+        var time = MakeWith(Rules with { WoodPerAdult = 0 }, 1);
+
+        time.StartAutoPlay();
+        time.AdvanceOneYear();
+        time.Pause();
+        for (var i = 0; i < 3; i++)
+        {
+            time.Jump();
+        }
+
+        Assert.Empty(time.Civilization!.Buildings);
+        Assert.NotEmpty(time.ConstructionStalls);
+    }
+
+    [Fact]
+    public void 木材がある_住人の欲求で家が建ち_家の数は人口の上限を越えない()
+    {
+        var time = MakeWith(Rules, 1);
+
+        time.StartAutoPlay();
+        time.AdvanceOneYear();
+        time.Pause();
+        for (var i = 0; i < 3; i++)
+        {
+            time.Jump();
+        }
+
+        var houses = time.Civilization!.Buildings.Where(building => building.Type.IsHouse()).ToList();
+        Assert.NotEmpty(houses);
+        foreach (var group in houses.GroupBy(house => house.Region))
+        {
+            Assert.True(group.Count() <= (time.Population!.Of(group.Key).Total / Rules.PeoplePerHouse) + 5, $"region={group.Key}"); // 建てた後に人口が減ることがあるので、少し余裕を見る
+        }
+    }
+
     [Fact]
     public void 人のまとまりの定義が範囲外_理由を返す()
     {

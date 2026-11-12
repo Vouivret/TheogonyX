@@ -170,6 +170,7 @@ public partial class WorldCore : Node2D
         _carvings.Discovered += Save;
         _screen.TimeAdvanced += () => LogResidentEvents(timeControl.ResidentEvents);
         _screen.TimeAdvanced += () => LogFamines(timeControl, populationRules);
+        _screen.TimeAdvanced += () => LogConstructionStalls(timeControl);
         _screen.TimeAdvanced += () => LogForgottenDogmas(timeControl);
         _screen.TimeAdvanced += () => LogProphetMoves(timeControl);
         _screen.TimeAdvanced += () => LogExiles(timeControl);
@@ -320,6 +321,22 @@ public partial class WorldCore : Node2D
 
     // 地域が飢饉に入ったとき（前の年は飢饉でなかった地域）に 1 度だけ出す（plan/feat-population-3a.md 段 3a-2）
     private readonly HashSet<int> _famineRegions = [];
+
+    // 木材が足りなくて建物が建たなかった地域を、続けて止まっているあいだは 1 度だけ出す
+    private readonly HashSet<int> _stalledRegions = [];
+
+    private void LogConstructionStalls(TimeControl timeControl)
+    {
+        var now = timeControl.ConstructionStalls.Select(stall => stall.Region).ToHashSet();
+        _stalledRegions.IntersectWith(now);
+        foreach (var stall in timeControl.ConstructionStalls)
+        {
+            if (_stalledRegions.Add(stall.Region))
+            {
+                GD.Print($"event=construction_stalled year={stall.Year} region={stall.Region} reason=lack_of_wood");
+            }
+        }
+    }
 
     private void LogFamines(TimeControl timeControl, PopulationRules rules)
     {

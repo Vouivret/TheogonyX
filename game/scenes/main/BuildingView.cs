@@ -62,7 +62,7 @@ public sealed class BuildingView
         _ruinTexture = SpriteLighting.WithNormalMap(ruin, RuinTexturePath, ruin.GetWidth());
         var overbuilt = GD.Load<Texture2D>(OverbuiltHouseTexturePath);
         _overbuiltHouseTexture = SpriteLighting.WithNormalMap(overbuilt, OverbuiltHouseTexturePath, overbuilt.GetWidth());
-        Refresh(null);
+        Refresh(null, animate: false);
     }
 
     /// <summary>建物の足元の位置（2 × 2 マスの下の辺の中央）。</summary>

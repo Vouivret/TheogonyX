@@ -22,6 +22,12 @@ namespace TheogonyX.Core;
 /// <param name="FamineDeathBoost">飢えの強さ 1 のとき、死ぬ割合が増える倍数（死ぬ割合 × (1 ＋ これ × 飢えの強さ)）。</param>
 /// <param name="FamineHungerAbove">地域の飢えの強さがこれを越えたら、その地域の住人の空腹を飢饉の値にする。</param>
 /// <param name="EnvScale">地域の森林量・水資源を 0〜1 に直すときの上限の値。</param>
+/// <param name="WoodPerAdult">大人 1 人が 1 年に倉へ入れる木材（地域の森林量が上限のとき。段 3a-3a）。</param>
+/// <param name="WoodCapacity">地域の倉の木材の容量。越えたぶんは捨てる。</param>
+/// <param name="HouseWood">家 1 軒を建てる木材の量。</param>
+/// <param name="ShrineWood">祠 1 軒を建てる木材の量。</param>
+/// <param name="WorkshopWood">工房 1 軒を建てる木材の量。</param>
+/// <param name="PeoplePerHouse">家 1 軒あたりの人数（地域の家の数の上限は、人口 ÷ これ。切り捨て）。</param>
 /// <param name="MinQuality">陸のある地域の土地の良さの下限（極・山にも少しは住める。仕様書「住めない地域は海だけ」）。</param>
 /// <param name="QualityGrassland">草地のタイルの土地の良さ（以下、タイル種別ごと。水場は 0）。</param>
 public sealed record PopulationRules(
@@ -44,6 +50,12 @@ public sealed record PopulationRules(
     double FamineDeathBoost = 3.0,
     double FamineHungerAbove = 0.1,
     double EnvScale = 100.0,
+    double WoodPerAdult = 0.05,
+    double WoodCapacity = 200,
+    double HouseWood = 8,
+    double ShrineWood = 20,
+    double WorkshopWood = 20,
+    int PeoplePerHouse = 8,
     double MinQuality = 0.15,
     double QualityGrassland = 1.0,
     double QualityJungle = 0.8,
@@ -66,7 +78,7 @@ public sealed record PopulationRules(
     public string? Validate()
     {
         if (BirthPerAdult < 0 || CrowdingDeathBoost < 0 || ResidentsPerLog < 0 || FoodPerPerson <= 0 || InventionMultiplier < 0 || FamineDeathBoost < 0
-            || EnvScale <= 0 || MinQuality < 0 || QualityGrassland < 0 || QualityJungle < 0 || QualityDesert < 0 || QualityScorched < 0 || QualityGlacier < 0)
+            || WoodPerAdult < 0 || WoodCapacity < 0 || HouseWood < 0 || ShrineWood < 0 || WorkshopWood < 0 || PeoplePerHouse <= 0 || EnvScale <= 0 || MinQuality < 0 || QualityGrassland < 0 || QualityJungle < 0 || QualityDesert < 0 || QualityScorched < 0 || QualityGlacier < 0)
         {
             return "population_negative";
         }
