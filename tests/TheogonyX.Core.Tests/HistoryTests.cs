@@ -127,6 +127,20 @@ public class HistoryTests
     }
 
     [Fact]
+    public void Add_上限を超えると_住人の死の行から先に消え_ドグマや発明の行は残る()
+    {
+        var history = new History([], new HistoryRules(MaxEntries: 3));
+        history.Add(new HistoryEntry(1, HistoryEventType.InventionLearned, Region: 0, InventionId: "FARMING"));
+        history.Add(new HistoryEntry(2, HistoryEventType.ResidentBrokeDown));
+        history.Add(new HistoryEntry(3, HistoryEventType.NotableDied));
+
+        history.Add(new HistoryEntry(4, HistoryEventType.WorldRecreated));
+        history.Add(new HistoryEntry(5, HistoryEventType.WorldRecreated));
+
+        Assert.Equal([1, 4, 5], history.Entries.Select(entry => entry.Year));
+    }
+
+    [Fact]
     [Trait("TS", "TS-history-005")]
     public void TimeControl_同じシードで森の破壊と血の崇拝_年表が一致し精神崩壊と崩壊の行がある()
     {

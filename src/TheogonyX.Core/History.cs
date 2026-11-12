@@ -221,9 +221,11 @@ public sealed class History
 
     private void Trim()
     {
-        if (_entries.Count > Rules.MaxEntries)
+        // 住人の死と精神崩壊は数が多いので、ドグマ・発明・章などの行より先に（古い順に）消す。軽い行が無ければ、古い行から消す
+        while (_entries.Count > Rules.MaxEntries)
         {
-            _entries.RemoveRange(0, _entries.Count - Rules.MaxEntries);
+            var light = _entries.FindIndex(entry => entry.Type is HistoryEventType.NotableDied or HistoryEventType.ResidentBrokeDown);
+            _entries.RemoveAt(light >= 0 ? light : 0);
         }
     }
 }
