@@ -8,6 +8,9 @@ public enum ResidentEventType
     BrokeDown,
     Born,
     Paired,
+
+    /// <summary>運び手になった。</summary>
+    BecamePorter,
 }
 
 /// <summary>住人に起きた出来事。<paramref name="Resident"/> は出来事が起きたときの姿。</summary>
@@ -203,6 +206,34 @@ public static class ResidentSimulator
             people[i] = person with { Epithet = epithet };
         }
 
+        // 5b. 運び手を決める（人のまとまりがあるときだけ。精神崩壊した運び手は職業を外す。大人で職業が無く、体格と運送の性向が閾値以上なら、
+        //     地域の運び手が上限より少ないとき、ID の小さい順に運び手になる。一度なったら変えない）
+        if (population is not null && populationRules is not null)
+        {
+            for (var i = 0; i < people.Count; i++)
+            {
+                if (people[i].Breakdown is not null && people[i].Role != ResidentRole.None)
+                {
+                    people[i] = people[i] with { Role = ResidentRole.None };
+                }
+            }
+            var porters = people.Where(person => person.Role == ResidentRole.Porter).GroupBy(person => person.Region).ToDictionary(group => group.Key, group => group.Count());
+            foreach (var index in Enumerable.Range(0, people.Count).OrderBy(index => people[index].Id))
+            {
+                var person = people[index];
+                if (person.Role != ResidentRole.None || person.Breakdown is not null || !IsAdult(person)
+                    || porters.GetValueOrDefault(person.Region) >= populationRules.PorterLimit
+                    || ResidentTraits.Strength(seed, person.Id) < populationRules.PorterStrengthAtOrAbove
+                    || ResidentTraits.Hauling(seed, person.Id) < populationRules.PorterHaulingAtOrAbove)
+                {
+                    continue;
+                }
+                people[index] = person with { Role = ResidentRole.Porter };
+                porters[person.Region] = porters.GetValueOrDefault(person.Region) + 1;
+                events.Add(new ResidentEvent(ResidentEventType.BecamePorter, year, people[index]));
+            }
+        }
+
         // 6. タスクを選び、狂乱の行動と欲求の減りを当てはめる
         for (var i = 0; i < people.Count; i++)
         {
@@ -250,7 +281,7 @@ public static class ResidentSimulator
                 ResidentTask.Gather => person with { Task = task, Social = Math.Max(0, person.Social - rules.TaskRelief) },
                 ResidentTask.Pray => person with { Task = task, Esteem = Math.Max(0, person.Esteem - rules.TaskRelief) },
                 ResidentTask.Research => person with { Task = task, Actualization = Math.Max(0, person.Actualization - rules.TaskRelief) },
-                _ => person with { Task = task },
+                _ => person with { Task = task == ResidentTask.Idle && person.Role == ResidentRole.Porter ? ResidentTask.Haul : task },
             };
         }
 

@@ -376,6 +376,9 @@ public partial class WorldCore : Node2D
                 case ResidentEventType.Born:
                     GD.Print($"event=resident_born year={residentEvent.Year} residentId={person.Id} region={person.Region} name={name}");
                     break;
+                case ResidentEventType.BecamePorter:
+                    GD.Print($"event=resident_became_porter year={residentEvent.Year} residentId={person.Id} region={person.Region}");
+                    break;
                 case ResidentEventType.Paired:
                     GD.Print($"event=resident_paired year={residentEvent.Year} residentId={person.Id} partnerId={residentEvent.Partner?.Id} region={person.Region}");
                     break;

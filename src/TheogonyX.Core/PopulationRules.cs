@@ -28,6 +28,10 @@ namespace TheogonyX.Core;
 /// <param name="ShrineWood">祠 1 軒を建てる木材の量。</param>
 /// <param name="WorkshopWood">工房 1 軒を建てる木材の量。</param>
 /// <param name="PeoplePerHouse">家 1 軒あたりの人数（地域の家の数の上限は、人口 ÷ これ。切り捨て）。</param>
+/// <param name="PorterStrengthAtOrAbove">運び手になる体格の下限。</param>
+/// <param name="PorterHaulingAtOrAbove">運び手になる運送の性向の下限。</param>
+/// <param name="PorterLimit">1 つの地域の運び手の上限。</param>
+/// <param name="PorterWoodMultiplier">運び手がいる地域で、倉に入る木材の倍率。</param>
 /// <param name="MinQuality">陸のある地域の土地の良さの下限（極・山にも少しは住める。仕様書「住めない地域は海だけ」）。</param>
 /// <param name="QualityGrassland">草地のタイルの土地の良さ（以下、タイル種別ごと。水場は 0）。</param>
 public sealed record PopulationRules(
@@ -56,6 +60,10 @@ public sealed record PopulationRules(
     double ShrineWood = 20,
     double WorkshopWood = 20,
     int PeoplePerHouse = 8,
+    double PorterStrengthAtOrAbove = 0.6,
+    double PorterHaulingAtOrAbove = 0.5,
+    int PorterLimit = 3,
+    double PorterWoodMultiplier = 1.5,
     double MinQuality = 0.15,
     double QualityGrassland = 1.0,
     double QualityJungle = 0.8,
@@ -78,7 +86,7 @@ public sealed record PopulationRules(
     public string? Validate()
     {
         if (BirthPerAdult < 0 || CrowdingDeathBoost < 0 || ResidentsPerLog < 0 || FoodPerPerson <= 0 || InventionMultiplier < 0 || FamineDeathBoost < 0
-            || WoodPerAdult < 0 || WoodCapacity < 0 || HouseWood < 0 || ShrineWood < 0 || WorkshopWood < 0 || PeoplePerHouse <= 0 || EnvScale <= 0 || MinQuality < 0 || QualityGrassland < 0 || QualityJungle < 0 || QualityDesert < 0 || QualityScorched < 0 || QualityGlacier < 0)
+            || WoodPerAdult < 0 || WoodCapacity < 0 || HouseWood < 0 || ShrineWood < 0 || WorkshopWood < 0 || PeoplePerHouse <= 0 || PorterLimit < 0 || PorterWoodMultiplier < 0 || PorterStrengthAtOrAbove is < 0 or > 1 || PorterHaulingAtOrAbove is < 0 or > 1 || EnvScale <= 0 || MinQuality < 0 || QualityGrassland < 0 || QualityJungle < 0 || QualityDesert < 0 || QualityScorched < 0 || QualityGlacier < 0)
         {
             return "population_negative";
         }

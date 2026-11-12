@@ -244,6 +244,70 @@ public class PopulationTests
     }
 
     [Fact]
+    public void 体格と運送の性向_同じIDとシードなら同じ値で_0以上1未満()
+    {
+        for (var id = 0; id < 500; id++)
+        {
+            Assert.Equal(ResidentTraits.Strength(9, id), ResidentTraits.Strength(9, id));
+            Assert.InRange(ResidentTraits.Strength(9, id), 0, 0.999999);
+            Assert.InRange(ResidentTraits.Hauling(9, id), 0, 0.999999);
+        }
+        Assert.NotEqual(ResidentTraits.Strength(9, 1), ResidentTraits.Hauling(9, 1));
+    }
+
+    [Fact]
+    public void 運び手_体格と性向が閾値以上の大人だけがなり_地域の上限を越えず_運ぶタスクを選ぶ()
+    {
+        var time = MakeWith(Rules, 1);
+        time.StartAutoPlay();
+        time.AdvanceOneYear();
+        time.Pause();
+        for (var i = 0; i < 3; i++)
+        {
+            time.Jump();
+        }
+
+        var porters = time.Residents!.People.Where(person => person.Role == ResidentRole.Porter).ToList();
+        Assert.NotEmpty(porters);
+        Assert.All(porters, person =>
+        {
+            Assert.True(person.AgeIn(time.World.Year) >= TestRules.Needs.AdultAge);
+            Assert.True(ResidentTraits.Strength(1, person.Id) >= Rules.PorterStrengthAtOrAbove);
+            Assert.True(ResidentTraits.Hauling(1, person.Id) >= Rules.PorterHaulingAtOrAbove);
+            Assert.Null(person.Breakdown);
+        });
+        Assert.All(porters.GroupBy(person => person.Region), group => Assert.True(group.Count() <= Rules.PorterLimit));
+        Assert.Contains(porters, person => person.Task == ResidentTask.Haul);
+    }
+
+    [Fact]
+    public void 運び手の上限が0_運び手はいない()
+    {
+        var time = MakeWith(Rules with { PorterLimit = 0 }, 1);
+        time.StartAutoPlay();
+        time.AdvanceOneYear();
+        time.Pause();
+        time.Jump();
+
+        Assert.DoesNotContain(time.Residents!.People, person => person.Role == ResidentRole.Porter);
+        Assert.DoesNotContain(time.Residents.People, person => person.Task == ResidentTask.Haul);
+    }
+
+    [Fact]
+    public void 運び手のいる地域は_倉に入る木材が増える()
+    {
+        var (time, land, _) = Regions();
+        var regions = Enumerable.Range(0, 96).Select(region => region == land ? new RegionPop(0, 100, 0) : default).ToArray();
+        var without = new Population(regions);
+        var with = new Population(regions);
+
+        PopulationSimulator.AdvanceYear(without, time.Planet!, time.Tiles!, 1, 1, Rules);
+        PopulationSimulator.AdvanceYear(with, time.Planet!, time.Tiles!, 1, 1, Rules, region => region == land);
+
+        Assert.Equal(without.Woods[land] * Rules.PorterWoodMultiplier, with.Woods[land], 6);
+    }
+
+    [Fact]
     public void 人のまとまりの定義が範囲外_理由を返す()
     {
         Assert.Null(Rules.Validate());

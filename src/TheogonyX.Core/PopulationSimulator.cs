@@ -97,10 +97,12 @@ public static class PopulationSimulator
     }
 
     /// <summary>
+    /// <paramref name="hasPorter"/>（地域に運び手がいるか。null なら誰もいない）がある地域では、倉に入る木材が増える。
     /// 1 年進める。<paramref name="population"/> を書き換える。順番は、取れ高 → 蓄え（腐る・足す）→ 食べる（足りない割合が飢えの強さ）→
     /// 生まれる・死ぬ・層が移る（死ぬ割合は、養える数への近さと飢えの強さで上がる）。
     /// </summary>
-    public static void AdvanceYear(Population population, RegionalWorld world, TileType[,] tiles, int year, int seed, PopulationRules rules)
+    public static void AdvanceYear(
+        Population population, RegionalWorld world, TileType[,] tiles, int year, int seed, PopulationRules rules, Func<int, bool>? hasPorter = null)
     {
         ArgumentNullException.ThrowIfNull(population);
         ArgumentNullException.ThrowIfNull(world);
@@ -131,7 +133,7 @@ public static class PopulationSimulator
             population.SetFood(region, stock, famine);
             // 倉に木材が入る（大人の人数 × 森林の係数。容量を越えたぶんは捨てる。海の地域は入らない）
             var forest = land == 0 ? 0 : Math.Clamp(world.Values[region].ForestAmount / rules.EnvScale, 0, 1);
-            population.SetWood(region, Math.Min(rules.WoodCapacity, population.Woods[region] + (pop.Adults * rules.WoodPerAdult * forest)));
+            population.SetWood(region, Math.Min(rules.WoodCapacity, population.Woods[region] + (pop.Adults * rules.WoodPerAdult * forest * (hasPorter?.Invoke(region) == true ? rules.PorterWoodMultiplier : 1))));
             if (pop.Total == 0)
             {
                 continue;

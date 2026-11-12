@@ -442,6 +442,26 @@ public sealed class ResidentView
             _taskIcon.Texture = texture;
         }
 
+        private Sprite2D? _log;
+
+        // 丸太を担いだ絵（小さな茶色の四角）を出す・消す
+        private void SetCarrying(bool carrying)
+        {
+            if (!carrying)
+            {
+                _log?.QueueFree();
+                _log = null;
+                return;
+            }
+            if (_log is null)
+            {
+                var image = Image.CreateEmpty(7, 3, false, Image.Format.Rgba8);
+                image.Fill(new Color(0.4f, 0.26f, 0.13f));
+                _log = new Sprite2D { Name = "Log", Texture = ImageTexture.CreateFromImage(image), Centered = false, ZIndex = 1, Position = new Vector2(-3f, -DollHeight * 0.6f) };
+                Node.AddChild(_log);
+            }
+        }
+
         public Resident Resident { get; set; } = resident;
 
         public void Update(float delta, bool night, IReadOnlyList<Building> buildings, ResidentView view)
@@ -465,6 +485,10 @@ public sealed class ResidentView
                 return;
             }
 
+            if (night)
+            {
+                SetCarrying(false);
+            }
             _target ??= night ? NightSpot(buildings, view) : DaySpot(buildings, view);
             var speed = WalkSpeed * (Resident.Breakdown == BreakdownKind.Rampage ? RampageSpeedFactor : 1f);
             Node.Position = Node.Position.MoveToward(_target.Value, speed * delta);
@@ -487,6 +511,17 @@ public sealed class ResidentView
         private Vector2 DaySpot(IReadOnlyList<Building> buildings, ResidentView view)
         {
             var id = (uint)Resident.Id;
+            // 運び手の往復（plan/feat-population-3a.md 段 3a-3b）。偶数の回は森（地域の中のどこか）へ、奇数の回は丸太を担いで建物のそばへ
+            if (Resident.Task == ResidentTask.Haul)
+            {
+                var regionBuildings = buildings.Where(building => building.Region == Resident.Region).ToList();
+                var toBuilding = (_step & 1) == 1 && regionBuildings.Count > 0;
+                SetCarrying(toBuilding);
+                return toBuilding
+                    ? view.BesideBuilding(regionBuildings[(int)(CrowdHash.Hash(view._seed, id, _step) % (uint)regionBuildings.Count)], id, _step + 1)
+                    : view.RandomPointIn(Resident.Region, id, _step + 1);
+            }
+            SetCarrying(false);
             var type = Resident.Task switch
             {
                 ResidentTask.Pray => BuildingType.Shrine,

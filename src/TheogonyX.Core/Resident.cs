@@ -33,6 +33,19 @@ public enum ResidentTask
 
     /// <summary>精神崩壊の行動（狂乱・自閉・絶望）。</summary>
     Breakdown,
+
+    /// <summary>材料を運ぶ（運び手が、ほかに選ぶタスクが無い年。欲求は満たさない。plan/feat-population-3a.md 段 3a-3b）。</summary>
+    Haul,
+}
+
+/// <summary>住人の職業（docs/domain/resident-roles.md）。今は運び手だけ。</summary>
+public enum ResidentRole
+{
+    /// <summary>職業なし。</summary>
+    None,
+
+    /// <summary>倉と建築地のあいだで材料を運ぶ。体格が良く、運送を好む大人がなる。</summary>
+    Porter,
 }
 
 /// <summary>名と家名。どれも名前のパーツの ID（翻訳ファイルのキー）。</summary>
@@ -51,6 +64,7 @@ public sealed record ResidentEpithet(string Id, string? SymbolId = null);
 /// <param name="Epithet">最初に得た称号。無ければ null。</param>
 /// <param name="PartnerId">つがいの相手の ID。独身なら null。相手も同じ地域にいて、相手の <paramref name="PartnerId"/> は自分。</param>
 /// <param name="HousesBuilt">この住人が建てた家の数（称号「街を包む者」の判定に使う）。</param>
+/// <param name="Role">職業。</param>
 public sealed record Resident(
     int Id,
     int Region,
@@ -68,7 +82,8 @@ public sealed record Resident(
     ResidentName Name,
     ResidentEpithet? Epithet,
     int? PartnerId = null,
-    int HousesBuilt = 0)
+    int HousesBuilt = 0,
+    ResidentRole Role = ResidentRole.None)
 {
     /// <summary>信じている教えと強さ（docs/domain/dogma-belief.md）。信仰の計算をしないときは空。</summary>
     public BeliefSet Beliefs { get; init; } = BeliefSet.Empty;

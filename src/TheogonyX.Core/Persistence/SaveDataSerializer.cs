@@ -9,10 +9,10 @@ namespace TheogonyX.Core.Persistence;
 public static class SaveDataSerializer
 {
     /// <summary>今の形式のバージョン。形を変えたら上げる（.agent/rules/save-data.md）。</summary>
-    public const int SaveVersion = 26;
+    public const int SaveVersion = 27;
 
     // 版 19 は住人の好感度を足しただけなので、版 18 のセーブは好感度が空として読む
-    private const int OldestReadableVersion = 26;
+    private const int OldestReadableVersion = 27;
 
     // 壊れたセーブで巨大な配列を作らないための上限（信仰の定義の上限より十分大きい）
     private const int MaxSavedBeliefs = 16;
@@ -66,6 +66,7 @@ public static class SaveDataSerializer
         [ResidentTask.Pray] = "PRAY",
         [ResidentTask.Research] = "RESEARCH",
         [ResidentTask.Breakdown] = "BREAKDOWN",
+        [ResidentTask.Haul] = "HAUL",
     };
 
     private static readonly string[] EpithetIds = [Epithets.Bloodless, Epithets.Witness, Epithets.Elder, Epithets.Builder];
@@ -166,6 +167,7 @@ public static class SaveDataSerializer
                     epithet = WriteEpithet(person.Epithet),
                     partnerId = person.PartnerId,
                     housesBuilt = person.HousesBuilt,
+                    role = person.Role.ToString(),
                     beliefs = person.Beliefs.Select(belief => new
                     {
                         symbolId = belief.SymbolId,
@@ -850,6 +852,15 @@ public static class SaveDataSerializer
                 _ => throw new InvalidSaveDataException("invalid_field"),
             };
             var housesBuilt = ReadInt(item, "housesBuilt");
+            // 職業。無ければ職業なし（plan/feat-population-3a.md 段 3a-3b）
+            var role = ResidentRole.None;
+            if (item.TryGetProperty("role", out var roleElement))
+            {
+                role = roleElement.ValueKind == JsonValueKind.String && Enum.TryParse<ResidentRole>(roleElement.GetString(), out var parsedRole)
+                    && Enum.IsDefined(parsedRole)
+                    ? parsedRole
+                    : throw new InvalidSaveDataException("invalid_residents");
+            }
             var taskName = ReadString(item, "task");
             var task = TaskNames.FirstOrDefault(pair => pair.Value == taskName);
             if (birthYear > year || needs.Any(value => value is < 0 or > 1) || health <= 0 || health > rules.MaxHealth
@@ -861,7 +872,7 @@ public static class SaveDataSerializer
             people.Add(new Resident(
                 id, region, birthYear, needs[0], needs[1], needs[2], needs[3], needs[4], health, sanity, breakdown, breakdownYear, task.Key,
                 ReadName(Property(item, "name", JsonValueKind.Object), rules), ReadEpithet(Property(item, "epithet", null), symbolIds),
-                partnerId, housesBuilt)
+                partnerId, housesBuilt, role)
             {
                 Beliefs = ReadBeliefs(item, symbolIds),
             });

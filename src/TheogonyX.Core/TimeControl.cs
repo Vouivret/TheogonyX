@@ -305,7 +305,8 @@ public sealed class TimeControl
                     }
                     if (_planet is not null && Population is { } population && setup.Population is { } populationRules)
                     {
-                        PopulationSimulator.AdvanceYear(population, _planet, Tiles!, World.Year, setup.Seed, populationRules);
+                        var porterRegions = residents?.People.Where(person => person.Role == ResidentRole.Porter).Select(person => person.Region).ToHashSet() ?? [];
+                        PopulationSimulator.AdvanceYear(population, _planet, Tiles!, World.Year, setup.Seed, populationRules, porterRegions.Contains);
                     }
                     if (residents is not null && setup.Needs is not null)
                     {
