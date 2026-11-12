@@ -3,7 +3,6 @@ namespace TheogonyX.Core;
 /// <summary>
 /// 人のまとまりの定義（docs/domain/population.md、plan/feat-population-3a.md 段 3a-1）。値はすべて仮（<c>TODO(AI_UNSURE)</c>）で、遊んで決める。
 /// </summary>
-/// <param name="CapacityPerLandTile">仮の養える数: 地域の陸のタイル 1 つあたりの人数（段 3a-2 で食料の取れ高に置き換える）。</param>
 /// <param name="InitialFillMin">始まりの群れの人数が、養える数の何割か（下限）。</param>
 /// <param name="InitialFillMax">始まりの群れの人数が、養える数の何割か（上限）。</param>
 /// <param name="InitialChildShare">始まりの群れのうち子の割合。</param>
@@ -16,8 +15,16 @@ namespace TheogonyX.Core;
 /// <param name="ChildToAdult">子の層から大人の層へ、1 年に移る割合。</param>
 /// <param name="AdultToElder">大人の層から老人の層へ、1 年に移る割合。</param>
 /// <param name="ResidentsPerLog">名のある住人の上限は、この値 × ln(1 ＋ 地域の人口)（切り捨て）。</param>
+/// <param name="FoodPerPerson">1 人が 1 年に食べる量（食料の単位。段 3a-2）。</param>
+/// <param name="Alpha">収穫逓減の指数（取れ高 ∝ 人数^α × 土地の広さ^(1−α)。docs/domain/food-production.md）。</param>
+/// <param name="InventionMultiplier">発明の倍率（発明の木は段 3b。それまで固定）。</param>
+/// <param name="RotShare">蓄えが 1 年に腐る割合。</param>
+/// <param name="FamineDeathBoost">飢えの強さ 1 のとき、死ぬ割合が増える倍数（死ぬ割合 × (1 ＋ これ × 飢えの強さ)）。</param>
+/// <param name="FamineHungerAbove">地域の飢えの強さがこれを越えたら、その地域の住人の空腹を飢饉の値にする。</param>
+/// <param name="EnvScale">地域の森林量・水資源を 0〜1 に直すときの上限の値。</param>
+/// <param name="MinQuality">陸のある地域の土地の良さの下限（極・山にも少しは住める。仕様書「住めない地域は海だけ」）。</param>
+/// <param name="QualityGrassland">草地のタイルの土地の良さ（以下、タイル種別ごと。水場は 0）。</param>
 public sealed record PopulationRules(
-    double CapacityPerLandTile = 5,
     double InitialFillMin = 0.3,
     double InitialFillMax = 0.7,
     double InitialChildShare = 0.3,
@@ -29,12 +36,37 @@ public sealed record PopulationRules(
     double CrowdingDeathBoost = 0.5,
     double ChildToAdult = 1.0 / 15,
     double AdultToElder = 1.0 / 40,
-    double ResidentsPerLog = 2.0)
+    double ResidentsPerLog = 2.0,
+    double FoodPerPerson = 0.15,
+    double Alpha = 0.5,
+    double InventionMultiplier = 1.0,
+    double RotShare = 0.3,
+    double FamineDeathBoost = 3.0,
+    double FamineHungerAbove = 0.1,
+    double EnvScale = 100.0,
+    double MinQuality = 0.15,
+    double QualityGrassland = 1.0,
+    double QualityJungle = 0.8,
+    double QualityDesert = 0.1,
+    double QualityScorched = 0.05,
+    double QualityGlacier = 0.05)
 {
+    /// <summary>タイル種別の土地の良さ。</summary>
+    public double QualityOf(TileType tileType) => tileType switch
+    {
+        TileType.Grassland => QualityGrassland,
+        TileType.Jungle => QualityJungle,
+        TileType.Desert => QualityDesert,
+        TileType.Scorched => QualityScorched,
+        TileType.Glacier => QualityGlacier,
+        _ => 0,
+    };
+
     /// <summary>定義が正しいか調べる。正しくなければ理由を返す。</summary>
     public string? Validate()
     {
-        if (CapacityPerLandTile < 0 || BirthPerAdult < 0 || CrowdingDeathBoost < 0 || ResidentsPerLog < 0)
+        if (BirthPerAdult < 0 || CrowdingDeathBoost < 0 || ResidentsPerLog < 0 || FoodPerPerson <= 0 || InventionMultiplier < 0 || FamineDeathBoost < 0
+            || EnvScale <= 0 || MinQuality < 0 || QualityGrassland < 0 || QualityJungle < 0 || QualityDesert < 0 || QualityScorched < 0 || QualityGlacier < 0)
         {
             return "population_negative";
         }
@@ -46,7 +78,11 @@ public sealed record PopulationRules(
         {
             return "population_initial_share";
         }
-        foreach (var rate in new[] { ChildDeath, AdultDeath, ElderDeath, ChildToAdult, AdultToElder })
+        if (Alpha is <= 0 or >= 1)
+        {
+            return "population_alpha";
+        }
+        foreach (var rate in new[] { ChildDeath, AdultDeath, ElderDeath, ChildToAdult, AdultToElder, RotShare, FamineHungerAbove })
         {
             if (rate is < 0 or > 1)
             {

@@ -191,7 +191,6 @@
     "wanderProbability": 0.1
   },
   "population": {
-    "capacityPerLandTile": 5.0,
     "initialFillMin": 0.3,
     "initialFillMax": 0.7,
     "initialChildShare": 0.3,
@@ -203,7 +202,20 @@
     "crowdingDeathBoost": 0.5,
     "childToAdult": 0.0667,
     "adultToElder": 0.025,
-    "residentsPerLog": 2.0
+    "residentsPerLog": 2.0,
+    "foodPerPerson": 0.15,
+    "alpha": 0.5,
+    "inventionMultiplier": 1.0,
+    "rotShare": 0.3,
+    "famineDeathBoost": 3.0,
+    "famineHungerAbove": 0.1,
+    "envScale": 100.0,
+    "minQuality": 0.15,
+    "qualityGrassland": 1.0,
+    "qualityJungle": 0.8,
+    "qualityDesert": 0.1,
+    "qualityScorched": 0.05,
+    "qualityGlacier": 0.05
   },
   "needs": {
     "immigrantAge": 20,

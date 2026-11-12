@@ -11,11 +11,22 @@ public readonly record struct RegionPop(int Children, int Adults, int Elders)
 public sealed class Population
 {
     private readonly RegionPop[] _regions;
+    private readonly double[] _stocks;
+    private readonly double[] _famine;
 
-    public Population(IEnumerable<RegionPop> regions)
+    /// <param name="stocks">地域ごとの食料の蓄え。null なら全地域 0。</param>
+    /// <param name="famine">地域ごとの飢えの強さ（0〜1）。null なら全地域 0。</param>
+    public Population(IEnumerable<RegionPop> regions, IEnumerable<double>? stocks = null, IEnumerable<double>? famine = null)
     {
         ArgumentNullException.ThrowIfNull(regions);
         _regions = [.. regions];
+        _stocks = stocks is null ? new double[_regions.Length] : [.. stocks];
+        _famine = famine is null ? new double[_regions.Length] : [.. famine];
+        if (_stocks.Length != _regions.Length || _famine.Length != _regions.Length
+            || _stocks.Any(value => value < 0 || !double.IsFinite(value)) || _famine.Any(value => value is < 0 or > 1 || !double.IsFinite(value)))
+        {
+            throw new ArgumentException("蓄えか飢えの強さが合わない", nameof(regions));
+        }
         if (_regions.Any(pop => pop.Children < 0 || pop.Adults < 0 || pop.Elders < 0))
         {
             throw new ArgumentException("人数が負", nameof(regions));
@@ -24,13 +35,25 @@ public sealed class Population
 
     public IReadOnlyList<RegionPop> Regions => _regions;
 
+    /// <summary>地域ごとの食料の蓄え（plan/feat-population-3a.md 段 3a-2）。</summary>
+    public IReadOnlyList<double> Stocks => _stocks;
+
+    /// <summary>地域ごとの飢えの強さ（0〜1）。その年に食料が足りなかった割合。</summary>
+    public IReadOnlyList<double> Famine => _famine;
+
     /// <summary>星全体の人口。</summary>
     public long Total => _regions.Sum(pop => (long)pop.Total);
 
     public RegionPop Of(int region) => _regions[region];
 
     /// <summary>今の値と同じ中身の、別の状態（セーブに書き出す写し）。</summary>
-    public Population Copy() => new(_regions);
+    public Population Copy() => new(_regions, _stocks, _famine);
 
     internal void Set(int region, RegionPop pop) => _regions[region] = pop;
+
+    internal void SetFood(int region, double stock, double famine)
+    {
+        _stocks[region] = stock;
+        _famine[region] = famine;
+    }
 }

@@ -169,6 +169,7 @@ public partial class WorldCore : Node2D
         _screen.TerrainDrawn += _carvings.Refresh;
         _carvings.Discovered += Save;
         _screen.TimeAdvanced += () => LogResidentEvents(timeControl.ResidentEvents);
+        _screen.TimeAdvanced += () => LogFamines(timeControl, populationRules);
         _screen.TimeAdvanced += () => LogForgottenDogmas(timeControl);
         _screen.TimeAdvanced += () => LogProphetMoves(timeControl);
         _screen.TimeAdvanced += () => LogExiles(timeControl);
@@ -314,6 +315,28 @@ public partial class WorldCore : Node2D
         catch (ArgumentException)
         {
             return false;
+        }
+    }
+
+    // 地域が飢饉に入ったとき（前の年は飢饉でなかった地域）に 1 度だけ出す（plan/feat-population-3a.md 段 3a-2）
+    private readonly HashSet<int> _famineRegions = [];
+
+    private void LogFamines(TimeControl timeControl, PopulationRules rules)
+    {
+        if (timeControl.Population is not { } population)
+        {
+            return;
+        }
+        for (var region = 0; region < population.Regions.Count; region++)
+        {
+            if (!PopulationSimulator.IsFamine(population, region, rules))
+            {
+                _famineRegions.Remove(region);
+            }
+            else if (_famineRegions.Add(region))
+            {
+                GD.Print($"event=famine year={timeControl.World.Year} region={region}");
+            }
         }
     }
 

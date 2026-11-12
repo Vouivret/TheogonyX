@@ -9,10 +9,10 @@ namespace TheogonyX.Core.Persistence;
 public static class SaveDataSerializer
 {
     /// <summary>今の形式のバージョン。形を変えたら上げる（.agent/rules/save-data.md）。</summary>
-    public const int SaveVersion = 24;
+    public const int SaveVersion = 25;
 
     // 版 19 は住人の好感度を足しただけなので、版 18 のセーブは好感度が空として読む
-    private const int OldestReadableVersion = 24;
+    private const int OldestReadableVersion = 25;
 
     // 壊れたセーブで巨大な配列を作らないための上限（信仰の定義の上限より十分大きい）
     private const int MaxSavedBeliefs = 16;
@@ -222,7 +222,12 @@ public static class SaveDataSerializer
             faith = new { value = data.Faith.Value, recentYears = data.Faith.RecentYears },
             population = data.Population is null
                 ? null
-                : new { regions = data.Population.Regions.Select(pop => new[] { pop.Children, pop.Adults, pop.Elders }) },
+                : new
+                {
+                    regions = data.Population.Regions.Select(pop => new[] { pop.Children, pop.Adults, pop.Elders }),
+                    stocks = data.Population.Stocks,
+                    famine = data.Population.Famine,
+                },
             script = data.Script is null
                 ? null
                 : new
@@ -453,7 +458,16 @@ public static class SaveDataSerializer
                 return counts.Count == 3 ? new RegionPop(counts[0], counts[1], counts[2]) : throw new InvalidSaveDataException("invalid_population");
             })
             .ToList();
-        return regions.Count == regionCount ? new Population(regions) : throw new InvalidSaveDataException("invalid_population");
+        List<double> ReadValues(string name, double max) => Property(element, name, JsonValueKind.Array).EnumerateArray()
+            .Select(value => value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number) && double.IsFinite(number) && number >= 0 && number <= max
+                ? number
+                : throw new InvalidSaveDataException("invalid_population"))
+            .ToList();
+        var stocks = ReadValues("stocks", double.MaxValue);
+        var famine = ReadValues("famine", 1);
+        return regions.Count == regionCount && stocks.Count == regionCount && famine.Count == regionCount
+            ? new Population(regions, stocks, famine)
+            : throw new InvalidSaveDataException("invalid_population");
     }
 
     private static ScriptSave? ReadScript(JsonElement root, int currentYear)

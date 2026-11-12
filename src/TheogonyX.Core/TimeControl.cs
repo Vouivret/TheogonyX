@@ -300,8 +300,7 @@ public sealed class TimeControl
                     }
                     if (_planet is not null && Population is { } population && setup.Population is { } populationRules)
                     {
-                        PopulationSimulator.AdvanceYear(
-                            population, PopulationSimulator.Capacities(_planet, Tiles!, populationRules), World.Year, setup.Seed, populationRules);
+                        PopulationSimulator.AdvanceYear(population, _planet, Tiles!, World.Year, setup.Seed, populationRules);
                     }
                     if (residents is not null && setup.Needs is not null)
                     {
@@ -311,6 +310,9 @@ public sealed class TimeControl
                             _planet is null ? null : MayImmigrate(residents, setup), Tiles,
                             Population is { } livingPopulation && setup.Population is { } livingRules
                                 ? region => PopulationSimulator.ResidentCapacity(livingPopulation.Of(region).Total, livingRules)
+                                : null,
+                            Population is { } hungry && setup.Population is { } hungryRules
+                                ? region => PopulationSimulator.IsFamine(hungry, region, hungryRules)
                                 : null));
                         if (Population is { } counted)
                         {

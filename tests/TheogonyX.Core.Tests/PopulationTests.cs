@@ -51,6 +51,7 @@ public class PopulationTests
         {
             time.Jump();
         }
+        capacities = PopulationSimulator.Capacities(time.Planet!, time.Tiles!, Rules, time.Population);
 
         for (var region = 0; region < capacities.Length; region++)
         {
@@ -82,34 +83,104 @@ public class PopulationTests
         Assert.Equal(new RegionPop(0, 0, 0), population.Of(0));
     }
 
-    [Fact]
-    public void 養える数が0の地域_人数は縮み_負にならない()
+    // 星の中の、陸の地域と海の地域の番号
+    private static (TimeControl Time, int Land, int Sea) Regions()
     {
-        var population = new Population([new RegionPop(10, 40, 5)]);
+        var time = Make(1);
+        var land = Enumerable.Range(0, 96).First(region => PopulationSimulator.LandOf(time.Planet!, time.Tiles!, Rules, region).Quality > 0.2);
+        var sea = Enumerable.Range(0, 96).First(region => time.Planet!.Terrain[region] == BaseTerrain.Sea);
+        return (time, land, sea);
+    }
 
-        for (var year = 1; year <= 200; year++)
+    private static Population Only(int region, RegionPop pop, double stock = 0)
+    {
+        var regions = new RegionPop[96];
+        var stocks = new double[96];
+        regions[region] = pop;
+        stocks[region] = stock;
+        return new Population(regions, stocks);
+    }
+
+    [Fact]
+    public void 土地の無い地域_取れ高が0で飢えの強さが1_人数は縮み_負にならない()
+    {
+        var (time, _, sea) = Regions();
+        var population = Only(sea, new RegionPop(10, 40, 5));
+
+        for (var year = 1; year <= 100; year++)
         {
-            PopulationSimulator.AdvanceYear(population, [0], year, 1, Rules);
+            PopulationSimulator.AdvanceYear(population, time.Planet!, time.Tiles!, year, 1, Rules);
+            Assert.True(population.Of(sea).Total >= 0);
+            Assert.True(population.Stocks[sea] >= 0);
         }
 
-        Assert.True(population.Of(0).Total < 55);
-        Assert.True(population.Of(0).Total >= 0);
+        Assert.True(population.Of(sea).Total < 55);
     }
 
     [Fact]
     public void 小さな群れ_端数は乱数で丸められ_平均では余裕のある群れが増える()
     {
+        var (time, land, _) = Regions();
         long before = 0;
         long after = 0;
         for (var seed = 1; seed <= 300; seed++)
         {
-            var population = new Population([new RegionPop(2, 5, 1)]);
-            PopulationSimulator.AdvanceYear(population, [10_000], 1, seed, Rules);
+            var population = Only(land, new RegionPop(2, 5, 1));
+            PopulationSimulator.AdvanceYear(population, time.Planet!, time.Tiles!, 1, seed, Rules);
             before += 8;
-            after += population.Of(0).Total;
+            after += population.Of(land).Total;
         }
 
         Assert.True(after > before, $"after={after} before={before}");
+    }
+
+    [Fact]
+    public void 食料_足りていれば飢えず_蓄えは腐って減る()
+    {
+        var (time, land, _) = Regions();
+        var population = Only(land, new RegionPop(0, 0, 0), stock: 100);
+
+        PopulationSimulator.AdvanceYear(population, time.Planet!, time.Tiles!, 1, 1, Rules);
+
+        Assert.Equal(0, population.Famine[land]);
+        Assert.Equal(70, population.Stocks[land], 6); // 3 割腐る（人がいないので取れ高も食べる量も 0）
+    }
+
+    [Fact]
+    public void 食料_足りなければ蓄えを使い切り_足りない割合が飢えの強さ()
+    {
+        var (time, land, _) = Regions();
+        var hungry = Rules with { FoodPerPerson = 1000 };
+        var population = Only(land, new RegionPop(10, 40, 5), stock: 0);
+
+        PopulationSimulator.AdvanceYear(population, time.Planet!, time.Tiles!, 1, 1, hungry);
+
+        Assert.Equal(0, population.Stocks[land]);
+        Assert.InRange(population.Famine[land], 0.9, 1);
+        Assert.True(PopulationSimulator.IsFamine(population, land, hungry));
+    }
+
+    [Fact]
+    public void 養える数_式のとおり_良さと大人の割合が大きいほど多く_土地が無ければ0()
+    {
+        Assert.Equal(0, PopulationSimulator.Capacity(0, 1, 0.6, Rules));
+        Assert.Equal(0, PopulationSimulator.Capacity(100, 0, 0.6, Rules));
+        var good = PopulationSimulator.Capacity(100, 1, 0.6, Rules);
+        var poor = PopulationSimulator.Capacity(100, 0.5, 0.6, Rules);
+        Assert.True(good > poor && poor > 0);
+        // α = 0.5・倍率 1 のとき、1 タイルあたり (良さ × √大人割合 ÷ 1 人の食べる量)²
+        Assert.Equal((int)Math.Floor(100 * Math.Pow(1 * Math.Sqrt(0.6) / 0.15, 2)), good);
+    }
+
+    [Fact]
+    public void 予言者の最初の地域には_どのシードでも始まりの群れがいる()
+    {
+        for (var seed = 1; seed <= 12; seed++)
+        {
+            var time = Make(seed);
+
+            Assert.True(time.Population!.Of(time.Planet!.ProphetRegion).Adults > 0, $"seed={seed}");
+        }
     }
 
     [Fact]

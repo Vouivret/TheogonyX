@@ -10,33 +10,67 @@ public static class PopulationSimulator
     private const uint Salt = 0x504F5055; // "POPU"
     private const double MaxCrowding = 4;
 
-    /// <summary>地域ごとの仮の養える数: 陸（水でない）のタイルの数 × 1 タイルあたりの人数。海の地域は 0。</summary>
-    public static int[] Capacities(RegionalWorld world, TileType[,] tiles, PopulationRules rules)
+    /// <summary>
+    /// 地域の陸（水でない）のタイルの数と、土地の良さ（陸のタイルの良さの平均 × 地域の森林量・水資源から決まる係数。仮）。
+    /// 海の地域は (0, 0)。
+    /// </summary>
+    public static (int Land, double Quality) LandOf(RegionalWorld world, TileType[,] tiles, PopulationRules rules, int region)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(tiles);
         ArgumentNullException.ThrowIfNull(rules);
+        if (world.Terrain[region] == BaseTerrain.Sea)
+        {
+            return (0, 0);
+        }
+        var firstColumn = world.Grid.ColumnOf(region) * world.RegionSize;
+        var firstRow = world.Grid.BandOf(region) * world.RegionSize;
+        var land = 0;
+        var quality = 0.0;
+        for (var column = firstColumn; column < firstColumn + world.RegionSize; column++)
+        {
+            for (var row = firstRow; row < firstRow + world.RegionSize; row++)
+            {
+                if (tiles[column, row] != TileType.Water)
+                {
+                    land++;
+                    quality += rules.QualityOf(tiles[column, row]);
+                }
+            }
+        }
+        if (land == 0)
+        {
+            return (0, 0);
+        }
+        var values = world.Values[region];
+        var environment = Math.Clamp(Math.Min(values.ForestAmount, values.WaterAmount) / rules.EnvScale, 0, 1);
+        return (land, Math.Max(rules.MinQuality, quality / land * environment));
+    }
+
+    /// <summary>
+    /// 養える数: 取れ高 ＝ 発明の倍率 × 土地の良さ × 大人の人数^α × 土地の広さ^(1−α) が、人口 × 1 人の食べる量と等しくなる人口
+    /// （大人の割合が <paramref name="adultShare"/> のとき）。閉じた形で求める。
+    /// </summary>
+    public static int Capacity(int land, double quality, double adultShare, PopulationRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        if (land <= 0 || quality <= 0 || adultShare <= 0)
+        {
+            return 0;
+        }
+        var perTile = Math.Pow(rules.InventionMultiplier * quality * Math.Pow(adultShare, rules.Alpha) / rules.FoodPerPerson, 1 / (1 - rules.Alpha));
+        return (int)Math.Floor(land * perTile);
+    }
+
+    /// <summary>地域ごとの養える数（今の大人の割合で。人がいなければ始まりの群れの割合で）。</summary>
+    public static int[] Capacities(RegionalWorld world, TileType[,] tiles, PopulationRules rules, Population? population = null)
+    {
+        ArgumentNullException.ThrowIfNull(world);
         var result = new int[world.Grid.Count];
         for (var region = 0; region < result.Length; region++)
         {
-            if (world.Terrain[region] == BaseTerrain.Sea)
-            {
-                continue;
-            }
-            var firstColumn = world.Grid.ColumnOf(region) * world.RegionSize;
-            var firstRow = world.Grid.BandOf(region) * world.RegionSize;
-            var land = 0;
-            for (var column = firstColumn; column < firstColumn + world.RegionSize; column++)
-            {
-                for (var row = firstRow; row < firstRow + world.RegionSize; row++)
-                {
-                    if (tiles[column, row] != TileType.Water)
-                    {
-                        land++;
-                    }
-                }
-            }
-            result[region] = (int)Math.Floor(land * rules.CapacityPerLandTile);
+            var (land, quality) = LandOf(world, tiles, rules, region);
+            result[region] = Capacity(land, quality, AdultShare(population, region, rules), rules);
         }
         return result;
     }
@@ -62,22 +96,48 @@ public static class PopulationSimulator
         return new Population(regions);
     }
 
-    /// <summary>1 年進める。<paramref name="population"/> を書き換える。<paramref name="capacities"/> は <see cref="Capacities"/>。</summary>
-    public static void AdvanceYear(Population population, int[] capacities, int year, int seed, PopulationRules rules)
+    /// <summary>
+    /// 1 年進める。<paramref name="population"/> を書き換える。順番は、取れ高 → 蓄え（腐る・足す）→ 食べる（足りない割合が飢えの強さ）→
+    /// 生まれる・死ぬ・層が移る（死ぬ割合は、養える数への近さと飢えの強さで上がる）。
+    /// </summary>
+    public static void AdvanceYear(Population population, RegionalWorld world, TileType[,] tiles, int year, int seed, PopulationRules rules)
     {
         ArgumentNullException.ThrowIfNull(population);
-        ArgumentNullException.ThrowIfNull(capacities);
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(tiles);
         ArgumentNullException.ThrowIfNull(rules);
         for (var region = 0; region < population.Regions.Count; region++)
         {
+            var (land, quality) = LandOf(world, tiles, rules, region);
             var pop = population.Of(region);
+
+            // 食料: 取れ高を蓄えに足し、人口ぶんを食べる。足りない割合が飢えの強さ
+            var harvest = land == 0
+                ? 0
+                : rules.InventionMultiplier * quality * Math.Pow(pop.Adults, rules.Alpha) * Math.Pow(land, 1 - rules.Alpha);
+            var stock = (population.Stocks[region] * (1 - rules.RotShare)) + harvest;
+            var need = pop.Total * rules.FoodPerPerson;
+            double famine;
+            if (need <= 0 || stock >= need)
+            {
+                stock -= need;
+                famine = 0;
+            }
+            else
+            {
+                famine = Math.Clamp((need - stock) / need, 0, 1);
+                stock = 0;
+            }
+            population.SetFood(region, stock, famine);
             if (pop.Total == 0)
             {
                 continue;
             }
+
             var random = RandomOf(seed, year, region);
-            var crowding = Math.Min(MaxCrowding, pop.Total / (double)Math.Max(1, capacities[region]));
-            var deathScale = 1 + (rules.CrowdingDeathBoost * crowding * crowding);
+            var capacity = Capacity(land, quality, AdultShare(population, region, rules), rules);
+            var crowding = Math.Min(MaxCrowding, pop.Total / (double)Math.Max(1, capacity));
+            var deathScale = 1 + (rules.CrowdingDeathBoost * crowding * crowding) + (rules.FamineDeathBoost * famine);
 
             var births = RoundRandom(pop.Adults * rules.BirthPerAdult, random);
             var children = pop.Children - RoundRandom(pop.Children * Math.Min(1, rules.ChildDeath * deathScale), random);
@@ -88,6 +148,21 @@ public static class PopulationSimulator
             var aged = RoundRandom(adults * rules.AdultToElder, random);
             population.Set(region, new RegionPop(children - grown + births, adults + grown - aged, elders + aged));
         }
+    }
+
+    /// <summary>その地域が飢饉か（飢えの強さが、住人の空腹を飢饉の値にする閾値を越えている）。</summary>
+    public static bool IsFamine(Population population, int region, PopulationRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(population);
+        ArgumentNullException.ThrowIfNull(rules);
+        return population.Famine[region] > rules.FamineHungerAbove;
+    }
+
+    // 大人の割合。人がいなければ始まりの群れの割合
+    private static double AdultShare(Population? population, int region, PopulationRules rules)
+    {
+        var total = population?.Of(region).Total ?? 0;
+        return total > 0 ? population!.Of(region).Adults / (double)total : 1 - rules.InitialChildShare - rules.InitialElderShare;
     }
 
     /// <summary>名のある住人が死んだとき、属していた層から 1 人引く（二重に数えない）。その層に人がいなければ、ほかの層から引く。</summary>

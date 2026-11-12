@@ -26,6 +26,7 @@ public static class ResidentSimulator
     /// <summary>
     /// 1 年進める。<paramref name="residents"/>・<paramref name="civilization"/>（狂乱で壊れる建物と、住人が建てる家）・<paramref name="world"/>（狂乱で上がるカオス度）を書き換える。
     /// 文明の計算の後に呼ぶ。星が崩壊した年には呼ばない。
+    /// <paramref name="regionFamine"/>（地域が飢饉か。null なら星全体の森林量・水資源で決める）は、人のまとまりがあるときに渡す。
     /// <paramref name="residentCapacity"/>（地域の名のある住人の上限。null なら家の数で決める）は、人のまとまりがあるときに渡す。
     /// 新しい星では、<paramref name="mayImmigrate"/>（移り住んでよい地域。null ならすべて）と <paramref name="tilesOverride"/>（家を建てるタイルの種別。null なら今の地表から求める）を渡す。
     /// </summary>
@@ -43,7 +44,8 @@ public static class ResidentSimulator
         IReadOnlySet<int>? closedRegions = null,
         Func<int, bool>? mayImmigrate = null,
         TileType[,]? tilesOverride = null,
-        Func<int, int>? residentCapacity = null)
+        Func<int, int>? residentCapacity = null,
+        Func<int, bool>? regionFamine = null)
     {
         ArgumentNullException.ThrowIfNull(residents);
         ArgumentNullException.ThrowIfNull(civilization);
@@ -84,7 +86,8 @@ public static class ResidentSimulator
         }
 
         // 2. 欲求を動かす
-        var famine = world.ForestAmount <= rules.FamineAtOrBelow || world.WaterAmount <= rules.FamineAtOrBelow;
+        var worldFamine = world.ForestAmount <= rules.FamineAtOrBelow || world.WaterAmount <= rules.FamineAtOrBelow;
+        bool FamineIn(int region) => regionFamine?.Invoke(region) ?? worldFamine;
         var populations = Enumerable.Range(0, regionCount).Select(PeopleIn).ToArray();
         var houses = Enumerable.Range(0, regionCount).Select(HousesIn).ToArray();
         for (var i = 0; i < people.Count; i++)
@@ -94,7 +97,7 @@ public static class ResidentSimulator
             var housed = houses[region] > 0 && populations[region] <= houses[region] * rules.CapacityPerHouse;
             people[i] = person with
             {
-                Hunger = person.Breakdown == BreakdownKind.Catatonia ? rules.HungerCatatonia : famine ? rules.HungerFamine : rules.HungerNormal,
+                Hunger = person.Breakdown == BreakdownKind.Catatonia ? rules.HungerCatatonia : FamineIn(region) ? rules.HungerFamine : rules.HungerNormal,
                 Shelter = housed ? rules.ShelterEnough : rules.ShelterLacking,
                 Social = Math.Min(1, person.Social + rules.SocialPerYear),
                 Esteem = Math.Min(1, person.Esteem + rules.EsteemPerYear),
@@ -107,7 +110,7 @@ public static class ResidentSimulator
         for (var i = 0; i < people.Count; i++)
         {
             var person = people[i];
-            var starving = famine || person.Breakdown == BreakdownKind.Catatonia;
+            var starving = FamineIn(person.Region) || person.Breakdown == BreakdownKind.Catatonia;
             var health = Math.Clamp(person.Health + (starving ? -rules.HealthLoss : rules.HealthRecovery), 0, MaxHealthAt(person.AgeIn(year), rules));
             // 住居は問わない（建物の無い時代に SAN 値が戻らず、全員が同じ年に崩れるのを避ける）
             var sanity = person.Sanity - world.ChaosLevel / rules.SanityChaosDivisor
