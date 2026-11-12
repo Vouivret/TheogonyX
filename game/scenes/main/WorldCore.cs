@@ -89,7 +89,7 @@ public partial class WorldCore : Node2D
         civilizationRules = civilizationRules with { Layout = layout };
         var needsRules = GameDataLoader.ParseNeeds(rulesJson);
         // TODO(AI_UNSURE): 人のまとまりの値はすべて仮（plan/feat-population-3a.md）。遊んで決める
-        var populationRules = GameDataLoader.ParsePopulation(rulesJson);
+        var populationRules = GameDataLoader.ParsePopulation(rulesJson, ReadText("res://data/inventions.json"));
         var historyRules = GameDataLoader.ParseHistory(rulesJson);
         var beliefRules = GameDataLoader.ParseBelief(rulesJson);
         var journeyRules = GameDataLoader.ParseJourney(rulesJson);
@@ -171,6 +171,7 @@ public partial class WorldCore : Node2D
         _screen.TimeAdvanced += () => LogResidentEvents(timeControl.ResidentEvents);
         _screen.TimeAdvanced += () => LogFamines(timeControl, populationRules);
         _screen.TimeAdvanced += () => LogConstructionStalls(timeControl);
+        _screen.TimeAdvanced += () => LogInventions(timeControl);
         _screen.TimeAdvanced += () => LogForgottenDogmas(timeControl);
         _screen.TimeAdvanced += () => LogProphetMoves(timeControl);
         _screen.TimeAdvanced += () => LogExiles(timeControl);
@@ -335,6 +336,14 @@ public partial class WorldCore : Node2D
             {
                 GD.Print($"event=construction_stalled year={stall.Year} region={stall.Region} reason=lack_of_wood");
             }
+        }
+    }
+
+    private static void LogInventions(TimeControl timeControl)
+    {
+        foreach (var (year, region, inventionId) in timeControl.InventionsLearned)
+        {
+            GD.Print($"event=invention_learned year={year} region={region} inventionId={inventionId}");
         }
     }
 

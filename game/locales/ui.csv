@@ -1,6 +1,11 @@
 keys,ja,en
 HUD_YEAR,創世紀 {0} 年,Genesis Year {0}
 HUD_YEAR_POPULATION,創世紀 {0} 年　人口 {1:N0},Genesis Year {0}  Population {1:N0}
+HUD_YEAR_POPULATION_ERA,創世紀 {0} 年　人口 {1:N0}　最も進んだ地域: {2},Genesis Year {0}  Population {1:N0}  Most advanced region: {2}
+ERA_0,石器の時代,Stone Age
+ERA_1,青銅器の時代,Bronze Age
+ERA_2,鉄器の時代,Iron Age
+ERA_3,中世,Middle Ages
 HUD_CHAOS,カオス度 {0:F1}%,Chaos {0:F1}%
 HUD_HARMONY,調和度 {0:F1}%,Harmony {0:F1}%
 HUD_FOREST,森 {0:F1}%,Forest {0:F1}%

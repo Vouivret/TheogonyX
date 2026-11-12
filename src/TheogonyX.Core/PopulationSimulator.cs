@@ -51,14 +51,14 @@ public static class PopulationSimulator
     /// 養える数: 取れ高 ＝ 発明の倍率 × 土地の良さ × 大人の人数^α × 土地の広さ^(1−α) が、人口 × 1 人の食べる量と等しくなる人口
     /// （大人の割合が <paramref name="adultShare"/> のとき）。閉じた形で求める。
     /// </summary>
-    public static int Capacity(int land, double quality, double adultShare, PopulationRules rules)
+    public static int Capacity(int land, double quality, double adultShare, PopulationRules rules, double? multiplier = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         if (land <= 0 || quality <= 0 || adultShare <= 0)
         {
             return 0;
         }
-        var perTile = Math.Pow(rules.InventionMultiplier * quality * Math.Pow(adultShare, rules.Alpha) / rules.FoodPerPerson, 1 / (1 - rules.Alpha));
+        var perTile = Math.Pow((multiplier ?? rules.InventionMultiplier) * quality * Math.Pow(adultShare, rules.Alpha) / rules.FoodPerPerson, 1 / (1 - rules.Alpha));
         return (int)Math.Floor(land * perTile);
     }
 
@@ -70,7 +70,7 @@ public static class PopulationSimulator
         for (var region = 0; region < result.Length; region++)
         {
             var (land, quality) = LandOf(world, tiles, rules, region);
-            result[region] = Capacity(land, quality, AdultShare(population, region, rules), rules);
+            result[region] = Capacity(land, quality, AdultShare(population, region, rules), rules, population is null ? null : InventionSimulator.FoodMultiplier(population, region, rules));
         }
         return result;
     }
@@ -93,7 +93,8 @@ public static class PopulationSimulator
             var elders = (int)Math.Round(total * rules.InitialElderShare);
             regions[region] = new RegionPop(children, Math.Max(0, total - children - elders), elders);
         }
-        return new Population(regions);
+        var start = InventionSimulator.StartingKnowledge(rules);
+        return new Population(regions, known: Enumerable.Range(0, regions.Length).Select(region => capacities[region] == 0 ? [] : start));
     }
 
     /// <summary>
@@ -116,7 +117,7 @@ public static class PopulationSimulator
             // 食料: 取れ高を蓄えに足し、人口ぶんを食べる。足りない割合が飢えの強さ
             var harvest = land == 0
                 ? 0
-                : rules.InventionMultiplier * quality * Math.Pow(pop.Adults, rules.Alpha) * Math.Pow(land, 1 - rules.Alpha);
+                : InventionSimulator.FoodMultiplier(population, region, rules) * quality * Math.Pow(pop.Adults, rules.Alpha) * Math.Pow(land, 1 - rules.Alpha);
             var stock = (population.Stocks[region] * (1 - rules.RotShare)) + harvest;
             var need = pop.Total * rules.FoodPerPerson;
             double famine;
@@ -140,7 +141,7 @@ public static class PopulationSimulator
             }
 
             var random = RandomOf(seed, year, region);
-            var capacity = Capacity(land, quality, AdultShare(population, region, rules), rules);
+            var capacity = Capacity(land, quality, AdultShare(population, region, rules), rules, InventionSimulator.FoodMultiplier(population, region, rules));
             var crowding = Math.Min(MaxCrowding, pop.Total / (double)Math.Max(1, capacity));
             var deathScale = 1 + (rules.CrowdingDeathBoost * crowding * crowding) + (rules.FamineDeathBoost * famine);
 

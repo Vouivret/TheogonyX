@@ -230,8 +230,11 @@ public sealed class WorldScreen
         var world = _timeControl.World;
         var culture = CultureInfo.CurrentCulture;
         // 人のまとまりがあれば、年と星全体の人口を 1 つの文で出す（plan/feat-population-3a.md）
+        var era = _timeControl.AdvancedEra();
         _yearLabel.Text = _timeControl.Population is { } population
-            ? string.Format(culture, Tr("HUD_YEAR_POPULATION"), world.Year, population.Total)
+            ? era >= 0
+                ? string.Format(culture, Tr("HUD_YEAR_POPULATION_ERA"), world.Year, population.Total, Tr($"ERA_{era}"))
+                : string.Format(culture, Tr("HUD_YEAR_POPULATION"), world.Year, population.Total)
             : string.Format(culture, Tr("HUD_YEAR"), world.Year);
         // 目盛りは定義の下限から上限までの割合。数値はアイコンと目盛りの説明に出す
         for (var i = 0; i < Meters.Length; i++)

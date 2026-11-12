@@ -1,0 +1,325 @@
+{
+ "_comment": "発明の表（plan/feat-invention-3b.md）。値はすべて仮（TODO(AI_UNSURE)）。era は時代の名札の番号（0 石器・1 青銅器・2 鉄器・3 中世）。",
+ "inventions": [
+  {
+   "id": "FIRE",
+   "requires": [],
+   "condition": "none",
+   "foodMultiplier": 1.0,
+   "weight": 1,
+   "maintainPopulation": 10,
+   "era": 0,
+   "start": true
+  },
+  {
+   "id": "STONE_TOOLS",
+   "requires": [],
+   "condition": "none",
+   "foodMultiplier": 1.1,
+   "weight": 1,
+   "maintainPopulation": 10,
+   "era": 0,
+   "start": true
+  },
+  {
+   "id": "SPEAR",
+   "requires": [
+    "STONE_TOOLS"
+   ],
+   "condition": "wild",
+   "foodMultiplier": 1.2,
+   "weight": 1,
+   "maintainPopulation": 20,
+   "era": 0,
+   "start": false
+  },
+  {
+   "id": "BASKET",
+   "requires": [
+    "STONE_TOOLS"
+   ],
+   "condition": "wild",
+   "foodMultiplier": 1.1,
+   "weight": 1,
+   "maintainPopulation": 20,
+   "era": 0,
+   "start": false
+  },
+  {
+   "id": "CLOTHING",
+   "requires": [
+    "STONE_TOOLS"
+   ],
+   "condition": "none",
+   "foodMultiplier": 1.0,
+   "weight": 1,
+   "maintainPopulation": 20,
+   "era": 0,
+   "start": false
+  },
+  {
+   "id": "CANOE",
+   "requires": [
+    "FIRE",
+    "STONE_TOOLS"
+   ],
+   "condition": "water",
+   "foodMultiplier": 1.1,
+   "weight": 1,
+   "maintainPopulation": 40,
+   "era": 0,
+   "start": false
+  },
+  {
+   "id": "POTTERY",
+   "requires": [
+    "FIRE"
+   ],
+   "condition": "water",
+   "foodMultiplier": 1.0,
+   "weight": 2,
+   "maintainPopulation": 60,
+   "era": 0,
+   "start": false
+  },
+  {
+   "id": "FARMING",
+   "requires": [
+    "STONE_TOOLS",
+    "BASKET"
+   ],
+   "condition": "fertile",
+   "foodMultiplier": 1.8,
+   "weight": 4,
+   "maintainPopulation": 150,
+   "era": 0,
+   "start": false
+  },
+  {
+   "id": "HERDING",
+   "requires": [
+    "SPEAR"
+   ],
+   "condition": "grass",
+   "foodMultiplier": 1.3,
+   "weight": 3,
+   "maintainPopulation": 150,
+   "era": 0,
+   "start": false
+  },
+  {
+   "id": "WEAVING",
+   "requires": [
+    "BASKET"
+   ],
+   "condition": "none",
+   "foodMultiplier": 1.0,
+   "weight": 2,
+   "maintainPopulation": 100,
+   "era": 0,
+   "start": false
+  },
+  {
+   "id": "BRICK",
+   "requires": [
+    "POTTERY"
+   ],
+   "condition": "dry",
+   "foodMultiplier": 1.0,
+   "weight": 2,
+   "maintainPopulation": 100,
+   "era": 0,
+   "start": false
+  },
+  {
+   "id": "IRRIGATION",
+   "requires": [
+    "FARMING"
+   ],
+   "condition": "water",
+   "foodMultiplier": 1.3,
+   "weight": 3,
+   "maintainPopulation": 300,
+   "era": 0,
+   "start": false
+  },
+  {
+   "id": "PLOW",
+   "requires": [
+    "FARMING",
+    "HERDING"
+   ],
+   "condition": "none",
+   "foodMultiplier": 1.3,
+   "weight": 3,
+   "maintainPopulation": 300,
+   "era": 0,
+   "start": false
+  },
+  {
+   "id": "COPPER",
+   "requires": [
+    "FIRE",
+    "POTTERY"
+   ],
+   "condition": "none",
+   "foodMultiplier": 1.0,
+   "weight": 3,
+   "maintainPopulation": 200,
+   "era": 1,
+   "start": false
+  },
+  {
+   "id": "BRONZE",
+   "requires": [
+    "COPPER"
+   ],
+   "condition": "none",
+   "foodMultiplier": 1.1,
+   "weight": 4,
+   "maintainPopulation": 400,
+   "era": 1,
+   "start": false
+  },
+  {
+   "id": "WHEEL",
+   "requires": [
+    "POTTERY",
+    "PLOW"
+   ],
+   "condition": "none",
+   "foodMultiplier": 1.1,
+   "weight": 3,
+   "maintainPopulation": 300,
+   "era": 1,
+   "start": false
+  },
+  {
+   "id": "WRITING",
+   "requires": [
+    "FARMING",
+    "BRICK"
+   ],
+   "condition": "none",
+   "foodMultiplier": 1.0,
+   "weight": 4,
+   "maintainPopulation": 500,
+   "era": 1,
+   "start": false
+  },
+  {
+   "id": "MASONRY",
+   "requires": [
+    "BRICK",
+    "BRONZE"
+   ],
+   "condition": "none",
+   "foodMultiplier": 1.0,
+   "weight": 3,
+   "maintainPopulation": 400,
+   "era": 1,
+   "start": false
+  },
+  {
+   "id": "SAIL",
+   "requires": [
+    "CANOE",
+    "WEAVING"
+   ],
+   "condition": "water",
+   "foodMultiplier": 1.0,
+   "weight": 3,
+   "maintainPopulation": 400,
+   "era": 1,
+   "start": false
+  },
+  {
+   "id": "IRON",
+   "requires": [
+    "BRONZE"
+   ],
+   "condition": "none",
+   "foodMultiplier": 1.1,
+   "weight": 5,
+   "maintainPopulation": 800,
+   "era": 2,
+   "start": false
+  },
+  {
+   "id": "IRON_PLOW",
+   "requires": [
+    "IRON",
+    "PLOW"
+   ],
+   "condition": "none",
+   "foodMultiplier": 1.3,
+   "weight": 4,
+   "maintainPopulation": 800,
+   "era": 2,
+   "start": false
+  },
+  {
+   "id": "WATERMILL",
+   "requires": [
+    "WHEEL",
+    "IRON"
+   ],
+   "condition": "water",
+   "foodMultiplier": 1.2,
+   "weight": 4,
+   "maintainPopulation": 1000,
+   "era": 2,
+   "start": false
+  },
+  {
+   "id": "PAPER",
+   "requires": [
+    "WRITING",
+    "WEAVING"
+   ],
+   "condition": "none",
+   "foodMultiplier": 1.0,
+   "weight": 3,
+   "maintainPopulation": 1500,
+   "era": 2,
+   "start": false
+  },
+  {
+   "id": "THREE_FIELD",
+   "requires": [
+    "IRON_PLOW"
+   ],
+   "condition": "grass",
+   "foodMultiplier": 1.3,
+   "weight": 4,
+   "maintainPopulation": 1500,
+   "era": 3,
+   "start": false
+  },
+  {
+   "id": "WINDMILL",
+   "requires": [
+    "WATERMILL"
+   ],
+   "condition": "none",
+   "foodMultiplier": 1.1,
+   "weight": 3,
+   "maintainPopulation": 2000,
+   "era": 3,
+   "start": false
+  },
+  {
+   "id": "HIGH_SEAS",
+   "requires": [
+    "SAIL",
+    "IRON"
+   ],
+   "condition": "water",
+   "foodMultiplier": 1.0,
+   "weight": 4,
+   "maintainPopulation": 2000,
+   "era": 3,
+   "start": false
+  }
+ ]
+}

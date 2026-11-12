@@ -14,17 +14,24 @@ public sealed class Population
     private readonly double[] _stocks;
     private readonly double[] _famine;
     private readonly double[] _woods;
+    private readonly List<KnownInvention>[] _known;
 
     /// <param name="stocks">地域ごとの食料の蓄え。null なら全地域 0。</param>
     /// <param name="woods">地域ごとの倉の木材。null なら全地域 0。</param>
+    /// <param name="known">地域ごとの知っている発明（段 3b）。null なら全地域 0 個。</param>
     /// <param name="famine">地域ごとの飢えの強さ（0〜1）。null なら全地域 0。</param>
-    public Population(IEnumerable<RegionPop> regions, IEnumerable<double>? stocks = null, IEnumerable<double>? famine = null, IEnumerable<double>? woods = null)
+    public Population(IEnumerable<RegionPop> regions, IEnumerable<double>? stocks = null, IEnumerable<double>? famine = null, IEnumerable<double>? woods = null, IEnumerable<IEnumerable<KnownInvention>>? known = null)
     {
         ArgumentNullException.ThrowIfNull(regions);
         _regions = [.. regions];
         _stocks = stocks is null ? new double[_regions.Length] : [.. stocks];
         _famine = famine is null ? new double[_regions.Length] : [.. famine];
         _woods = woods is null ? new double[_regions.Length] : [.. woods];
+        _known = known is null ? [.. Enumerable.Range(0, _regions.Length).Select(_ => new List<KnownInvention>())] : [.. known.Select(items => items.ToList())];
+        if (_known.Length != _regions.Length)
+        {
+            throw new ArgumentException("発明の数が合わない", nameof(known));
+        }
         if (_stocks.Length != _regions.Length || _famine.Length != _regions.Length || _woods.Length != _regions.Length
             || _woods.Any(value => value < 0 || !double.IsFinite(value))
             || _stocks.Any(value => value < 0 || !double.IsFinite(value)) || _famine.Any(value => value is < 0 or > 1 || !double.IsFinite(value)))
@@ -48,15 +55,20 @@ public sealed class Population
     /// <summary>地域ごとの倉の木材（plan/feat-population-3a.md 段 3a-3a）。</summary>
     public IReadOnlyList<double> Woods => _woods;
 
+    /// <summary>地域の知っている発明（知った順）。</summary>
+    public IReadOnlyList<KnownInvention> KnownOf(int region) => _known[region];
+
     /// <summary>星全体の人口。</summary>
     public long Total => _regions.Sum(pop => (long)pop.Total);
 
     public RegionPop Of(int region) => _regions[region];
 
     /// <summary>今の値と同じ中身の、別の状態（セーブに書き出す写し）。</summary>
-    public Population Copy() => new(_regions, _stocks, _famine, _woods);
+    public Population Copy() => new(_regions, _stocks, _famine, _woods, _known);
 
     internal void Set(int region, RegionPop pop) => _regions[region] = pop;
+
+    internal void Learn(int region, KnownInvention invention) => _known[region].Add(invention);
 
     internal void SetWood(int region, double wood) => _woods[region] = Math.Max(0, wood);
 

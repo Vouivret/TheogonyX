@@ -33,6 +33,10 @@ namespace TheogonyX.Core;
 /// <param name="PorterLimit">1 つの地域の運び手の上限。</param>
 /// <param name="PorterWoodMultiplier">運び手がいる地域で、倉に入る木材の倍率。</param>
 /// <param name="MinQuality">陸のある地域の土地の良さの下限（極・山にも少しは住める。仕様書「住めない地域は海だけ」）。</param>
+/// <param name="InventionBaseChance">前提を満たした発明が、1 年に生まれる基本の確率（段 3b）。</param>
+/// <param name="InventionPopulationRef">人口がこの値以上の地域は、発明が生まれる確率が最大（それ未満は人口に比例）。</param>
+/// <param name="FarmingWarmFrom">農耕の「暖かさ」の係数が 0 になる気温。</param>
+/// <param name="FarmingWarmFull">農耕の「暖かさ」の係数が 1 になる気温。</param>
 /// <param name="QualityGrassland">草地のタイルの土地の良さ（以下、タイル種別ごと。水場は 0）。</param>
 public sealed record PopulationRules(
     double InitialFillMin = 0.3,
@@ -69,8 +73,16 @@ public sealed record PopulationRules(
     double QualityJungle = 0.8,
     double QualityDesert = 0.1,
     double QualityScorched = 0.05,
-    double QualityGlacier = 0.05)
+    double QualityGlacier = 0.05,
+    double InventionBaseChance = 0.01,
+    double InventionPopulationRef = 200,
+    double FarmingWarmFrom = 5,
+    double FarmingWarmFull = 20)
 {
+    /// <summary>発明の表（game/data/inventions.json から読む。段 3b）。空なら発明は無く、倍率は <see cref="InventionMultiplier"/> のまま。</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<InventionDef> Inventions { get; init; } = [];
+
     /// <summary>タイル種別の土地の良さ。</summary>
     public double QualityOf(TileType tileType) => tileType switch
     {
@@ -109,6 +121,10 @@ public sealed record PopulationRules(
                 return "population_rate";
             }
         }
-        return null;
+        if (InventionBaseChance is < 0 or > 1 || InventionPopulationRef <= 0 || FarmingWarmFull <= FarmingWarmFrom)
+        {
+            return "population_invention";
+        }
+        return InventionDef.Validate(Inventions);
     }
 }

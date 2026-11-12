@@ -1,0 +1,164 @@
+using TheogonyX.Core;
+
+namespace TheogonyX.Core.Tests;
+
+/// <summary>発明の木（docs/domain/invention-tree.md、plan/feat-invention-3b.md 段 3b-1）。値はすべて仮なので、形（前提・決定性・倍率・名札）だけを確かめる。</summary>
+public class InventionTests
+{
+    private static InventionDef Def(string id, string[]? requires = null, double multiplier = 1.0, int era = 0, bool start = false) =>
+        new(id, requires ?? [], "none", multiplier, 1, 0, era, start);
+
+    private static PopulationRules RulesWith(params InventionDef[] table) => new() { Inventions = table, InventionBaseChance = 1, InventionPopulationRef = 1 };
+
+    private static TimeControl Make(PopulationRules rules, int seed = 1) => new(
+        PlanetTests.World, 100, new CivilizationSetup(TestRules.Civilization, TestRules.Terrain, seed, TestRules.Needs, rules),
+        planet: new PlanetSetup(PlanetTests.Rules));
+
+    [Fact]
+    public void 表の検査_重複と未知の前提と循環は正しくない()
+    {
+        Assert.Null(InventionDef.Validate([Def("A"), Def("B", ["A"])]));
+        Assert.Equal("invention_duplicate_id", InventionDef.Validate([Def("A"), Def("A")]));
+        Assert.Equal("invention_unknown_requires", InventionDef.Validate([Def("A", ["X"])]));
+        Assert.Equal("invention_cycle", InventionDef.Validate([Def("A", ["B"]), Def("B", ["A"])]));
+        Assert.Equal("invention_value", InventionDef.Validate([new InventionDef("A", [], "unknown")]));
+    }
+
+    [Fact]
+    public void 始まり_陸の地域は始まりの発明を知り_海の地域は何も知らない()
+    {
+        var time = Make(RulesWith(Def("FIRE", start: true), Def("SPEAR", ["FIRE"])));
+
+        var population = time.Population!;
+        for (var region = 0; region < population.Regions.Count; region++)
+        {
+            var known = population.KnownOf(region);
+            if (population.Of(region).Total > 0)
+            {
+                Assert.Equal([new KnownInvention("FIRE", 0)], known);
+            }
+            else
+            {
+                Assert.Empty(known);
+            }
+        }
+    }
+
+    [Fact]
+    public void 前提_前提を知るまで生まれず_1年に1つだけ知る()
+    {
+        var rules = RulesWith(Def("BASE", start: true), Def("GATE", ["BASE"]), Def("TOP", ["GATE"]));
+        var time = Make(rules);
+        var population = time.Population!;
+        var living = Enumerable.Range(0, 96).Where(region => population.Of(region).Total > 0).ToList();
+
+        var first = InventionSimulator.AdvanceYear(population, time.Planet!, time.Tiles!, 1, 1, rules);
+
+        Assert.Equal(living.Count, first.Count); // 確率 1 なので、人のいる地域がすべて 1 つ知る
+        Assert.All(living, region => Assert.Equal(["BASE", "GATE"], population.KnownOf(region).Select(item => item.Id)));
+
+        InventionSimulator.AdvanceYear(population, time.Planet!, time.Tiles!, 2, 1, rules);
+
+        Assert.All(living, region => Assert.Equal(["BASE", "GATE", "TOP"], population.KnownOf(region).Select(item => item.Id)));
+    }
+
+    [Fact]
+    public void 人のいない地域では_発明は生まれない()
+    {
+        var rules = RulesWith(Def("BASE", start: true), Def("GATE", ["BASE"]));
+        var time = Make(rules);
+        var empty = new Population(new RegionPop[96]);
+
+        var learned = InventionSimulator.AdvanceYear(empty, time.Planet!, time.Tiles!, 1, 1, rules);
+
+        Assert.Empty(learned);
+    }
+
+    [Fact]
+    public void 決定性_同じシード_同じ入力なら同じ発明の歴史()
+    {
+        static List<string> Run(int seed)
+        {
+            var rules = new PopulationRules
+            {
+                InventionBaseChance = 0.05,
+                InventionPopulationRef = 50,
+                Inventions = [Def("A", start: true), Def("B", ["A"]), Def("C", ["A"]), Def("D", ["B", "C"])],
+            };
+            var time = Make(rules, seed);
+            for (var year = 1; year <= 300; year++)
+            {
+                InventionSimulator.AdvanceYear(time.Population!, time.Planet!, time.Tiles!, year, seed, rules);
+            }
+            return [.. Enumerable.Range(0, 96).SelectMany(region => time.Population!.KnownOf(region).Select(item => $"{region}:{item.Id}@{item.Year}"))];
+        }
+
+        var first = Run(3);
+
+        Assert.Equal(first, Run(3));
+        Assert.Contains(first, text => text.EndsWith("@0", StringComparison.Ordinal));
+        Assert.Contains(first, text => text.StartsWith("0:", StringComparison.Ordinal) || text.Contains(":D@", StringComparison.Ordinal) || text.Contains(":B@", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void 倍率_知っている発明の倍率の積で_養える数は倍率の2乗に近く増える()
+    {
+        var rules = RulesWith(Def("A", multiplier: 1.5, start: true), Def("B", ["A"], multiplier: 1.2));
+        var population = new Population(new RegionPop[2], known: [[new KnownInvention("A", 0), new KnownInvention("B", 3)], []]);
+
+        Assert.Equal(1.8, InventionSimulator.FoodMultiplier(population, 0, rules), 9);
+        Assert.Equal(1.0, InventionSimulator.FoodMultiplier(population, 1, rules), 9);
+        // α = 0.5 なので、養える数は倍率の 2 乗（1.8² = 3.24）倍
+        var plain = PopulationSimulator.Capacity(100, 1, 0.6, rules);
+        var boosted = PopulationSimulator.Capacity(100, 1, 0.6, rules, 1.8);
+        Assert.InRange(boosted / (double)plain, 3.2, 3.3);
+    }
+
+    [Fact]
+    public void 時代の名札_知っている発明のうち最も後のもの_何も知らなければ負()
+    {
+        var rules = RulesWith(Def("FIRE", start: true), Def("BRONZE", ["FIRE"], era: 1), Def("IRON", ["BRONZE"], era: 2));
+        var population = new Population(new RegionPop[3], known: [[new KnownInvention("FIRE", 0)], [new KnownInvention("FIRE", 0), new KnownInvention("BRONZE", 40)], []]);
+
+        Assert.Equal(0, InventionSimulator.EraOf(population, 0, rules));
+        Assert.Equal(1, InventionSimulator.EraOf(population, 1, rules));
+        Assert.Equal(-1, InventionSimulator.EraOf(population, 2, rules));
+    }
+
+    [Fact]
+    public void 写し_知っている発明も写され_元とは独立()
+    {
+        var rules = RulesWith(Def("FIRE", start: true), Def("SPEAR", ["FIRE"]));
+        var time = Make(rules);
+        var population = time.Population!;
+
+        var copy = population.Copy();
+        InventionSimulator.AdvanceYear(population, time.Planet!, time.Tiles!, 1, 1, rules);
+
+        var region = Enumerable.Range(0, 96).First(index => population.Of(index).Total > 0);
+        Assert.Equal([new KnownInvention("FIRE", 0)], copy.KnownOf(region));
+        Assert.Equal(2, population.KnownOf(region).Count);
+    }
+
+    [Fact]
+    public void 発明の表_データ定義が読め_正しく_始まりの発明がある()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "game", "data", "inventions.json")))
+        {
+            root = root.Parent;
+        }
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+        {
+            RespectRequiredConstructorParameters = true,
+        };
+
+        var table = System.Text.Json.JsonSerializer.Deserialize<InventionFile>(File.ReadAllText(Path.Combine(root!.FullName, "game", "data", "inventions.json")), options)!.Inventions;
+
+        Assert.Equal(26, table.Count);
+        Assert.Null(InventionDef.Validate(table));
+        Assert.Equal(["FIRE", "STONE_TOOLS"], table.Where(def => def.Start).Select(def => def.Id));
+    }
+
+    private sealed record InventionFile(IReadOnlyList<InventionDef> Inventions);
+}

@@ -9,10 +9,10 @@ namespace TheogonyX.Core.Persistence;
 public static class SaveDataSerializer
 {
     /// <summary>今の形式のバージョン。形を変えたら上げる（.agent/rules/save-data.md）。</summary>
-    public const int SaveVersion = 27;
+    public const int SaveVersion = 28;
 
     // 版 19 は住人の好感度を足しただけなので、版 18 のセーブは好感度が空として読む
-    private const int OldestReadableVersion = 27;
+    private const int OldestReadableVersion = 28;
 
     // 壊れたセーブで巨大な配列を作らないための上限（信仰の定義の上限より十分大きい）
     private const int MaxSavedBeliefs = 16;
@@ -230,6 +230,8 @@ public static class SaveDataSerializer
                     stocks = data.Population.Stocks,
                     famine = data.Population.Famine,
                     woods = data.Population.Woods,
+                    known = Enumerable.Range(0, data.Population.Regions.Count)
+                        .Select(region => data.Population.KnownOf(region).Select(item => new object[] { item.Id, item.Year })),
                 },
             script = data.Script is null
                 ? null
@@ -469,8 +471,20 @@ public static class SaveDataSerializer
         var stocks = ReadValues("stocks", double.MaxValue);
         var famine = ReadValues("famine", 1);
         var woods = ReadValues("woods", double.MaxValue);
-        return regions.Count == regionCount && stocks.Count == regionCount && famine.Count == regionCount && woods.Count == regionCount
-            ? new Population(regions, stocks, famine, woods)
+        var known = Property(element, "known", JsonValueKind.Array).EnumerateArray()
+            .Select(list => list.ValueKind == JsonValueKind.Array
+                ? list.EnumerateArray().Select(item =>
+                {
+                    var pair = item.ValueKind == JsonValueKind.Array ? item.EnumerateArray().ToList() : throw new InvalidSaveDataException("invalid_population");
+                    return pair.Count == 2 && pair[0].ValueKind == JsonValueKind.String && pair[0].GetString() is { Length: > 0 } id
+                        && pair[1].ValueKind == JsonValueKind.Number && pair[1].TryGetInt32(out var year)
+                        ? new KnownInvention(id, year)
+                        : throw new InvalidSaveDataException("invalid_population");
+                }).ToList()
+                : throw new InvalidSaveDataException("invalid_population"))
+            .ToList();
+        return known.Count == regionCount && regions.Count == regionCount && stocks.Count == regionCount && famine.Count == regionCount && woods.Count == regionCount
+            ? new Population(regions, stocks, famine, woods, known)
             : throw new InvalidSaveDataException("invalid_population");
     }
 

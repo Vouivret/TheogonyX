@@ -107,6 +107,9 @@ public sealed class TimeControl
     /// <summary>直前の跳躍・1 年の進みで、倉の木材が足りなくて建物が建たなかった（年, 地域）の記録（ログに出す。plan/feat-population-3a.md 段 3a-3a）。</summary>
     public IReadOnlyList<(int Year, int Region)> ConstructionStalls { get; private set; } = [];
 
+    /// <summary>直前の進める操作で、地域が新しく知った発明（plan/feat-invention-3b.md）。</summary>
+    public IReadOnlyList<(int Year, int Region, string InventionId)> InventionsLearned { get; private set; } = [];
+
     /// <summary>直前の跳躍・1 年の進みで、教えの対立で地域を追われた記録（ログに出す）。</summary>
     public IReadOnlyList<Exile> Exiles { get; private set; } = [];
 
@@ -283,6 +286,7 @@ public sealed class TimeControl
         var moves = new List<ProphetMove>();
         var exiles = new List<Exile>();
         var stalls = new List<(int Year, int Region)>();
+        var learnedInventions = new List<(int Year, int Region, string InventionId)>();
         var history = History;
         var belief = _belief;
         Func<Dogma, double>? share = belief is null || residents is null ? null : dogma => BeliefSimulator.Share(dogma, residents);
@@ -307,6 +311,8 @@ public sealed class TimeControl
                     {
                         var porterRegions = residents?.People.Where(person => person.Role == ResidentRole.Porter).Select(person => person.Region).ToHashSet() ?? [];
                         PopulationSimulator.AdvanceYear(population, _planet, Tiles!, World.Year, setup.Seed, populationRules, porterRegions.Contains);
+                        learnedInventions.AddRange(InventionSimulator.AdvanceYear(population, _planet, Tiles!, World.Year, setup.Seed, populationRules)
+                            .Select(learned => (World.Year, learned.Region, learned.Invention.Id)));
                     }
                     if (residents is not null && setup.Needs is not null)
                     {
@@ -385,6 +391,7 @@ public sealed class TimeControl
         ProphetMoves = moves;
         Exiles = exiles;
         ConstructionStalls = stalls;
+        InventionsLearned = learnedInventions;
         if (World.IsDestroyed && !wasDestroyed)
         {
             history?.Add(new HistoryEntry(World.Year, HistoryEventType.WorldDestroyed));
@@ -499,6 +506,12 @@ public sealed class TimeControl
     }
 
     // 新しい星で、人のまとまりの定義があれば、始まりの群れを置いた人のまとまり
+    /// <summary>星でいちばん進んだ地域の時代の名札の番号（発明の表が無い・誰も知らなければ -1）。</summary>
+    public int AdvancedEra() =>
+        Population is { } population && _civilizationSetup?.Population is { Inventions.Count: > 0 } rules
+            ? Enumerable.Range(0, population.Regions.Count).Select(region => InventionSimulator.EraOf(population, region, rules)).DefaultIfEmpty(-1).Max()
+            : -1;
+
     private Population? InitialPopulation() =>
         _planet is null || _civilizationSetup?.Population is not { } rules
             ? null
