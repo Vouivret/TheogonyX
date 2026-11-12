@@ -37,6 +37,12 @@ public enum HistoryEventType
 
     /// <summary>章が終わった（100 年ごと・崩壊・再創生）。始まりの年とカオス度を持つ（docs/domain/history.md）。</summary>
     ChapterEnded,
+
+    /// <summary>星で初めて、ある発明が生まれた（docs/domain/invention-tree.md）。</summary>
+    InventionLearned,
+
+    /// <summary>ある発明が、星のどこにも無くなった。</summary>
+    InventionLost,
 }
 
 /// <summary>
@@ -46,7 +52,7 @@ public enum HistoryEventType
 /// 碑の読み違い: <paramref name="SymbolId"/>・<paramref name="DogmaType"/>（今の人の読み）・<paramref name="FromYear"/>（碑を刻んだ年）・
 /// <paramref name="WrittenSymbolId"/>・<paramref name="WrittenDogmaType"/>（崩れる前の読み）。
 /// 追放: <paramref name="SymbolId"/>・<paramref name="DogmaType"/>（追われた側の教え）・<paramref name="Region"/>・<paramref name="ToRegion"/>・<paramref name="Count"/>。
-/// 印: <paramref name="SymbolId"/>・<paramref name="DogmaType"/>・<paramref name="Reading"/>・<paramref name="Region"/>。章の終わり: <paramref name="FromYear"/>・<paramref name="ChaosFrom"/>・<paramref name="ChaosTo"/>・<paramref name="Myth"/>（AI が神話の文を作れたときだけ）。星の崩壊・世界再創生: なし。
+/// 発明: <paramref name="InventionId"/>・<paramref name="Region"/>。印: <paramref name="SymbolId"/>・<paramref name="DogmaType"/>・<paramref name="Reading"/>・<paramref name="Region"/>。章の終わり: <paramref name="FromYear"/>・<paramref name="ChaosFrom"/>・<paramref name="ChaosTo"/>・<paramref name="Myth"/>（AI が神話の文を作れたときだけ）。星の崩壊・世界再創生: なし。
 /// </summary>
 /// <param name="Year">出来事が起きた年（世界再創生では、再創生する前の年。章の終わりでは、章の最後の年）。</param>
 /// <param name="Oracle">予言者が誤解して語った神託の文（docs/domain/ai-presentation.md）。ドグマの行だけが持ち、後から添える。</param>
@@ -72,7 +78,8 @@ public sealed record HistoryEntry(
     OracleReading? Reading = null,
     int? Region = null,
     int? ToRegion = null,
-    int? Count = null);
+    int? Count = null,
+    string? InventionId = null);
 
 /// <summary>年表の定義。</summary>
 /// <param name="MaxEntries">年表に残す行の数の上限。超えたら古い行から消す。</param>

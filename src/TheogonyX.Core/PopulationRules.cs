@@ -35,6 +35,8 @@ namespace TheogonyX.Core;
 /// <param name="MinQuality">陸のある地域の土地の良さの下限（極・山にも少しは住める。仕様書「住めない地域は海だけ」）。</param>
 /// <param name="InventionBaseChance">前提を満たした発明が、1 年に生まれる基本の確率（段 3b）。</param>
 /// <param name="InventionPopulationRef">人口がこの値以上の地域は、発明が生まれる確率が最大（それ未満は人口に比例）。</param>
+/// <param name="InventionSpreadChance">隣の地域が知る発明が、1 年に伝わる基本の確率（段 3b-2）。</param>
+/// <param name="InventionLossChance">保つのに要る人口を下回った発明を、1 年に失う確率。</param>
 /// <param name="FarmingWarmFrom">農耕の「暖かさ」の係数が 0 になる気温。</param>
 /// <param name="FarmingWarmFull">農耕の「暖かさ」の係数が 1 になる気温。</param>
 /// <param name="QualityGrassland">草地のタイルの土地の良さ（以下、タイル種別ごと。水場は 0）。</param>
@@ -77,7 +79,9 @@ public sealed record PopulationRules(
     double InventionBaseChance = 0.01,
     double InventionPopulationRef = 200,
     double FarmingWarmFrom = 5,
-    double FarmingWarmFull = 20)
+    double FarmingWarmFull = 20,
+    double InventionSpreadChance = 0.03,
+    double InventionLossChance = 0.05)
 {
     /// <summary>発明の表（game/data/inventions.json から読む。段 3b）。空なら発明は無く、倍率は <see cref="InventionMultiplier"/> のまま。</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -121,7 +125,7 @@ public sealed record PopulationRules(
                 return "population_rate";
             }
         }
-        if (InventionBaseChance is < 0 or > 1 || InventionPopulationRef <= 0 || FarmingWarmFull <= FarmingWarmFrom)
+        if (InventionBaseChance is < 0 or > 1 || InventionSpreadChance is < 0 or > 1 || InventionLossChance is < 0 or > 1 || InventionPopulationRef <= 0 || FarmingWarmFull <= FarmingWarmFrom)
         {
             return "population_invention";
         }

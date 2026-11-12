@@ -9,7 +9,7 @@ public class SaveDataTests
     // docs/domain/save-data.md の形の、正しいセーブデータ
     private const string ValidSave = """
         {
-          "saveVersion": 28, "seed": 42,
+          "saveVersion": 29, "seed": 42,
           "world": { "year": 312, "forestAmount": 50, "waterAmount": 10, "temperature": 18,
                      "chaosLevel": 22, "harmonyLevel": 70, "isDestroyed": false },
           "dogmas": [{ "targetSymbolId": "SYM_TREE", "dogmaType": "Taboo", "intensity": 0.74 }],
@@ -410,11 +410,24 @@ public class SaveDataTests
         Assert.Equal(reference.Time.World.ChaosLevel, loaded.Time.World.ChaosLevel);
     }
 
+    [Fact]
+    public void RoundTrip_発明の年表の行が戻る()
+    {
+        var game = CreateGame();
+        game.Time.History!.Add(new HistoryEntry(50, HistoryEventType.InventionLearned, Region: 2, InventionId: "FARMING"));
+        game.Time.History.Add(new HistoryEntry(60, HistoryEventType.InventionLost, Region: 3, InventionId: "BRONZE"));
+
+        var loaded = RoundTrip(game);
+
+        Assert.Contains(new HistoryEntry(50, HistoryEventType.InventionLearned, Region: 2, InventionId: "FARMING"), loaded.Time.History!.Entries);
+        Assert.Contains(new HistoryEntry(60, HistoryEventType.InventionLost, Region: 3, InventionId: "BRONZE"), loaded.Time.History.Entries);
+    }
+
     [Theory]
     [Trait("TS", "TS-save-data-004")]
     [InlineData("{", "", "invalid_json")]
-    [InlineData("\"saveVersion\": 28", "\"saveVersion\": 27", "unsupported_save_version")]
-    [InlineData("\"saveVersion\": 28, ", "", "invalid_field")]
+    [InlineData("\"saveVersion\": 29", "\"saveVersion\": 28", "unsupported_save_version")]
+    [InlineData("\"saveVersion\": 29, ", "", "invalid_field")]
     [InlineData("\"seed\": 42", "\"seed\": \"42\"", "invalid_field")]
     [InlineData("\"year\": 312", "\"year\": -1", "invalid_year")]
     [InlineData("\"forestAmount\": 50", "\"forestAmount\": 1e999", "invalid_number")]

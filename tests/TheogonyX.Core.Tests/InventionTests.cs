@@ -160,5 +160,84 @@ public class InventionTests
         Assert.Equal(["FIRE", "STONE_TOOLS"], table.Where(def => def.Start).Select(def => def.Id));
     }
 
+    // 陸の地域と、その陸の隣（人のいる 2 地域）。人口は基準以上にする
+    private static (TimeControl Time, int A, int B, Population Population) Pair(PopulationRules rules, IEnumerable<KnownInvention> knownA, IEnumerable<KnownInvention> knownB, int people = 1000)
+    {
+        var time = Make(rules);
+        var planet = time.Planet!;
+        var a = Enumerable.Range(0, 96).First(region => planet.Terrain[region] != BaseTerrain.Sea && planet.Grid.Neighbors(region).Any(other => planet.Terrain[other] != BaseTerrain.Sea));
+        var b = planet.Grid.Neighbors(a).First(other => planet.Terrain[other] != BaseTerrain.Sea);
+        var regions = new RegionPop[96];
+        regions[a] = new RegionPop(0, people, 0);
+        regions[b] = new RegionPop(0, people, 0);
+        var known = Enumerable.Range(0, 96).Select(region => region == a ? knownA : region == b ? knownB : []).ToList();
+        return (time, a, b, new Population(regions, known: known));
+    }
+
+    [Fact]
+    public void 伝わる_隣が知り前提を満たす発明が伝わり_前提を欠く発明は伝わらない()
+    {
+        var rules = RulesWith(Def("BASE", start: true), Def("X", ["BASE"]), Def("Y", ["X"])) with { InventionBaseChance = 0, InventionSpreadChance = 1 };
+        var (time, a, b, population) = Pair(
+            rules, [new KnownInvention("BASE", 0), new KnownInvention("X", 5), new KnownInvention("Y", 9)], [new KnownInvention("BASE", 0)]);
+
+        var events = InventionSimulator.AdvanceYear(population, time.Planet!, time.Tiles!, 10, 1, rules);
+
+        Assert.Equal(["BASE", "X"], population.KnownOf(b).Select(item => item.Id)); // Y は X を知ってから（次の年）
+        Assert.Contains(new InventionEvent(10, b, "X", InventionEventKind.Spread, false), events);
+        Assert.DoesNotContain(events, invention => invention.Id == "Y");
+        Assert.Equal(3, population.KnownOf(a).Count);
+    }
+
+    [Fact]
+    public void 失われる_要る人口を下回ると失い_それを前提とする発明も一緒に失い_始まりの発明は残る()
+    {
+        var rules = RulesWith(
+            Def("BASE", start: true),
+            new InventionDef("X", ["BASE"], "none", 1, 1, 100_000, 0, false),
+            new InventionDef("Y", ["X"], "none", 1, 1, 1, 0, false)) with
+        { InventionBaseChance = 0, InventionLossChance = 1 };
+        var all = new[] { new KnownInvention("BASE", 0), new KnownInvention("X", 1), new KnownInvention("Y", 2) };
+        var (time, a, _, population) = Pair(rules, all, [], people: 100);
+
+        var events = InventionSimulator.AdvanceYear(population, time.Planet!, time.Tiles!, 10, 1, rules);
+
+        Assert.Equal(["BASE"], population.KnownOf(a).Select(item => item.Id));
+        Assert.Contains(new InventionEvent(10, a, "X", InventionEventKind.Lost, true), events); // 星のどこにも無くなった
+        Assert.Contains(new InventionEvent(10, a, "Y", InventionEventKind.Lost, true), events);
+    }
+
+    [Fact]
+    public void 失われない_合計の人口が要る人口以上なら保つ()
+    {
+        var rules = RulesWith(Def("BASE", start: true), new InventionDef("X", ["BASE"], "none", 1, 1, 150, 0, false)) with { InventionBaseChance = 0, InventionLossChance = 1 };
+        var (time, a, _, population) = Pair(rules, [new KnownInvention("BASE", 0), new KnownInvention("X", 1)], [], people: 100); // 自分 100 ＋ 隣 100 ＝ 200 ≥ 150
+
+        var events = InventionSimulator.AdvanceYear(population, time.Planet!, time.Tiles!, 10, 1, rules);
+
+        Assert.Equal(2, population.KnownOf(a).Count);
+        Assert.Empty(events);
+    }
+
+    [Fact]
+    public void 年表_星で初めて生まれた発明だけが残る()
+    {
+        var rules = new PopulationRules
+        {
+            InventionBaseChance = 0.5,
+            InventionPopulationRef = 1,
+            Inventions = [Def("A", start: true), Def("B", ["A"]), Def("C", ["A"])],
+        };
+        var time = new TimeControl(
+            PlanetTests.World, 100, new CivilizationSetup(TestRules.Civilization, TestRules.Terrain, 2, TestRules.Needs, rules), new HistoryRules(1000),
+            planet: new PlanetSetup(PlanetTests.Rules));
+
+        time.Jump();
+
+        var learned = time.History!.Entries.Where(entry => entry.Type == HistoryEventType.InventionLearned).ToList();
+        Assert.Equal(["B", "C"], learned.Select(entry => entry.InventionId).Order());
+        Assert.All(learned, entry => Assert.True(entry.Region >= 0));
+    }
+
     private sealed record InventionFile(IReadOnlyList<InventionDef> Inventions);
 }

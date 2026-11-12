@@ -341,9 +341,15 @@ public partial class WorldCore : Node2D
 
     private static void LogInventions(TimeControl timeControl)
     {
-        foreach (var (year, region, inventionId) in timeControl.InventionsLearned)
+        foreach (var invention in timeControl.InventionEvents)
         {
-            GD.Print($"event=invention_learned year={year} region={region} inventionId={inventionId}");
+            var name = invention.Kind switch
+            {
+                InventionEventKind.Born => "invention_learned",
+                InventionEventKind.Spread => "invention_spread",
+                _ => "invention_lost",
+            };
+            GD.Print($"event={name} year={invention.Year} region={invention.Region} inventionId={invention.Id}");
         }
     }
 

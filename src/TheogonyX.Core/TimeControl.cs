@@ -107,8 +107,8 @@ public sealed class TimeControl
     /// <summary>直前の跳躍・1 年の進みで、倉の木材が足りなくて建物が建たなかった（年, 地域）の記録（ログに出す。plan/feat-population-3a.md 段 3a-3a）。</summary>
     public IReadOnlyList<(int Year, int Region)> ConstructionStalls { get; private set; } = [];
 
-    /// <summary>直前の進める操作で、地域が新しく知った発明（plan/feat-invention-3b.md）。</summary>
-    public IReadOnlyList<(int Year, int Region, string InventionId)> InventionsLearned { get; private set; } = [];
+    /// <summary>直前の進める操作での、発明の出来事（生まれた・伝わった・失われた。plan/feat-invention-3b.md）。</summary>
+    public IReadOnlyList<InventionEvent> InventionEvents { get; private set; } = [];
 
     /// <summary>直前の跳躍・1 年の進みで、教えの対立で地域を追われた記録（ログに出す）。</summary>
     public IReadOnlyList<Exile> Exiles { get; private set; } = [];
@@ -286,7 +286,7 @@ public sealed class TimeControl
         var moves = new List<ProphetMove>();
         var exiles = new List<Exile>();
         var stalls = new List<(int Year, int Region)>();
-        var learnedInventions = new List<(int Year, int Region, string InventionId)>();
+        var inventionEvents = new List<InventionEvent>();
         var history = History;
         var belief = _belief;
         Func<Dogma, double>? share = belief is null || residents is null ? null : dogma => BeliefSimulator.Share(dogma, residents);
@@ -311,8 +311,16 @@ public sealed class TimeControl
                     {
                         var porterRegions = residents?.People.Where(person => person.Role == ResidentRole.Porter).Select(person => person.Region).ToHashSet() ?? [];
                         PopulationSimulator.AdvanceYear(population, _planet, Tiles!, World.Year, setup.Seed, populationRules, porterRegions.Contains);
-                        learnedInventions.AddRange(InventionSimulator.AdvanceYear(population, _planet, Tiles!, World.Year, setup.Seed, populationRules)
-                            .Select(learned => (World.Year, learned.Region, learned.Invention.Id)));
+                        foreach (var invention in InventionSimulator.AdvanceYear(population, _planet, Tiles!, World.Year, setup.Seed, populationRules))
+                        {
+                            inventionEvents.Add(invention);
+                            if (invention.Notable && invention.Kind != InventionEventKind.Spread)
+                            {
+                                history?.Add(new HistoryEntry(
+                                    invention.Year, invention.Kind == InventionEventKind.Born ? HistoryEventType.InventionLearned : HistoryEventType.InventionLost,
+                                    Region: invention.Region, InventionId: invention.Id));
+                            }
+                        }
                     }
                     if (residents is not null && setup.Needs is not null)
                     {
@@ -391,7 +399,7 @@ public sealed class TimeControl
         ProphetMoves = moves;
         Exiles = exiles;
         ConstructionStalls = stalls;
-        InventionsLearned = learnedInventions;
+        InventionEvents = inventionEvents;
         if (World.IsDestroyed && !wasDestroyed)
         {
             history?.Add(new HistoryEntry(World.Year, HistoryEventType.WorldDestroyed));

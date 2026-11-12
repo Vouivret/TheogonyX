@@ -68,6 +68,8 @@ public sealed class Population
 
     internal void Set(int region, RegionPop pop) => _regions[region] = pop;
 
+    internal void Forget(int region, string id) => _known[region].RemoveAll(item => item.Id == id);
+
     internal void Learn(int region, KnownInvention invention) => _known[region].Add(invention);
 
     internal void SetWood(int region, double wood) => _woods[region] = Math.Max(0, wood);

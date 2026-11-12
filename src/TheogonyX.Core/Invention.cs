@@ -70,6 +70,22 @@ public sealed record InventionDef(
     }
 }
 
+/// <summary>発明の出来事の種類。</summary>
+public enum InventionEventKind
+{
+    /// <summary>その地域で新しく生まれた。</summary>
+    Born,
+
+    /// <summary>隣の地域から伝わった。</summary>
+    Spread,
+
+    /// <summary>失われた。</summary>
+    Lost,
+}
+
+/// <summary>発明の出来事。<paramref name="Notable"/> は、生まれたなら「星で初めて」、失われたなら「星のどこにも無くなった」。</summary>
+public readonly record struct InventionEvent(int Year, int Region, string Id, InventionEventKind Kind, bool Notable);
+
 /// <summary>地域が知っている発明と、知った年。</summary>
 public readonly record struct KnownInvention(string Id, int Year);
 
@@ -77,6 +93,8 @@ public readonly record struct KnownInvention(string Id, int Year);
 public static class InventionSimulator
 {
     private const uint Salt = 0x494E5654; // "INVT"
+    private const uint SpreadSalt = 0x53505244; // "SPRD"
+    private const uint LossSalt = 0x4C4F5353; // "LOSS"
 
     /// <summary>始まりの知識: 陸の地域が、<see cref="InventionDef.Start"/> の発明を知っている（知った年は 0）。</summary>
     public static IReadOnlyList<KnownInvention> StartingKnowledge(PopulationRules rules) =>
@@ -122,21 +140,25 @@ public static class InventionSimulator
     }
 
     /// <summary>
-    /// 1 年進める。陸の地域ごとに、前提を満たし条件が 0 でない発明それぞれが、確率 ＝ 基本の確率 × 人口の効き × 条件の濃さで生まれる。
-    /// 1 つの地域が 1 年に知るのは、当たった発明のうち表の最初の 1 つまで。生まれた発明を返す。
+    /// 1 年進める。順番は、生まれる → 伝わる → 失われる。
+    /// 生まれる: 陸の地域ごとに、前提を満たし条件が 0 でない発明それぞれが、確率 ＝ 基本の確率 × 人口の効き × 条件の濃さで生まれる。
+    /// 1 つの地域が 1 年に知るのは、当たった発明のうち表の最初の 1 つまで。
+    /// 伝わる: 生まれなかった地域が、隣の地域が知っていて前提を満たす発明を、確率 ＝ 伝わる確率 × 隣の人口の効きで知る（1 年に 1 つまで。年の初めの知識から求める）。
+    /// 失われる: 地域と隣の地域の人口の合計が「保つのに要る人口」を下回ると、確率で失う（始まりの発明は失わない。それを前提とする発明も一緒に失う）。
     /// </summary>
-    public static IReadOnlyList<(int Region, KnownInvention Invention)> AdvanceYear(
+    public static IReadOnlyList<InventionEvent> AdvanceYear(
         Population population, RegionalWorld world, TileType[,] tiles, int year, int seed, PopulationRules rules)
     {
         ArgumentNullException.ThrowIfNull(population);
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(tiles);
         ArgumentNullException.ThrowIfNull(rules);
-        var learned = new List<(int, KnownInvention)>();
+        var events = new List<InventionEvent>();
         if (rules.Inventions.Count == 0)
         {
-            return learned;
+            return events;
         }
+        var born = new HashSet<int>();
         for (var region = 0; region < population.Regions.Count; region++)
         {
             var total = population.Of(region).Total;
@@ -158,13 +180,104 @@ public static class InventionSimulator
                 {
                     continue;
                 }
-                var invention = new KnownInvention(def.Id, year);
-                population.Learn(region, invention);
-                learned.Add((region, invention));
+                var first = !KnownAnywhere(population, def.Id);
+                population.Learn(region, new KnownInvention(def.Id, year));
+                events.Add(new InventionEvent(year, region, def.Id, InventionEventKind.Born, first));
+                born.Add(region);
                 break;
             }
         }
-        return learned;
+        Spread(population, world, year, seed, rules, born, events);
+        Lose(population, world, year, seed, rules, events);
+        return events;
+    }
+
+    private static bool KnownAnywhere(Population population, string id) =>
+        Enumerable.Range(0, population.Regions.Count).Any(region => population.KnownOf(region).Any(item => item.Id == id));
+
+    private static void Spread(
+        Population population, RegionalWorld world, int year, int seed, PopulationRules rules, HashSet<int> born, List<InventionEvent> events)
+    {
+        var snapshot = Enumerable.Range(0, population.Regions.Count).Select(region => population.KnownOf(region).Select(item => item.Id).ToHashSet()).ToList();
+        for (var region = 0; region < population.Regions.Count; region++)
+        {
+            if (born.Contains(region) || population.Of(region).Total <= 0 || world.Terrain[region] == BaseTerrain.Sea)
+            {
+                continue;
+            }
+            var neighbors = world.Grid.Neighbors(region).Where(other => population.Of(other).Total > 0).ToList();
+            var known = snapshot[region];
+            for (var index = 0; index < rules.Inventions.Count; index++)
+            {
+                var def = rules.Inventions[index];
+                if (known.Contains(def.Id) || def.Requires.Any(id => !known.Contains(id)))
+                {
+                    continue;
+                }
+                var sources = neighbors.Where(other => snapshot[other].Contains(def.Id)).ToList();
+                if (sources.Count == 0)
+                {
+                    continue;
+                }
+                var chance = rules.InventionSpreadChance * Math.Min(1, sources.Max(other => population.Of(other).Total) / rules.InventionPopulationRef);
+                if (CrowdHash.Next01((uint)seed ^ SpreadSalt, (uint)year, ((uint)region << 8) | (uint)index) >= chance)
+                {
+                    continue;
+                }
+                population.Learn(region, new KnownInvention(def.Id, year));
+                events.Add(new InventionEvent(year, region, def.Id, InventionEventKind.Spread, false));
+                break;
+            }
+        }
+    }
+
+    private static void Lose(Population population, RegionalWorld world, int year, int seed, PopulationRules rules, List<InventionEvent> events)
+    {
+        var lostRegions = new List<(int Region, string Id)>();
+        for (var region = 0; region < population.Regions.Count; region++)
+        {
+            var known = population.KnownOf(region).Select(item => item.Id).ToHashSet();
+            if (known.Count == 0 || world.Terrain[region] == BaseTerrain.Sea)
+            {
+                continue;
+            }
+            var support = (long)population.Of(region).Total + world.Grid.Neighbors(region).Sum(other => (long)population.Of(other).Total);
+            var lost = new HashSet<string>();
+            for (var index = 0; index < rules.Inventions.Count; index++)
+            {
+                var def = rules.Inventions[index];
+                if (!known.Contains(def.Id) || def.Start || def.MaintainPopulation <= 0 || support >= def.MaintainPopulation
+                    || CrowdHash.Next01((uint)seed ^ LossSalt, (uint)year, ((uint)region << 8) | (uint)index) >= rules.InventionLossChance)
+                {
+                    continue;
+                }
+                lost.Add(def.Id);
+            }
+            // 失った発明を前提とする発明も、一緒に失う
+            bool grew;
+            do
+            {
+                grew = false;
+                foreach (var def in rules.Inventions)
+                {
+                    if (known.Contains(def.Id) && !lost.Contains(def.Id) && def.Requires.Any(lost.Contains))
+                    {
+                        grew |= lost.Add(def.Id);
+                    }
+                }
+            }
+            while (grew);
+            foreach (var def in rules.Inventions.Where(def => lost.Contains(def.Id)))
+            {
+                population.Forget(region, def.Id);
+                lostRegions.Add((region, def.Id));
+            }
+        }
+        // 年表に残すのは、星のどこにも無くなった発明だけ
+        foreach (var (region, id) in lostRegions)
+        {
+            events.Add(new InventionEvent(year, region, id, InventionEventKind.Lost, !KnownAnywhere(population, id)));
+        }
     }
 
     /// <summary>条件の濃さ（0〜1）。</summary>
