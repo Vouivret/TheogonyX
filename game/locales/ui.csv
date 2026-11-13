@@ -232,3 +232,10 @@ INVENTION_PAPER,紙,Paper
 INVENTION_THREE_FIELD,三圃制,Three-field system
 INVENTION_WINDMILL,風車,Windmill
 INVENTION_HIGH_SEAS,外洋航海,Ocean voyaging
+REGION_TITLE,地域 {0},Region {0}
+REGION_SEA,海（人は住めない）,Sea (nobody lives here)
+REGION_POPULATION,人口 {0:N0},Population {0:N0}
+REGION_ERA,時代: {0},Era: {0}
+REGION_INVENTIONS,知っている発明,Known inventions
+REGION_NO_INVENTION,まだ何も知らない,Nothing yet
+REGION_INVENTION_ROW,{0}（{1} 年）,{0} (year {1})

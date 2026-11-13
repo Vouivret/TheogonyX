@@ -28,6 +28,7 @@ public partial class WorldCore : Node2D
     private StrataView? _strata;
     private ResidentView? _residents;
     private HistoryView? _history;
+    private RegionView? _region;
     private CarvingView? _carvings;
     private NotebookView? _notebook;
     private ScriptComposerView? _composer;
@@ -164,6 +165,8 @@ public partial class WorldCore : Node2D
         _residents = new ResidentView(this, timeControl, civilizationRules, needsRules, _ambience, seed, cameraSettings.ResidentIcons);
         _screen.TerrainDrawn += _residents.Refresh;
         _history = new HistoryView(this, timeControl);
+        _region = new RegionView(this, timeControl);
+        _screen.TerrainDrawn += _region.Refresh;
         _ticker = new EventTicker(this, timeControl);
         _carvings = new CarvingView(this, prophet);
         _screen.TerrainDrawn += _carvings.Refresh;
@@ -255,7 +258,7 @@ public partial class WorldCore : Node2D
     {
         // HUD が受け取らなかった入力は地図の上の入力なので、地図（SubViewport）の座標に直して渡す
         var onMap = _layout?.ToMap(@event) ?? @event;
-        if (_carvings?.HandleInput(onMap) == true || _residents?.HandleInput(onMap) == true || _camera?.HandleInput(onMap) == true)
+        if (_carvings?.HandleInput(onMap) == true || _residents?.HandleInput(onMap) == true || _region?.HandleInput(onMap) == true || _camera?.HandleInput(onMap) == true)
         {
             GetViewport().SetInputAsHandled();
         }

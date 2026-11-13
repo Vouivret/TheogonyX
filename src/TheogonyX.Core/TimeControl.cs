@@ -520,6 +520,12 @@ public sealed class TimeControl
             ? Enumerable.Range(0, population.Regions.Count).Select(region => InventionSimulator.EraOf(population, region, rules)).DefaultIfEmpty(-1).Max()
             : -1;
 
+    /// <summary>地域の時代の名札の番号（発明の表が無い・何も知らなければ -1）。</summary>
+    public int RegionEra(int region) =>
+        Population is { } population && _civilizationSetup?.Population is { Inventions.Count: > 0 } rules
+            ? InventionSimulator.EraOf(population, region, rules)
+            : -1;
+
     private Population? InitialPopulation() =>
         _planet is null || _civilizationSetup?.Population is not { } rules
             ? null

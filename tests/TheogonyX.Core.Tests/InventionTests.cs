@@ -239,5 +239,15 @@ public class InventionTests
         Assert.All(learned, entry => Assert.True(entry.Region >= 0));
     }
 
+    [Fact]
+    public void 地域の時代_発明の表が無ければ負で_ある地域は始まりの発明の時代を示す()
+    {
+        var time = Make(RulesWith(Def("BASE", start: true), Def("X", ["BASE"])));
+        var land = Enumerable.Range(0, 96).First(region => time.Planet!.Terrain[region] != BaseTerrain.Sea);
+
+        Assert.Equal(0, time.RegionEra(land));
+        Assert.Equal(-1, new TimeControl(PlanetTests.World, 100).RegionEra(0));
+    }
+
     private sealed record InventionFile(IReadOnlyList<InventionDef> Inventions);
 }
