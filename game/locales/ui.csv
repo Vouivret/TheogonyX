@@ -233,6 +233,7 @@ INVENTION_PAPER,紙,Paper
 INVENTION_THREE_FIELD,三圃制,Three-field system
 INVENTION_WINDMILL,風車,Windmill
 INVENTION_HIGH_SEAS,外洋航海,Ocean voyaging
+INVENTION_RESURRECTION,死者の蘇生,Raising the dead
 REGION_TITLE,地域 {0},Region {0}
 REGION_SEA,海（人は住めない）,Sea (nobody lives here)
 REGION_POPULATION,人口 {0:N0},Population {0:N0}

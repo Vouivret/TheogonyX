@@ -155,7 +155,7 @@ public class InventionTests
 
         var table = System.Text.Json.JsonSerializer.Deserialize<InventionFile>(File.ReadAllText(Path.Combine(root!.FullName, "game", "data", "inventions.json")), options)!.Inventions;
 
-        Assert.Equal(26, table.Count);
+        Assert.Equal(27, table.Count);
         Assert.Null(InventionDef.Validate(table));
         Assert.Equal(["FIRE", "STONE_TOOLS"], table.Where(def => def.Start).Select(def => def.Id));
     }
@@ -311,6 +311,40 @@ public class InventionTests
 
         Assert.Equal(0.25, civilization.Regions[0].Tech, 6);
         Assert.Equal(stage, civilization.Regions[0].TechStage);
+    }
+
+    private static int BornCount(PopulationRules rules, Func<int, DogmaMatch, double> share, double chaos)
+    {
+        var time = Make(rules);
+        return InventionSimulator.AdvanceYear(time.Population!, time.Planet!, time.Tiles!, 1, 1, rules, share, chaos).Count(item => item.Id == "X");
+    }
+
+    [Fact]
+    public void 教えの効き_信者が多いほど生まれやすい()
+    {
+        var match = new DogmaMatch("SYM_METAL", "Worship");
+        var rules = RulesWith(Def("BASE", start: true), new InventionDef("X", ["BASE"], Boost: match)) with { InventionBaseChance = 0.5 };
+        var living = Make(rules).Population!.Regions.Count(region => region.Total > 0);
+
+        var everyone = BornCount(rules, (_, _) => 1, 0);
+        var nobody = BornCount(rules, (_, _) => 0, 0);
+
+        Assert.Equal(living, everyone); // 確率 0.5 × (1 + 2) ≥ 1
+        Assert.InRange(nobody, 1, living - 1);
+    }
+
+    [Fact]
+    public void 変種の発明_教えの信者の割合とカオス度の条件がそろったときだけ生まれる()
+    {
+        var match = new DogmaMatch("SYM_BLOOD", "Taboo");
+        var rules = RulesWith(Def("BASE", start: true), new InventionDef("X", ["BASE"], RequiresDogma: match, RequiresDogmaShare: 0.2, RequiresChaos: 60));
+        var living = Make(rules).Population!.Regions.Count(region => region.Total > 0);
+
+        Assert.Equal(0, BornCount(rules, (_, _) => 0.5, 59)); // カオス度が足りない
+        Assert.Equal(0, BornCount(rules, (_, _) => 0.1, 70)); // 信者が足りない
+        Assert.Equal(0, BornCount(rules, null!, 70)); // 住人の情報が無い
+        Assert.Equal(living, BornCount(rules, (_, _) => 0.5, 70));
+        Assert.Equal("invention_value", InventionDef.Validate([new InventionDef("A", [], Boost: new DogmaMatch(Type: "Nope"))]));
     }
 
     private static Relic RelicOf(int id, int depth, bool excavated, params string[] forgotten) =>

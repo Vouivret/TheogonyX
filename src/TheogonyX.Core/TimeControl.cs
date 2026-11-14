@@ -314,7 +314,8 @@ public sealed class TimeControl
                     {
                         var porterRegions = residents?.People.Where(person => person.Role == ResidentRole.Porter).Select(person => person.Region).ToHashSet() ?? [];
                         PopulationSimulator.AdvanceYear(population, _planet, Tiles!, World.Year, setup.Seed, populationRules, porterRegions.Contains);
-                        foreach (var invention in InventionSimulator.AdvanceYear(population, _planet, Tiles!, World.Year, setup.Seed, populationRules))
+                        foreach (var invention in InventionSimulator.AdvanceYear(
+                            population, _planet, Tiles!, World.Year, setup.Seed, populationRules, residents is null ? null : (region, match) => BelieverShare(residents, region, match), World.ChaosLevel))
                         {
                             inventionEvents.Add(invention);
                             if (invention.Kind == InventionEventKind.Born)
@@ -437,6 +438,13 @@ public sealed class TimeControl
             history?.CloseChapter(World.Year, World.ChaosLevel);
         }
         State = World.IsDestroyed ? TimeControlState.Destroyed : next;
+    }
+
+    // 地域の住人のうち、条件に当たる教えを信じている人の割合（住人がいなければ 0）
+    private static double BelieverShare(Residents residents, int region, DogmaMatch match)
+    {
+        var local = residents.People.Where(person => person.Region == region).ToList();
+        return local.Count == 0 ? 0 : (double)local.Count(person => person.Beliefs.Any(match.Matches)) / local.Count;
     }
 
     // 発明が生まれた年に、その地域の称号の無い大人（ID の小さい 1 人）に発明家の称号を付ける

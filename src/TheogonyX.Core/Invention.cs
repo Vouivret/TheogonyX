@@ -11,6 +11,9 @@ namespace TheogonyX.Core;
 /// <param name="MaintainPopulation">保つのに要る人口（段 3b-2 で使う）。</param>
 /// <param name="Era">時代の名札の番号（0 から。表示の名前は ui.csv の <c>ERA_n</c>）。</param>
 /// <param name="Start">真なら、陸の地域が始まりから知っている。</param>
+/// <param name="Boost">この教えの信者が地域に多いほど、生まれやすくなる（<see cref="PopulationRules.InventionDogmaBoost"/>）。</param>
+/// <param name="RequiresDogma">変種の発明: この教えの信者の割合が <paramref name="RequiresDogmaShare"/> 以上の地域でだけ生まれる。</param>
+/// <param name="RequiresChaos">変種の発明: 星のカオス度がこの値以上のときだけ生まれる（0 なら条件なし）。</param>
 public sealed record InventionDef(
     string Id,
     IReadOnlyList<string> Requires,
@@ -19,7 +22,11 @@ public sealed record InventionDef(
     double Weight = 1.0,
     int MaintainPopulation = 0,
     int Era = 0,
-    bool Start = false)
+    bool Start = false,
+    DogmaMatch? Boost = null,
+    DogmaMatch? RequiresDogma = null,
+    double RequiresDogmaShare = 0,
+    double RequiresChaos = 0)
 {
     /// <summary>生まれる条件の名前。<c>none</c> は条件なし、<c>wild</c> は草地か密林の割合、<c>water</c> は水資源、<c>dry</c> は水資源の少なさ、
     /// <c>grass</c> は草地の割合、<c>fertile</c> は草地の割合 × 暖かさ × 水資源（農耕）。</summary>
@@ -36,7 +43,8 @@ public sealed record InventionDef(
             {
                 return "invention_duplicate_id";
             }
-            if (!Conditions.Contains(def.Condition) || def.FoodMultiplier < 0 || def.Weight < 0 || def.MaintainPopulation < 0 || def.Era < 0)
+            if (!Conditions.Contains(def.Condition) || def.FoodMultiplier < 0 || def.Weight < 0 || def.MaintainPopulation < 0 || def.Era < 0
+                || def.RequiresDogmaShare is < 0 or > 1 || def.RequiresChaos < 0 || (def.Boost?.IsValid() == false) || (def.RequiresDogma?.IsValid() == false))
             {
                 return "invention_value";
             }
@@ -68,6 +76,23 @@ public sealed record InventionDef(
         }
         return table.Any(def => Cyclic(def.Id, [])) ? "invention_cycle" : null;
     }
+}
+
+/// <summary>
+/// 発明の表で、教えを指す条件。<see cref="Symbol"/>・<see cref="Type"/>（<see cref="DogmaType"/> の名前）は null なら何でもよく、
+/// <see cref="Reading"/> が真なら、読みを持つ教えだけに当たる。
+/// </summary>
+public sealed record DogmaMatch(string? Symbol = null, string? Type = null, bool Reading = false)
+{
+    /// <summary>信仰がこの条件に当たるか。</summary>
+    public bool Matches(Belief belief)
+    {
+        ArgumentNullException.ThrowIfNull(belief);
+        return (Symbol is null || belief.SymbolId == Symbol) && (Type is null || belief.Type.ToString() == Type) && (!Reading || belief.Reading is not null);
+    }
+
+    /// <summary>種別の名前が <see cref="DogmaType"/> にあるか。</summary>
+    public bool IsValid() => Type is null || Enum.TryParse<DogmaType>(Type, out _);
 }
 
 /// <summary>発明の出来事の種類。</summary>
@@ -146,8 +171,11 @@ public static class InventionSimulator
     /// 伝わる: 生まれなかった地域が、隣の地域が知っていて前提を満たす発明を、確率 ＝ 伝わる確率 × 隣の人口の効きで知る（1 年に 1 つまで。年の初めの知識から求める）。
     /// 失われる: 地域と隣の地域の人口の合計が「保つのに要る人口」を下回ると、確率で失う（始まりの発明は失わない。それを前提とする発明も一緒に失う）。
     /// </summary>
+    /// <param name="believerShare">地域の住人のうち、条件に当たる教えの信者の割合（0〜1）。null なら教えは発明に効かない。</param>
+    /// <param name="chaos">星のカオス度（変種の発明の条件）。</param>
     public static IReadOnlyList<InventionEvent> AdvanceYear(
-        Population population, RegionalWorld world, TileType[,] tiles, int year, int seed, PopulationRules rules)
+        Population population, RegionalWorld world, TileType[,] tiles, int year, int seed, PopulationRules rules,
+        Func<int, DogmaMatch, double>? believerShare = null, double chaos = 0)
     {
         ArgumentNullException.ThrowIfNull(population);
         ArgumentNullException.ThrowIfNull(world);
@@ -175,7 +203,14 @@ public static class InventionSimulator
                 {
                     continue;
                 }
-                var chance = rules.InventionBaseChance * popEffect * ConditionOf(def.Condition, world, tiles, rules, region);
+                // 変種の発明は、教えの信者の割合とカオス度の条件を満たした地域でだけ生まれる
+                if (def.RequiresChaos > chaos
+                    || (def.RequiresDogma is not null && (believerShare is null || believerShare(region, def.RequiresDogma) < def.RequiresDogmaShare)))
+                {
+                    continue;
+                }
+                var boost = def.Boost is not null && believerShare is not null ? 1 + rules.InventionDogmaBoost * believerShare(region, def.Boost) : 1;
+                var chance = rules.InventionBaseChance * popEffect * ConditionOf(def.Condition, world, tiles, rules, region) * boost;
                 if (chance <= 0 || CrowdHash.Next01((uint)seed ^ Salt, (uint)year, ((uint)region << 8) | (uint)index) >= chance)
                 {
                     continue;
