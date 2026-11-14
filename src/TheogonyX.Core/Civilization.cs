@@ -39,14 +39,18 @@ public sealed record Ruin(int Id, BuildingType Type, int Region, int Column, int
 
 /// <summary>地下に埋もれた遺物。埋もれた瞬間の地域の技術・文化の値と、星のカオス度（÷ 100）とドグマを残す。</summary>
 /// <param name="Depth">地下の何層目か（1 から数える）。</param>
+/// <param name="KnownInventions">埋もれた時点で、その地域が知っていた発明の ID（docs/domain/strata.md）。</param>
+/// <param name="ForgottenInventions">その地域で忘れられた発明の ID（埋もれた後に忘れたものと、遺物が無い間に預かっていたもの）。</param>
 public sealed record Relic(
     int Id, BuildingType Type, int Region, int Column, int Row, int Depth, int BuriedYear,
-    double Tech, double Culture, double Chaos, IReadOnlyList<Dogma> Dogmas)
+    double Tech, double Culture, double Chaos, IReadOnlyList<Dogma> Dogmas,
+    IReadOnlyList<string>? KnownInventions = null, IReadOnlyList<string>? ForgottenInventions = null)
 {
     public bool Equals(Relic? other) =>
         other is not null && Id == other.Id && Type == other.Type && Region == other.Region && Column == other.Column && Row == other.Row
         && Depth == other.Depth && BuriedYear == other.BuriedYear && Tech.Equals(other.Tech) && Culture.Equals(other.Culture)
-        && Chaos.Equals(other.Chaos) && Dogmas.SequenceEqual(other.Dogmas);
+        && Chaos.Equals(other.Chaos) && Dogmas.SequenceEqual(other.Dogmas)
+        && (KnownInventions ?? []).SequenceEqual(other.KnownInventions ?? []) && (ForgottenInventions ?? []).SequenceEqual(other.ForgottenInventions ?? []);
 
     public override int GetHashCode() => HashCode.Combine(Id, Depth, Column, Row);
 }
@@ -64,11 +68,13 @@ public sealed class Civilization
     private readonly List<Ruin> _ruins;
     private List<Relic> _relics;
     private List<Mark> _marks;
+    private readonly SortedDictionary<int, List<string>> _pendingForgotten;
 
     /// <param name="marks">地表に残った読みの跡の印（docs/domain/structures.md）。null なら無し。</param>
+    /// <param name="pendingForgotten">地域ごとの、遺物が無い間に預かっている忘れた発明の ID。null なら無し。</param>
     public Civilization(
         IEnumerable<RegionCivilization> regions, IEnumerable<Building> buildings, IEnumerable<Ruin> ruins, IEnumerable<Relic> relics,
-        int nextBuildingId, IEnumerable<Mark>? marks = null)
+        int nextBuildingId, IEnumerable<Mark>? marks = null, IReadOnlyDictionary<int, IReadOnlyList<string>>? pendingForgotten = null)
     {
         ArgumentNullException.ThrowIfNull(regions);
         ArgumentNullException.ThrowIfNull(buildings);
@@ -80,6 +86,7 @@ public sealed class Civilization
         _ruins = [.. ruins];
         _relics = [.. relics];
         _marks = [.. marks ?? []];
+        _pendingForgotten = new SortedDictionary<int, List<string>>((pendingForgotten ?? new Dictionary<int, IReadOnlyList<string>>()).ToDictionary(pair => pair.Key, pair => pair.Value.ToList()));
         NextBuildingId = nextBuildingId;
     }
 
@@ -98,6 +105,10 @@ public sealed class Civilization
     /// <summary>地表に残った読みの跡の印。建った順。</summary>
     public IReadOnlyList<Mark> Marks => _marks;
 
+    /// <summary>地域ごとの、遺物が無い間に預かっている忘れた発明の ID（次に遺物ができたときに移す）。</summary>
+    public IReadOnlyDictionary<int, IReadOnlyList<string>> PendingForgotten =>
+        _pendingForgotten.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value);
+
     /// <summary>次に建つ建物の ID。</summary>
     public int NextBuildingId { get; private set; }
 
@@ -114,7 +125,7 @@ public sealed class Civilization
     }
 
     /// <summary>今の値と同じ中身の、別の状態（セーブに書き出す写し）。</summary>
-    public Civilization Copy() => new(_regions, _buildings, _ruins, _relics, NextBuildingId, _marks);
+    public Civilization Copy() => new(_regions, _buildings, _ruins, _relics, NextBuildingId, _marks, PendingForgotten);
 
     /// <summary>
     /// 世界再創生: 地上の建物と廃墟をすべて地下 1 層目に沈め（マクロ沈下）、遺物だけを残して地域を初期値に戻した状態を返す。
@@ -137,7 +148,9 @@ public sealed class Civilization
             _buildings.Remove(building);
             Bury(building.Id, building.Type, building.Region, building.Column, building.Row, world, dogmas, rules);
         }
-        return CreateInitial(rules, _relics, NextBuildingId);
+        // この世界の発明の記録は無い（次の世界の同じ年に、記録の対象と取り違えない）
+        _relics = [.. _relics.Select(relic => relic.KnownInventions is null ? relic with { KnownInventions = [] } : relic)];
+        return CreateInitial(rules, _relics, NextBuildingId, PendingForgotten);
     }
 
     /// <summary>値が越えている閾値の数。</summary>
@@ -187,11 +200,63 @@ public sealed class Civilization
 
     internal bool HasBuildingAt(int column, int row) => _buildings.Exists(building => building.Column == column && building.Row == row);
 
-    private static Civilization CreateInitial(CivilizationRules rules, IEnumerable<Relic> relics, int nextBuildingId)
+    private static Civilization CreateInitial(
+        CivilizationRules rules, IEnumerable<Relic> relics, int nextBuildingId, IReadOnlyDictionary<int, IReadOnlyList<string>>? pendingForgotten = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         var region = new RegionCivilization(rules.InitialTech, rules.InitialCulture, StageOf(rules.InitialTech, rules), StageOf(rules.InitialCulture, rules));
-        return new Civilization(Enumerable.Repeat(region, rules.Layout.Count), [], [], relics, nextBuildingId);
+        return new Civilization(Enumerable.Repeat(region, rules.Layout.Count), [], [], relics, nextBuildingId, null, pendingForgotten);
+    }
+
+    /// <summary>
+    /// その年に埋もれた遺物に、地域が知っている発明と、預かっていた忘れた発明を記録する（docs/domain/strata.md の「地層に残すもの」）。
+    /// </summary>
+    internal void RecordInventions(int year, Func<int, IReadOnlyList<string>> knownOf)
+    {
+        for (var i = 0; i < _relics.Count; i++)
+        {
+            var relic = _relics[i];
+            if (relic.BuriedYear != year || relic.Depth != 1 || relic.KnownInventions is not null)
+            {
+                continue;
+            }
+            var forgotten = _pendingForgotten.GetValueOrDefault(relic.Region) ?? [];
+            _relics[i] = relic with { KnownInventions = [.. knownOf(relic.Region)], ForgottenInventions = [.. forgotten] };
+            _pendingForgotten.Remove(relic.Region);
+        }
+    }
+
+    /// <summary>
+    /// 地域で発明が忘れられた。その地域の遺物があればすべてに足し、無ければ地域で預かる（次に遺物ができたときに移す）。
+    /// </summary>
+    internal void Forget(int region, string inventionId)
+    {
+        var any = false;
+        for (var i = 0; i < _relics.Count; i++)
+        {
+            var relic = _relics[i];
+            if (relic.Region != region)
+            {
+                continue;
+            }
+            any = true;
+            var forgotten = relic.ForgottenInventions ?? [];
+            if (!forgotten.Contains(inventionId))
+            {
+                _relics[i] = relic with { ForgottenInventions = [.. forgotten, inventionId] };
+            }
+        }
+        if (!any)
+        {
+            if (!_pendingForgotten.TryGetValue(region, out var pending))
+            {
+                _pendingForgotten[region] = pending = [];
+            }
+            if (!pending.Contains(inventionId))
+            {
+                pending.Add(inventionId);
+            }
+        }
     }
 
     private void BuryRuin(Ruin ruin, WorldState world, IReadOnlyList<Dogma> dogmas, CivilizationRules rules)

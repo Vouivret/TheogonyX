@@ -9,7 +9,7 @@ namespace TheogonyX.Core.Persistence;
 public static class SaveDataSerializer
 {
     /// <summary>今の形式のバージョン。形を変えたら上げる（.agent/rules/save-data.md）。</summary>
-    public const int SaveVersion = 29;
+    public const int SaveVersion = 30;
 
     // 版 19 は住人の好感度を足しただけなので、版 18 のセーブは好感度が空として読む
     private const int OldestReadableVersion = 29;
@@ -135,7 +135,10 @@ public static class SaveDataSerializer
                     culture = relic.Culture,
                     chaos = relic.Chaos,
                     dogmas = relic.Dogmas.Select(WriteDogma),
+                    knownInventions = relic.KnownInventions ?? [],
+                    forgottenInventions = relic.ForgottenInventions ?? [],
                 }),
+                pendingForgotten = data.Civilization.PendingForgotten.Select(pair => new { region = pair.Key, ids = pair.Value }),
                 nextBuildingId = data.Civilization.NextBuildingId,
                 marks = data.Civilization.Marks.Select(mark => new
                 {
@@ -1107,14 +1110,57 @@ public static class SaveDataSerializer
             var dogmas = Property(item, "dogmas", JsonValueKind.Array).EnumerateArray()
                 .Select(dogma => ReadDogma(dogma, symbolIds))
                 .ToList();
+            var knownInventions = ReadInventionIds(item, "knownInventions");
+            var forgottenInventions = ReadInventionIds(item, "forgottenInventions");
             if (depth < 1 || depth > rules.Strata.MaxDepth || !relicSlots.Add((column, row, depth)) || buriedYear < 0
                 || tech is < 0 or > 1 || culture is < 0 or > 1 || chaos is < 0 or > 1)
             {
                 throw new InvalidSaveDataException("invalid_civilization");
             }
-            relics.Add(new Relic(id, type, region, column, row, depth, buriedYear, tech, culture, chaos, dogmas));
+            relics.Add(new Relic(id, type, region, column, row, depth, buriedYear, tech, culture, chaos, dogmas, knownInventions, forgottenInventions));
         }
-        return new Civilization(regions, buildings, ruins, relics, nextBuildingId, ReadMarks(element, rules, year, symbolIds));
+        var pending = new Dictionary<int, IReadOnlyList<string>>();
+        if (element.TryGetProperty("pendingForgotten", out var pendingElement))
+        {
+            if (pendingElement.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidSaveDataException("invalid_civilization");
+            }
+            foreach (var item in pendingElement.EnumerateArray())
+            {
+                var pendingRegion = ReadInt(item, "region");
+                var pendingIds = ReadInventionIds(item, "ids");
+                if (pendingRegion < 0 || pendingRegion >= rules.Regions.Count || pendingIds.Count == 0 || !pending.TryAdd(pendingRegion, pendingIds))
+                {
+                    throw new InvalidSaveDataException("invalid_civilization");
+                }
+            }
+        }
+        return new Civilization(regions, buildings, ruins, relics, nextBuildingId, ReadMarks(element, rules, year, symbolIds), pending);
+    }
+
+    // 発明の ID の並び（版 30 で足した。それより前のセーブには無いので空）。重ならない空でない文字列
+    private static List<string> ReadInventionIds(JsonElement owner, string name)
+    {
+        var ids = new List<string>();
+        if (!owner.TryGetProperty(name, out var element))
+        {
+            return ids;
+        }
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            throw new InvalidSaveDataException("invalid_civilization");
+        }
+        foreach (var item in element.EnumerateArray())
+        {
+            var id = item.ValueKind == JsonValueKind.String ? item.GetString() : null;
+            if (string.IsNullOrEmpty(id) || ids.Contains(id))
+            {
+                throw new InvalidSaveDataException("invalid_civilization");
+            }
+            ids.Add(id);
+        }
+        return ids;
     }
 
     // 読みの跡の印（版 22 で足した。それより前のセーブには無いので 0 個）。読み × 記号は地域ごとに 1 つ、マスは地域の中、建った年 ≤ 修繕した年 ≤ 今の年

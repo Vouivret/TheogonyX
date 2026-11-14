@@ -270,5 +270,27 @@ public class InventionTests
         Assert.True(living + dead > 0);
     }
 
+    [Fact]
+    public void 地層_忘れた発明は遺物か預かりのどちらかに残る()
+    {
+        var rules = new PopulationRules
+        {
+            InventionBaseChance = 1,
+            InventionPopulationRef = 1,
+            InventionLossChance = 1,
+            Inventions = [Def("BASE", start: true), new InventionDef("X", ["BASE"], "none", 1, 1, 100_000_000, 0, false)],
+        };
+        var time = new TimeControl(
+            PlanetTests.World, 100, new CivilizationSetup(TestRules.Civilization, TestRules.Terrain, 2, TestRules.Needs, rules), new HistoryRules(1000),
+            planet: new PlanetSetup(PlanetTests.Rules));
+
+        time.Jump();
+
+        var civilization = time.Civilization!;
+        var kept = civilization.PendingForgotten.Values.Any(ids => ids.Contains("X")) || civilization.Relics.Any(relic => relic.ForgottenInventions?.Contains("X") == true);
+        Assert.True(kept);
+        Assert.All(civilization.Relics, relic => Assert.NotNull(relic.KnownInventions));
+    }
+
     private sealed record InventionFile(IReadOnlyList<InventionDef> Inventions);
 }

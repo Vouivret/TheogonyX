@@ -423,6 +423,23 @@ public class SaveDataTests
         Assert.Contains(new HistoryEntry(60, HistoryEventType.InventionLost, Region: 3, InventionId: "BRONZE"), loaded.Time.History.Entries);
     }
 
+    [Fact]
+    public void 読み込み_遺物の発明と預かっている忘れた発明が戻り_重なる発明は拒む()
+    {
+        var text = ValidSave
+            .Replace("\"dogmas\": [{ \"targetSymbolId\": \"SYM_FIRE\", \"dogmaType\": \"Worship\", \"intensity\": 0.5 }] }],", "\"dogmas\": [{ \"targetSymbolId\": \"SYM_FIRE\", \"dogmaType\": \"Worship\", \"intensity\": 0.5 }], \"knownInventions\": [\"FIRE\"], \"forgottenInventions\": [\"BRONZE\"] }], \"pendingForgotten\": [{ \"region\": 1, \"ids\": [\"IRON\"] }],", StringComparison.Ordinal);
+
+        Assert.True(SaveDataSerializer.TryParse(text, TestRules.Dream, TestRules.ProphetDreams, TestRules.Civilization, TestRules.Needs, TestRules.Oracle, out var data, out var reason), reason);
+        var relic = Assert.Single(data!.Civilization.Relics);
+        Assert.Equal(["FIRE"], relic.KnownInventions);
+        Assert.Equal(["BRONZE"], relic.ForgottenInventions);
+        Assert.Equal(["IRON"], data.Civilization.PendingForgotten[1]);
+
+        var duplicated = text.Replace("[\"BRONZE\"]", "[\"BRONZE\", \"BRONZE\"]", StringComparison.Ordinal);
+        Assert.False(SaveDataSerializer.TryParse(duplicated, TestRules.Dream, TestRules.ProphetDreams, TestRules.Civilization, TestRules.Needs, TestRules.Oracle, out _, out var duplicateReason));
+        Assert.Equal("invalid_civilization", duplicateReason);
+    }
+
     [Theory]
     [Trait("TS", "TS-save-data-004")]
     [InlineData("{", "", "invalid_json")]

@@ -326,6 +326,12 @@ public sealed class TimeControl
                                     Region: invention.Region, InventionId: invention.Id));
                             }
                         }
+                        // 埋もれた遺物に、知っていた発明を記録し、忘れた発明を地層に残す
+                        civilization.RecordInventions(World.Year, region => [.. population.KnownOf(region).Select(item => item.Id)]);
+                        foreach (var lost in inventionEvents.Where(item => item.Year == World.Year && item.Kind == InventionEventKind.Lost))
+                        {
+                            civilization.Forget(lost.Region, lost.Id);
+                        }
                     }
                     if (residents is not null && setup.Needs is not null)
                     {
