@@ -292,5 +292,26 @@ public class InventionTests
         Assert.All(civilization.Relics, relic => Assert.NotNull(relic.KnownInventions));
     }
 
+    [Fact]
+    public void 技術の値_知っている発明の重みの割合になり_段階は下がらない()
+    {
+        var rules = RulesWith(Def("BASE", start: true), new InventionDef("X", ["BASE"], "none", 1, 3, 0, 0, false));
+        var civilization = Civilization.CreateInitial(2, TestRules.Civilization);
+        var all = new Population([new RegionPop(0, 10, 0), new RegionPop(0, 10, 0)], known: [[new KnownInvention("BASE", 0), new KnownInvention("X", 1)], [new KnownInvention("BASE", 0)]]);
+
+        PlanetCivilizationSimulator.ApplyInventionTech(civilization, all, rules, TestRules.Civilization);
+
+        Assert.Equal(1.0, civilization.Regions[0].Tech, 6);
+        Assert.Equal(0.25, civilization.Regions[1].Tech, 6);
+        var stage = civilization.Regions[0].TechStage;
+        Assert.Equal(TestRules.Civilization.Thresholds.Count, stage);
+
+        var lost = new Population([new RegionPop(0, 10, 0), new RegionPop(0, 10, 0)], known: [[new KnownInvention("BASE", 0)], [new KnownInvention("BASE", 0)]]);
+        PlanetCivilizationSimulator.ApplyInventionTech(civilization, lost, rules, TestRules.Civilization);
+
+        Assert.Equal(0.25, civilization.Regions[0].Tech, 6);
+        Assert.Equal(stage, civilization.Regions[0].TechStage);
+    }
+
     private sealed record InventionFile(IReadOnlyList<InventionDef> Inventions);
 }

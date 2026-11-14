@@ -302,7 +302,8 @@ public sealed class TimeControl
                     if (_planet is not null)
                     {
                         PlanetCivilizationSimulator.AdvanceYear(
-                            civilization, _planet, Tiles!, _dogmas, setup.Rules, setup.Seed, share, Prophet?.Region, autoBuild: Population is null || setup.Population is null);
+                            civilization, _planet, Tiles!, _dogmas, setup.Rules, setup.Seed, share, Prophet?.Region, autoBuild: Population is null || setup.Population is null,
+                            inventionTech: Population is not null && setup.Population is { Inventions.Count: > 0 });
                     }
                     else
                     {
@@ -325,6 +326,10 @@ public sealed class TimeControl
                                     invention.Year, invention.Kind == InventionEventKind.Born ? HistoryEventType.InventionLearned : HistoryEventType.InventionLost,
                                     Region: invention.Region, InventionId: invention.Id));
                             }
+                        }
+                        if (populationRules.Inventions.Count > 0)
+                        {
+                            PlanetCivilizationSimulator.ApplyInventionTech(civilization, population, populationRules, setup.Rules);
                         }
                         // 埋もれた遺物に、知っていた発明を記録し、忘れた発明を地層に残す
                         civilization.RecordInventions(World.Year, region => [.. population.KnownOf(region).Select(item => item.Id)]);

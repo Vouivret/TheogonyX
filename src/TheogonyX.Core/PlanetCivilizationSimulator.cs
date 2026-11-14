@@ -15,9 +15,10 @@ public static class PlanetCivilizationSimulator
     /// <param name="tiles">マスごとのタイル種別（<see cref="PlanetTiles.Classify"/>）。添字は [列, 行]。</param>
     /// <param name="autoBuild">false なら、閾値を越えても工房・祠を自動では建てない（人のまとまりがあるとき、住人の欲求で建てる。<see cref="ResidentSimulator"/>）。</param>
     /// <param name="prophetRegion">ドグマの効きの中心の地域。null なら <see cref="RegionalWorld.ProphetRegion"/>。</param>
+    /// <param name="inventionTech">true なら、技術の値は発明から決める（<see cref="ApplyInventionTech"/>）ので、ここでは伸ばさない。</param>
     public static void AdvanceYear(
         Civilization civilization, RegionalWorld world, TileType[,] tiles, IReadOnlyList<Dogma> dogmas, CivilizationRules rules, int seed,
-        Func<Dogma, double>? share = null, int? prophetRegion = null, bool autoBuild = true)
+        Func<Dogma, double>? share = null, int? prophetRegion = null, bool autoBuild = true, bool inventionTech = false)
     {
         ArgumentNullException.ThrowIfNull(civilization);
         ArgumentNullException.ThrowIfNull(world);
@@ -71,13 +72,13 @@ public static class PlanetCivilizationSimulator
             var influence = Influence(world.Grid, region, center, rules);
             var factor = EnvironmentMultiplier(tiles, world, region, rules) * tabooFactor;
             var before = civilization.Regions[region];
-            var tech = Math.Clamp(before.Tech + Math.Max(0, (rules.NaturalGrowthPerYear + techBonus * influence) * factor), 0, 1);
+            var tech = inventionTech ? before.Tech : Math.Clamp(before.Tech + Math.Max(0, (rules.NaturalGrowthPerYear + techBonus * influence) * factor), 0, 1);
             var culture = Math.Clamp(before.Culture + Math.Max(0, (rules.NaturalGrowthPerYear + cultureBonus * influence) * factor), 0, 1);
 
             Random? random = null;
             Random Rng() => random ??= new Random(unchecked((int)CrowdHash.Hash((uint)seed, (uint)world.Year, (uint)region)));
 
-            var techStage = Math.Max(before.TechStage, Civilization.StageOf(tech, rules));
+            var techStage = inventionTech ? before.TechStage : Math.Max(before.TechStage, Civilization.StageOf(tech, rules));
             var cultureStage = Math.Max(before.CultureStage, Civilization.StageOf(culture, rules));
             civilization.SetRegion(region, new RegionCivilization(tech, culture, techStage, cultureStage));
             while (autoBuild && CountStanding(civilization, region, BuildingType.Workshop) < techStage
@@ -88,6 +89,29 @@ public static class PlanetCivilizationSimulator
                 && CivilizationSimulator.TryBuild(civilization, tiles, region, BuildingType.Shrine, world.Year, rules, Rng))
             {
             }
+        }
+    }
+
+    /// <summary>
+    /// 地域の技術の値を、知っている発明の重みの合計 ÷ 全発明の重みの合計にし、閾値を越えた数（<see cref="RegionCivilization.TechStage"/>）を更新する
+    /// （下がらない。docs/domain/invention-tree.md の「技術の値」）。発明の表が無ければ何もしない。
+    /// </summary>
+    public static void ApplyInventionTech(Civilization civilization, Population population, PopulationRules populationRules, CivilizationRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(civilization);
+        ArgumentNullException.ThrowIfNull(population);
+        ArgumentNullException.ThrowIfNull(populationRules);
+        ArgumentNullException.ThrowIfNull(rules);
+        var total = populationRules.Inventions.Sum(def => def.Weight);
+        if (total <= 0)
+        {
+            return;
+        }
+        for (var region = 0; region < civilization.Regions.Count; region++)
+        {
+            var before = civilization.Regions[region];
+            var tech = Math.Clamp(InventionSimulator.WeightOf(population, region, populationRules) / total, 0, 1);
+            civilization.SetRegion(region, before with { Tech = tech, TechStage = Math.Max(before.TechStage, Civilization.StageOf(tech, rules)) });
         }
     }
 
