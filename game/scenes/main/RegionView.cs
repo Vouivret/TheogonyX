@@ -47,6 +47,13 @@ public sealed class RegionView
         Draw();
     }
 
+    /// <summary>地域を選んで引き出しを開く（画面の確認用の起動引数から。クリックと同じ）。</summary>
+    public void Show(int region)
+    {
+        _region = region;
+        Draw();
+    }
+
     /// <summary>HUD が受け取らなかった入力。クリックで地域を選ぶ。カメラのドラッグは邪魔しないので、常に false を返す。</summary>
     public bool HandleInput(InputEvent inputEvent)
     {

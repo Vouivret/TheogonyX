@@ -46,3 +46,15 @@
 3. **暫定対応**: 原因の調査より先に、1つ前のバージョンへのロールバックや告知で影響を止める。
 4. **連絡**: プレイヤーへの告知の要否を判断する。
 5. **収束後**: `docs/postmortem/_template.md` をコピーして振り返りを書く。
+
+## 画面の確認用の起動引数
+年を進めた状態の画面を、動画の書き出しで 1 コマずつ見るための引数（`--` の後ろに付ける）。
+
+- `--demo-jumps=N`: 起動後に 100 年跳躍を N 回行う。
+- `--demo-region=R`: 地域 R の情報の引き出しを開く。
+
+```bash
+"/c/Tools/Godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe" --path game --write-movie out/f.png --fixed-fps 10 --quit-after 20 -- --demo-jumps=8 --demo-region=40
+```
+
+文言（`ui.csv`）を足した後は、先に `--headless --path game --import` で翻訳を取り込み直す（しないと、キー名のまま出る）。

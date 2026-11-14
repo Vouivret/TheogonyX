@@ -229,6 +229,27 @@ public partial class WorldCore : Node2D
 
         var companionSettings = GameDataLoader.ParseCompanion(ReadText("res://data/companion.json"));
         _companion = new CompanionHost(this, companionSettings, CompanionDirectory(), _dreams);
+        ApplyDemoArgs(args, timeControl);
+    }
+
+    // 画面の確認用の起動引数（Godot の --write-movie と合わせて使う）: --demo-jumps=N（100 年跳躍を N 回）、--demo-region=R（地域 R の引き出しを開く）
+    private void ApplyDemoArgs(string[] args, TimeControl timeControl)
+    {
+        foreach (var arg in args)
+        {
+            if (arg.StartsWith("--demo-jumps=", StringComparison.Ordinal) && int.TryParse(arg.AsSpan("--demo-jumps=".Length), out var jumps))
+            {
+                for (var i = 0; i < jumps && timeControl.CanDo(TimeControlAction.Jump); i++)
+                {
+                    timeControl.Jump();
+                }
+                _screen!.Refresh();
+            }
+            else if (arg.StartsWith("--demo-region=", StringComparison.Ordinal) && int.TryParse(arg.AsSpan("--demo-region=".Length), out var region))
+            {
+                _region?.Show(region);
+            }
+        }
     }
 
     public override void _Process(double delta)
