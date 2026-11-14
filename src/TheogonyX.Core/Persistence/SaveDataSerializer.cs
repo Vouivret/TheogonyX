@@ -9,7 +9,7 @@ namespace TheogonyX.Core.Persistence;
 public static class SaveDataSerializer
 {
     /// <summary>今の形式のバージョン。形を変えたら上げる（.agent/rules/save-data.md）。</summary>
-    public const int SaveVersion = 30;
+    public const int SaveVersion = 31;
 
     // 版 19 は住人の好感度を足しただけなので、版 18 のセーブは好感度が空として読む
     private const int OldestReadableVersion = 29;
@@ -46,6 +46,7 @@ public static class SaveDataSerializer
         [HistoryEventType.MarkBuilt] = "MARK_BUILT",
         [HistoryEventType.InventionLearned] = "INVENTION_LEARNED",
         [HistoryEventType.InventionLost] = "INVENTION_LOST",
+        [HistoryEventType.RelicExcavated] = "RELIC_EXCAVATED",
         [HistoryEventType.ResidentBrokeDown] = "RESIDENT_BROKE_DOWN",
         [HistoryEventType.NotableDied] = "NOTABLE_DIED",
         [HistoryEventType.WorldDestroyed] = "WORLD_DESTROYED",
@@ -137,6 +138,7 @@ public static class SaveDataSerializer
                     dogmas = relic.Dogmas.Select(WriteDogma),
                     knownInventions = relic.KnownInventions ?? [],
                     forgottenInventions = relic.ForgottenInventions ?? [],
+                    excavated = relic.Excavated,
                 }),
                 pendingForgotten = data.Civilization.PendingForgotten.Select(pair => new { region = pair.Key, ids = pair.Value }),
                 nextBuildingId = data.Civilization.NextBuildingId,
@@ -795,7 +797,7 @@ public static class SaveDataSerializer
             : throw new InvalidSaveDataException("invalid_history");
         var (region, toRegion, count) = (Optional("region"), Optional("toRegion"), Optional("count"));
         var inventionId = element.TryGetProperty("inventionId", out var inventionElement) && inventionElement.ValueKind == JsonValueKind.String ? inventionElement.GetString() : null;
-        var aboutInvention = type.Key is HistoryEventType.InventionLearned or HistoryEventType.InventionLost;
+        var aboutInvention = type.Key is HistoryEventType.InventionLearned or HistoryEventType.InventionLost or HistoryEventType.RelicExcavated;
         if (aboutInvention ? string.IsNullOrEmpty(inventionId) : inventionId is not null)
         {
             throw new InvalidSaveDataException("invalid_history");
@@ -803,7 +805,7 @@ public static class SaveDataSerializer
         if (type.Key switch
         {
             HistoryEventType.Exiled => region is not >= 0 || toRegion is not >= 0 || Math.Abs(region.Value - toRegion.Value) != 1 || count is not >= 1,
-            HistoryEventType.MarkBuilt or HistoryEventType.InventionLearned or HistoryEventType.InventionLost => region is not >= 0 || toRegion is not null || count is not null,
+            HistoryEventType.MarkBuilt or HistoryEventType.InventionLearned or HistoryEventType.InventionLost or HistoryEventType.RelicExcavated => region is not >= 0 || toRegion is not null || count is not null,
             _ => region is not null || toRegion is not null || count is not null,
         })
         {
@@ -1117,7 +1119,11 @@ public static class SaveDataSerializer
             {
                 throw new InvalidSaveDataException("invalid_civilization");
             }
-            relics.Add(new Relic(id, type, region, column, row, depth, buriedYear, tech, culture, chaos, dogmas, knownInventions, forgottenInventions));
+            // 版 30 までのセーブには無い（掘り当て済みではないとして読む）
+            var excavated = item.TryGetProperty("excavated", out var excavatedElement)
+                ? excavatedElement.ValueKind is JsonValueKind.True or JsonValueKind.False ? excavatedElement.GetBoolean() : throw new InvalidSaveDataException("invalid_civilization")
+                : false;
+            relics.Add(new Relic(id, type, region, column, row, depth, buriedYear, tech, culture, chaos, dogmas, knownInventions, forgottenInventions, excavated));
         }
         var pending = new Dictionary<int, IReadOnlyList<string>>();
         if (element.TryGetProperty("pendingForgotten", out var pendingElement))

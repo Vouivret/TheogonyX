@@ -313,5 +313,45 @@ public class InventionTests
         Assert.Equal(stage, civilization.Regions[0].TechStage);
     }
 
+    private static Relic RelicOf(int id, int depth, bool excavated, params string[] forgotten) =>
+        new(id, BuildingType.Workshop, 0, 0, 0, depth, 1, 0.5, 0.5, 0, [], [], forgotten, excavated);
+
+    private static (Civilization Civilization, Population Population, PopulationRules Rules) Dig(params Relic[] relics)
+    {
+        var rules = RulesWith(Def("BASE", start: true), Def("GATE", ["BASE"]), Def("TOP", ["GATE"])) with { InventionBaseChance = 0, ExcavationChance = 1, ExcavationMaxDepth = 3 };
+        var population = new Population([new RegionPop(0, 10, 0)], known: [[new KnownInvention("BASE", 0)]]);
+        var civilization = new Civilization([], [new Building(5, BuildingType.Workshop, 0, 0, 0, 100)], [], relics, 6);
+        return (civilization, population, rules);
+    }
+
+    [Fact]
+    public void 発掘_新しい建物の年に_最も浅い遺物を掘り_忘れた発明を取り戻す()
+    {
+        var (civilization, population, rules) = Dig(RelicOf(1, 2, false, "GATE"), RelicOf(2, 1, false, "GATE"));
+
+        var recovered = ExcavationSimulator.AdvanceYear(civilization, population, 5, 10, 1, rules);
+
+        Assert.Equal([new InventionEvent(10, 0, "GATE", InventionEventKind.Born, false)], recovered);
+        Assert.Equal(["BASE", "GATE"], population.KnownOf(0).Select(item => item.Id));
+        Assert.True(civilization.Relics.Single(relic => relic.Depth == 1).Excavated);
+        Assert.False(civilization.Relics.Single(relic => relic.Depth == 2).Excavated);
+    }
+
+    [Fact]
+    public void 発掘_古い建物と深すぎる遺物と掘り当て済みの遺物と前提が足りない発明は対象にならない()
+    {
+        var (civilization, population, rules) = Dig(RelicOf(1, 4, false, "GATE"), RelicOf(2, 1, true, "GATE"), RelicOf(3, 2, false, "TOP"));
+
+        Assert.Empty(ExcavationSimulator.AdvanceYear(civilization, population, 6, 10, 1, rules)); // 建物 5 は新しくない
+        Assert.DoesNotContain(civilization.Relics, relic => relic.Id != 2 && relic.Excavated);
+
+        var recovered = ExcavationSimulator.AdvanceYear(civilization, population, 5, 10, 1, rules);
+
+        Assert.Empty(recovered); // 深さ 2 の遺物は掘るが、TOP は前提の GATE を知らないので取り戻せない
+        Assert.True(civilization.Relics.Single(relic => relic.Id == 3).Excavated);
+        Assert.False(civilization.Relics.Single(relic => relic.Id == 1).Excavated);
+        Assert.Equal(["BASE"], population.KnownOf(0).Select(item => item.Id));
+    }
+
     private sealed record InventionFile(IReadOnlyList<InventionDef> Inventions);
 }

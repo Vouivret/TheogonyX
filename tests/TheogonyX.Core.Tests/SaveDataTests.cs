@@ -416,9 +416,11 @@ public class SaveDataTests
         var game = CreateGame();
         game.Time.History!.Add(new HistoryEntry(50, HistoryEventType.InventionLearned, Region: 2, InventionId: "FARMING"));
         game.Time.History.Add(new HistoryEntry(60, HistoryEventType.InventionLost, Region: 3, InventionId: "BRONZE"));
+        game.Time.History.Add(new HistoryEntry(70, HistoryEventType.RelicExcavated, Region: 4, InventionId: "BRONZE"));
 
         var loaded = RoundTrip(game);
 
+        Assert.Contains(new HistoryEntry(70, HistoryEventType.RelicExcavated, Region: 4, InventionId: "BRONZE"), loaded.Time.History!.Entries);
         Assert.Contains(new HistoryEntry(50, HistoryEventType.InventionLearned, Region: 2, InventionId: "FARMING"), loaded.Time.History!.Entries);
         Assert.Contains(new HistoryEntry(60, HistoryEventType.InventionLost, Region: 3, InventionId: "BRONZE"), loaded.Time.History.Entries);
     }

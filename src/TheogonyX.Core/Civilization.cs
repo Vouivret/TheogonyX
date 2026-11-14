@@ -41,13 +41,15 @@ public sealed record Ruin(int Id, BuildingType Type, int Region, int Column, int
 /// <param name="Depth">地下の何層目か（1 から数える）。</param>
 /// <param name="KnownInventions">埋もれた時点で、その地域が知っていた発明の ID（docs/domain/strata.md）。</param>
 /// <param name="ForgottenInventions">その地域で忘れられた発明の ID（埋もれた後に忘れたものと、遺物が無い間に預かっていたもの）。</param>
+/// <param name="Excavated">掘り当てられ済みか（掘り直しは不可。docs/domain/strata.md）。</param>
 public sealed record Relic(
     int Id, BuildingType Type, int Region, int Column, int Row, int Depth, int BuriedYear,
     double Tech, double Culture, double Chaos, IReadOnlyList<Dogma> Dogmas,
-    IReadOnlyList<string>? KnownInventions = null, IReadOnlyList<string>? ForgottenInventions = null)
+    IReadOnlyList<string>? KnownInventions = null, IReadOnlyList<string>? ForgottenInventions = null, bool Excavated = false)
 {
     public bool Equals(Relic? other) =>
         other is not null && Id == other.Id && Type == other.Type && Region == other.Region && Column == other.Column && Row == other.Row
+        && Excavated == other.Excavated
         && Depth == other.Depth && BuriedYear == other.BuriedYear && Tech.Equals(other.Tech) && Culture.Equals(other.Culture)
         && Chaos.Equals(other.Chaos) && Dogmas.SequenceEqual(other.Dogmas)
         && (KnownInventions ?? []).SequenceEqual(other.KnownInventions ?? []) && (ForgottenInventions ?? []).SequenceEqual(other.ForgottenInventions ?? []);
@@ -223,6 +225,16 @@ public sealed class Civilization
             var forgotten = _pendingForgotten.GetValueOrDefault(relic.Region) ?? [];
             _relics[i] = relic with { KnownInventions = [.. knownOf(relic.Region)], ForgottenInventions = [.. forgotten] };
             _pendingForgotten.Remove(relic.Region);
+        }
+    }
+
+    /// <summary>遺物を、掘り当てられ済みにする（発掘）。</summary>
+    internal void MarkExcavated(int id, int depth)
+    {
+        var index = _relics.FindIndex(relic => relic.Id == id && relic.Depth == depth);
+        if (index >= 0)
+        {
+            _relics[index] = _relics[index] with { Excavated = true };
         }
     }
 

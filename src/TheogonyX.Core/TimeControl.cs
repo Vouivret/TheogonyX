@@ -299,6 +299,7 @@ public sealed class TimeControl
                 var yearBorn = new List<InventionEvent>();
                 if (setup is not null && civilization is not null)
                 {
+                    var firstNewBuildingId = civilization.NextBuildingId;
                     if (_planet is not null)
                     {
                         PlanetCivilizationSimulator.AdvanceYear(
@@ -327,15 +328,15 @@ public sealed class TimeControl
                                     Region: invention.Region, InventionId: invention.Id));
                             }
                         }
-                        if (populationRules.Inventions.Count > 0)
-                        {
-                            PlanetCivilizationSimulator.ApplyInventionTech(civilization, population, populationRules, setup.Rules);
-                        }
                         // 埋もれた遺物に、知っていた発明を記録し、忘れた発明を地層に残す
                         civilization.RecordInventions(World.Year, region => [.. population.KnownOf(region).Select(item => item.Id)]);
                         foreach (var lost in inventionEvents.Where(item => item.Year == World.Year && item.Kind == InventionEventKind.Lost))
                         {
                             civilization.Forget(lost.Region, lost.Id);
+                        }
+                        if (populationRules.Inventions.Count > 0)
+                        {
+                            PlanetCivilizationSimulator.ApplyInventionTech(civilization, population, populationRules, setup.Rules);
                         }
                     }
                     if (residents is not null && setup.Needs is not null)
@@ -352,6 +353,19 @@ public sealed class TimeControl
                                 : null,
                             Population, setup.Population, region => stalls.Add((World.Year, region))));
                         GrantInventorEpithets(residents, yearBorn, World.Year, setup.Needs);
+                        // 建物は住人の処理で建つので、その後に、新しい建物の土台で遺物を掘り当て、忘れていた発明を取り戻す
+                        if (_planet is not null && Population is { } digging && setup.Population is { } diggingRules)
+                        {
+                            var recovered = ExcavationSimulator.AdvanceYear(civilization, digging, firstNewBuildingId, World.Year, setup.Seed, diggingRules);
+                            foreach (var found in recovered)
+                            {
+                                history?.Add(new HistoryEntry(found.Year, HistoryEventType.RelicExcavated, Region: found.Region, InventionId: found.Id));
+                            }
+                            if (recovered.Count > 0)
+                            {
+                                PlanetCivilizationSimulator.ApplyInventionTech(civilization, digging, diggingRules, setup.Rules);
+                            }
+                        }
                         if (Population is { } counted)
                         {
                             foreach (var death in yearEvents.Where(item => item.Type == ResidentEventType.Died && item.Resident.Region < counted.Regions.Count))

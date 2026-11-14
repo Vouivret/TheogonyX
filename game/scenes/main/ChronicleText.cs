@@ -36,6 +36,7 @@ public static class ChronicleText
                 culture, Tr(entry.Breakdown == BreakdownKind.Rampage ? "HISTORY_RAMPAGE" : "HISTORY_CATATONIA"), entry.Year, Who()),
             HistoryEventType.NotableDied => string.Format(culture, Tr("HISTORY_NOTABLE_DIED"), entry.Year, Who()),
             HistoryEventType.InventionLearned => string.Format(culture, Tr("HISTORY_INVENTION_LEARNED"), entry.Year, entry.Region, Tr($"INVENTION_{entry.InventionId}")),
+            HistoryEventType.RelicExcavated => string.Format(culture, Tr("HISTORY_RELIC_EXCAVATED"), entry.Year, entry.Region, Tr($"INVENTION_{entry.InventionId}")),
             HistoryEventType.InventionLost => string.Format(culture, Tr("HISTORY_INVENTION_LOST"), entry.Year, Tr($"INVENTION_{entry.InventionId}")),
             HistoryEventType.WorldDestroyed => string.Format(culture, Tr("HISTORY_WORLD_DESTROYED"), entry.Year),
             HistoryEventType.ChapterEnded when entry.Myth is null => string.Format(

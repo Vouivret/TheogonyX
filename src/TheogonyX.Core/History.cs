@@ -43,6 +43,9 @@ public enum HistoryEventType
 
     /// <summary>ある発明が、星のどこにも無くなった。</summary>
     InventionLost,
+
+    /// <summary>地域の人が遺物を掘り当て、忘れていた発明を取り戻した（docs/domain/strata.md）。</summary>
+    RelicExcavated,
 }
 
 /// <summary>
