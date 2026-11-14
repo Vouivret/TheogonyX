@@ -239,3 +239,4 @@ REGION_ERA,時代: {0},Era: {0}
 REGION_INVENTIONS,知っている発明,Known inventions
 REGION_NO_INVENTION,まだ何も知らない,Nothing yet
 REGION_INVENTION_ROW,{0}（{1} 年）,{0} (year {1})
+EPITHET_INVENTOR,発明を見いだした者,Maker of New Things

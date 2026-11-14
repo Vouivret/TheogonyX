@@ -296,6 +296,7 @@ public sealed class TimeControl
             : () =>
             {
                 var yearEvents = new List<ResidentEvent>();
+                var yearBorn = new List<InventionEvent>();
                 if (setup is not null && civilization is not null)
                 {
                     if (_planet is not null)
@@ -314,6 +315,10 @@ public sealed class TimeControl
                         foreach (var invention in InventionSimulator.AdvanceYear(population, _planet, Tiles!, World.Year, setup.Seed, populationRules))
                         {
                             inventionEvents.Add(invention);
+                            if (invention.Kind == InventionEventKind.Born)
+                            {
+                                yearBorn.Add(invention);
+                            }
                             if (invention.Notable && invention.Kind != InventionEventKind.Spread)
                             {
                                 history?.Add(new HistoryEntry(
@@ -335,6 +340,7 @@ public sealed class TimeControl
                                 ? region => PopulationSimulator.IsFamine(hungry, region, hungryRules)
                                 : null,
                             Population, setup.Population, region => stalls.Add((World.Year, region))));
+                        GrantInventorEpithets(residents, yearBorn, World.Year, setup.Needs);
                         if (Population is { } counted)
                         {
                             foreach (var death in yearEvents.Where(item => item.Type == ResidentEventType.Died && item.Resident.Region < counted.Regions.Count))
@@ -406,6 +412,30 @@ public sealed class TimeControl
             history?.CloseChapter(World.Year, World.ChaosLevel);
         }
         State = World.IsDestroyed ? TimeControlState.Destroyed : next;
+    }
+
+    // 発明が生まれた年に、その地域の称号の無い大人（ID の小さい 1 人）に発明家の称号を付ける
+    private static void GrantInventorEpithets(Residents residents, List<InventionEvent> born, int year, NeedsRules needs)
+    {
+        if (born.Count == 0)
+        {
+            return;
+        }
+        var people = residents.People.ToList();
+        var changed = false;
+        foreach (var region in born.Select(item => item.Region).Distinct())
+        {
+            var index = people.FindIndex(person => person.Region == region && person.Epithet is null && person.AgeIn(year) >= needs.AdultAge && person.Breakdown is null);
+            if (index >= 0)
+            {
+                people[index] = people[index] with { Epithet = new ResidentEpithet(Epithets.Inventor) };
+                changed = true;
+            }
+        }
+        if (changed)
+        {
+            residents.Replace(people, [.. residents.Graves], residents.NextResidentId);
+        }
     }
 
     private ProphetState? InitialProphet() =>

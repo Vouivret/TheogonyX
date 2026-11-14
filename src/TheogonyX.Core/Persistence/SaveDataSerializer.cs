@@ -71,7 +71,7 @@ public static class SaveDataSerializer
         [ResidentTask.Haul] = "HAUL",
     };
 
-    private static readonly string[] EpithetIds = [Epithets.Bloodless, Epithets.Witness, Epithets.Elder, Epithets.Builder];
+    private static readonly string[] EpithetIds = [Epithets.Bloodless, Epithets.Witness, Epithets.Elder, Epithets.Builder, Epithets.Inventor];
 
     public static string Write(SaveData data)
     {

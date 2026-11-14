@@ -101,6 +101,7 @@ public static class Epithets
     public const string Witness = "EPITHET_WITNESS";
     public const string Elder = "EPITHET_ELDER";
     public const string Builder = "EPITHET_BUILDER";
+    public const string Inventor = "EPITHET_INVENTOR";
 }
 
 /// <summary>精神の状態（状態遷移表の行）。</summary>

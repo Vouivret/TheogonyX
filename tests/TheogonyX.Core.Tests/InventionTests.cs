@@ -249,5 +249,26 @@ public class InventionTests
         Assert.Equal(-1, new TimeControl(PlanetTests.World, 100).RegionEra(0));
     }
 
+    [Fact]
+    public void 発明家_発明が生まれた地域の住人に称号が付く()
+    {
+        var rules = new PopulationRules
+        {
+            InventionBaseChance = 0.005,
+            InventionPopulationRef = 1,
+            Inventions = [Def("A", start: true), Def("B", ["A"]), Def("C", ["A"])],
+        };
+        var time = new TimeControl(
+            PlanetTests.World, 100, new CivilizationSetup(TestRules.Civilization, TestRules.Terrain, 2, TestRules.Needs, rules), new HistoryRules(1000),
+            planet: new PlanetSetup(PlanetTests.Rules));
+
+        time.Jump();
+
+        // 生きている人と、死んで年表に残った人のどちらかに、発明家の称号がある
+        var living = time.Residents!.People.Where(person => person.Epithet?.Id == Epithets.Inventor).Count();
+        var dead = time.History!.Entries.Count(entry => entry.Type == HistoryEventType.NotableDied && entry.Epithet?.Id == Epithets.Inventor);
+        Assert.True(living + dead > 0);
+    }
+
     private sealed record InventionFile(IReadOnlyList<InventionDef> Inventions);
 }
