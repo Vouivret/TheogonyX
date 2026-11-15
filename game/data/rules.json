@@ -225,7 +225,9 @@
     "qualityJungle": 0.8,
     "qualityDesert": 0.1,
     "qualityScorched": 0.05,
-    "qualityGlacier": 0.05
+    "qualityGlacier": 0.05,
+    "inventionBaseChance": 0.001,
+    "inventionSpreadChance": 0.01
   },
   "needs": {
     "immigrantAge": 20,
