@@ -124,7 +124,7 @@
    "requires": [
     "POTTERY"
    ],
-   "condition": "dry",
+   "condition": "none",
    "foodMultiplier": 1.0,
    "weight": 2,
    "maintainPopulation": 100,

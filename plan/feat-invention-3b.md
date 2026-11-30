@@ -37,7 +37,7 @@
 | FARMING | 農耕 | STONE_TOOLS, BASKET | 草地・暖かい・水がある（肥沃な地域ほど） | 1.8 | 4 | 150 | 石器 |
 | HERDING | 牧畜 | SPEAR | 草地 | 1.3 | 3 | 150 | 石器 |
 | WEAVING | 織物 | BASKET | なし | 1.0 | 2 | 100 | 石器 |
-| BRICK | 日干し煉瓦 | POTTERY | 乾いた地 | 1.0 | 2 | 100 | 石器 |
+| BRICK | 日干し煉瓦 | POTTERY | なし（2026-12-01 に「乾いた地」から変更） | 1.0 | 2 | 100 | 石器 |
 | IRRIGATION | 灌漑 | FARMING | 水がある | 1.3 | 3 | 300 | 石器 |
 | PLOW | 犁 | FARMING, HERDING | なし | 1.3 | 3 | 300 | 石器 |
 | COPPER | 銅の加工 | FIRE, POTTERY | なし（鉱物の前提は段 8 まで無し） | 1.0 | 3 | 200 | 青銅器 |
