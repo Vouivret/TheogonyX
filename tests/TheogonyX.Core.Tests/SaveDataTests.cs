@@ -411,6 +411,7 @@ public class SaveDataTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-011")]
     public void RoundTrip_発明の年表の行が戻る()
     {
         var game = CreateGame();
@@ -426,6 +427,7 @@ public class SaveDataTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-014")]
     public void 読み込み_遺物の発明と預かっている忘れた発明が戻り_重なる発明は拒む()
     {
         var text = ValidSave

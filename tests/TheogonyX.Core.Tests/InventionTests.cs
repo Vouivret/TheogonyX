@@ -25,6 +25,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-004")]
     public void 始まり_陸の地域は始まりの発明を知り_海の地域は何も知らない()
     {
         var time = Make(RulesWith(Def("FIRE", start: true), Def("SPEAR", ["FIRE"])));
@@ -45,6 +46,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-005")]
     public void 前提_前提を知るまで生まれず_1年に1つだけ知る()
     {
         var rules = RulesWith(Def("BASE", start: true), Def("GATE", ["BASE"]), Def("TOP", ["GATE"]));
@@ -63,6 +65,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-006")]
     public void 人のいない地域では_発明は生まれない()
     {
         var rules = RulesWith(Def("BASE", start: true), Def("GATE", ["BASE"]));
@@ -75,6 +78,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-001")]
     public void 決定性_同じシード_同じ入力なら同じ発明の歴史()
     {
         static List<string> Run(int seed)
@@ -101,6 +105,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-007")]
     public void 倍率_知っている発明の倍率の積で_養える数は倍率の2乗に近く増える()
     {
         var rules = RulesWith(Def("A", multiplier: 1.5, start: true), Def("B", ["A"], multiplier: 1.2));
@@ -115,6 +120,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-002")]
     public void 時代の名札_知っている発明のうち最も後のもの_何も知らなければ負()
     {
         var rules = RulesWith(Def("FIRE", start: true), Def("BRONZE", ["FIRE"], era: 1), Def("IRON", ["BRONZE"], era: 2));
@@ -141,6 +147,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-004")]
     public void 発明の表_データ定義が読め_正しく_始まりの発明がある()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
@@ -175,6 +182,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-003")]
     public void 伝わる_隣が知り前提を満たす発明が伝わり_前提を欠く発明は伝わらない()
     {
         var rules = RulesWith(Def("BASE", start: true), Def("X", ["BASE"]), Def("Y", ["X"])) with { InventionBaseChance = 0, InventionSpreadChance = 1 };
@@ -190,6 +198,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-008")]
     public void 失われる_要る人口を下回ると失い_それを前提とする発明も一緒に失い_始まりの発明は残る()
     {
         var rules = RulesWith(
@@ -208,6 +217,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-009")]
     public void 失われない_合計の人口が要る人口以上なら保つ()
     {
         var rules = RulesWith(Def("BASE", start: true), new InventionDef("X", ["BASE"], "none", 1, 1, 150, 0, false)) with { InventionBaseChance = 0, InventionLossChance = 1 };
@@ -220,6 +230,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-010")]
     public void 年表_星で初めて生まれた発明だけが残る()
     {
         var rules = new PopulationRules
@@ -250,6 +261,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-012")]
     public void 発明家_発明が生まれた地域の住人に称号が付く()
     {
         var rules = new PopulationRules
@@ -271,6 +283,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-013")]
     public void 地層_忘れた発明は遺物か預かりのどちらかに残る()
     {
         var rules = new PopulationRules
@@ -293,6 +306,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-015")]
     public void 技術の値_知っている発明の重みの割合になり_段階は下がらない()
     {
         var rules = RulesWith(Def("BASE", start: true), new InventionDef("X", ["BASE"], "none", 1, 3, 0, 0, false));
@@ -320,6 +334,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-016")]
     public void 教えの効き_信者が多いほど生まれやすい()
     {
         var match = new DogmaMatch("SYM_METAL", "Worship");
@@ -334,6 +349,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-017")]
     public void 変種の発明_教えの信者の割合とカオス度の条件がそろったときだけ生まれる()
     {
         var match = new DogmaMatch("SYM_BLOOD", "Taboo");
@@ -348,6 +364,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-018")]
     public void 害の発明_知る地域は大人と老人の死亡率の倍率が掛かる()
     {
         var rules = RulesWith(Def("BASE", start: true), new InventionDef("BAD", ["BASE"], DeathMultiplier: 1.1));
@@ -359,6 +376,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-019")]
     public void 置き換え_正しい発明を知ると忘れ_出来事にならず_また生まれない()
     {
         var rules = RulesWith(Def("BASE", start: true), Def("TRUE"), new InventionDef("BAD", ["BASE"], ReplacedBy: "TRUE")) with { InventionBaseChance = 0 };
@@ -394,6 +412,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-020")]
     public void 発掘_新しい建物の年に_最も浅い遺物を掘り_忘れた発明を取り戻す()
     {
         var (civilization, population, rules) = Dig(RelicOf(1, 2, false, "GATE"), RelicOf(2, 1, false, "GATE"));
@@ -407,6 +426,7 @@ public class InventionTests
     }
 
     [Fact]
+    [Trait("TS", "TS-invention-tree-021")]
     public void 発掘_古い建物と深すぎる遺物と掘り当て済みの遺物と前提が足りない発明は対象にならない()
     {
         var (civilization, population, rules) = Dig(RelicOf(1, 4, false, "GATE"), RelicOf(2, 1, true, "GATE"), RelicOf(3, 2, false, "TOP"));
