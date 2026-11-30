@@ -538,8 +538,24 @@ public sealed class TimeControl
     {
         _planet = PlanetGenerator.Generate(_planetSetup!.Rules, _worldRules, setup.Seed);
         _tiles = null;
+        MoveProphetRegionToSettleable(setup);
         _mirror = _planet.Average();
         return _planet.ToWorldState();
+    }
+
+    // 予言者の最初の地域に住人が住みつけないと、移り住みが始まらないので、住みつけるいちばん近い地域（同じ距離なら番号の小さい方）に移す。
+    // 住みつける地域が 1 つも無ければ、そのままにする
+    private void MoveProphetRegionToSettleable(CivilizationSetup setup)
+    {
+        var planet = _planet!;
+        var settleable = PlanetCivilizationSimulator.Settleable(planet, Tiles!, setup.Rules);
+        var start = planet.ProphetRegion;
+        planet.ProphetRegion = Enumerable.Range(0, settleable.Length)
+            .Where(region => settleable[region])
+            .OrderBy(region => planet.Grid.Distance(start, region))
+            .ThenBy(region => region)
+            .DefaultIfEmpty(start)
+            .First();
     }
 
     // 新しい星を years 年進める。毎年、World に加えられた変化（カオス度の加算・印の効き）を全地域へ同じだけ足してから、地域ごとの 1 年を進め、

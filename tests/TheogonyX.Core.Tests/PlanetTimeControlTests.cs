@@ -48,6 +48,42 @@ public class PlanetTimeControlTests
     }
 
     [Fact]
+    [Trait("TS", "TS-regional-environment-021")]
+    public void 新しい星_最初の地域が住みつけなければ_いちばん近い住みつける地域に移し_1年目に住人が現れる()
+    {
+        var moved = 0;
+        for (var seed = 1; seed <= 30; seed++)
+        {
+            var raw = PlanetGenerator.Generate(PlanetTests.Rules, PlanetTests.World, seed);
+            var time = Make(seed);
+            var settleable = PlanetCivilizationSimulator.Settleable(time.Planet!, time.Tiles!, TestRules.Civilization with { Layout = new PlanetRegionLayout(raw.Grid, raw.RegionSize) });
+            var start = time.Planet!.ProphetRegion;
+
+            Assert.True(settleable[start], $"seed={seed}");
+            if (settleable[raw.ProphetRegion])
+            {
+                Assert.Equal(raw.ProphetRegion, start);
+            }
+            else
+            {
+                moved++;
+                var distance = raw.Grid.Distance(raw.ProphetRegion, start);
+                Assert.DoesNotContain(
+                    Enumerable.Range(0, raw.Grid.Count),
+                    other => settleable[other] && (raw.Grid.Distance(raw.ProphetRegion, other), other).CompareTo((distance, start)) < 0);
+            }
+            Assert.Equal(start, time.Prophet!.Region);
+
+            time.StartAutoPlay();
+            time.AdvanceOneYear();
+
+            Assert.NotEmpty(time.Residents!.People);
+            Assert.All(time.Residents.People, person => Assert.Equal(start, person.Region));
+        }
+        Assert.True(moved > 0, "始点を移すシードが含まれる");
+    }
+
+    [Fact]
     [Trait("TS", "TS-regional-environment-018")]
     public void 新しい星_建物は陸の建てられるタイルにだけ建つ()
     {

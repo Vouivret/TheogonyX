@@ -30,6 +30,7 @@
 | TS-regional-environment-019 | AC-regional-environment-019 | カオス度の加算が全地域に足され、決定的 | シード 2 の星を 2 つ | カオス度 20 を足して 1 年 | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/PlanetTimeControlTests.cs` |
 | TS-regional-environment-020 | AC-regional-environment-020 | 世界再創生でも同じ星で、年と住人は初期 | シード 3。100 年後 | 世界再創生 | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/PlanetTimeControlTests.cs` |
 | TS-regional-environment-009 | — | 平均が閾値を越えたら崩壊する。1 地域だけが越えても崩壊しない。崩壊した星は変わらない | カオス度 100 が 1 地域／全地域 | 1 年進める | 崩壊しない／崩壊し、次の年は年が進まない | 自動 | `tests/TheogonyX.Core.Tests/PlanetTests.cs` |
+| TS-regional-environment-021 | AC-regional-environment-021 | 住みつけない最初の地域は、いちばん近い住みつける地域に移る | シード 1〜30（移るシードを含む） | 星を作り、1 年進める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/PlanetTimeControlTests.cs` |
 
 ## 確かめていないこと（1a の範囲）
 - 地域の島・島弧・大陸棚の島の形（隣り合わないこと、海峡の幅）は、画面で見る段（1b）で確かめる。自動テストは数と標高の性質だけ。
