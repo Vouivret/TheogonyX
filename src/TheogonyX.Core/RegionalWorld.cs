@@ -46,7 +46,8 @@ public sealed class RegionalWorld
     /// <summary>地域ごとの 5 つの値。</summary>
     public EnvironmentValues[] Values { get; }
 
-    public int ProphetRegion { get; }
+    /// <summary>予言者の最初の地域（陸）。ゲームでは、住みつけない地域なら <see cref="TimeControl"/> が住みつける地域に移す。</summary>
+    public int ProphetRegion { get; internal set; }
 
     public int Year { get; set; }
 
