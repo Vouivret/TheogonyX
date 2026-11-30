@@ -10,7 +10,7 @@ public static class MisreadingSimulator
     private const uint PickSalt = 0x5049434B; // "PICK"
 
     /// <summary>
-    /// 遺物から読み違えた教えを返す。遺物に教えが無いか、確率（<see cref="PopulationRules.MisreadingChance"/>）に外れたら null。
+    /// 遺物から読み違えた教えを返す。遺物に教えが無いか、確率（<see cref="PopulationRules.MisreadingChance"/>）に外れたか、読み違えた種別が遺物の教えと同じなら null。
     /// 種別は、飢饉なら崇拝、飢饉でなくカオス度が <see cref="PopulationRules.MisreadingDestructionChaos"/> 以上なら破壊、どちらでもなければ禁忌。
     /// 強度は遺物の教えのまま。読みは持たない。
     /// </summary>
@@ -24,6 +24,7 @@ public static class MisreadingSimulator
         }
         var source = relic.Dogmas[(int)(CrowdHash.Hash((uint)seed ^ PickSalt, (uint)year, (uint)relic.Id) % (uint)relic.Dogmas.Count)];
         var type = famine ? DogmaType.Worship : chaos >= rules.MisreadingDestructionChaos ? DogmaType.Destruction : DogmaType.Taboo;
-        return new Dogma(source.TargetSymbolId, type, source.Intensity);
+        // 種別が遺物の教えと同じなら、読み違えていないので何も起こさない
+        return type == source.Type ? null : new Dogma(source.TargetSymbolId, type, source.Intensity);
     }
 }

@@ -10,14 +10,20 @@ public class MisreadingTests
     private static readonly PopulationRules Always = new() { MisreadingChance = 1, MisreadingDestructionChaos = 60 };
 
     [Theory]
-    [InlineData(true, 80, DogmaType.Worship)] // 飢饉が先
-    [InlineData(false, 60, DogmaType.Destruction)]
-    [InlineData(false, 59, DogmaType.Taboo)]
-    public void 種別は地域の状態で決まり_記号と強度は遺物のまま(bool famine, double chaos, DogmaType expected)
+    [InlineData(DogmaType.Taboo, true, 80, DogmaType.Worship)] // 飢饉が先
+    [InlineData(DogmaType.Worship, false, 60, DogmaType.Destruction)]
+    [InlineData(DogmaType.Worship, false, 59, DogmaType.Taboo)]
+    public void 種別は地域の状態で決まり_記号と強度は遺物のまま(DogmaType original, bool famine, double chaos, DogmaType expected)
     {
-        var misread = MisreadingSimulator.Misread(RelicWith(new Dogma("SYM_TREE", DogmaType.Worship, 0.8f)), famine, chaos, 100, 1, Always);
+        var misread = MisreadingSimulator.Misread(RelicWith(new Dogma("SYM_TREE", original, 0.8f)), famine, chaos, 100, 1, Always);
 
         Assert.Equal(new Dogma("SYM_TREE", expected, 0.8f), misread);
+    }
+
+    [Fact]
+    public void 読み違えた種別が遺物の教えと同じなら_何も生まれない()
+    {
+        Assert.Null(MisreadingSimulator.Misread(RelicWith(new Dogma("SYM_BLOOD", DogmaType.Taboo, 0.8f)), false, 0, 100, 1, Always));
     }
 
     [Fact]
