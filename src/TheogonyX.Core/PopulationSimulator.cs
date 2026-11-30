@@ -145,10 +145,13 @@ public static class PopulationSimulator
             var crowding = Math.Min(MaxCrowding, pop.Total / (double)Math.Max(1, capacity));
             var deathScale = 1 + (rules.CrowdingDeathBoost * crowding * crowding) + (rules.FamineDeathBoost * famine);
 
+            // 害になる誤った前提の発明（瀉血など）は、大人と老人の死亡率を上げる
+            var harm = InventionSimulator.DeathMultiplier(population, region, rules);
+
             var births = RoundRandom(pop.Adults * rules.BirthPerAdult, random);
             var children = pop.Children - RoundRandom(pop.Children * Math.Min(1, rules.ChildDeath * deathScale), random);
-            var adults = pop.Adults - RoundRandom(pop.Adults * Math.Min(1, rules.AdultDeath * deathScale), random);
-            var elders = pop.Elders - RoundRandom(pop.Elders * Math.Min(1, rules.ElderDeath * deathScale), random);
+            var adults = pop.Adults - RoundRandom(pop.Adults * Math.Min(1, rules.AdultDeath * deathScale * harm), random);
+            var elders = pop.Elders - RoundRandom(pop.Elders * Math.Min(1, rules.ElderDeath * deathScale * harm), random);
 
             var grown = RoundRandom(children * rules.ChildToAdult, random);
             var aged = RoundRandom(adults * rules.AdultToElder, random);

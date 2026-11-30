@@ -1,5 +1,5 @@
 {
- "_comment": "発明の表（plan/feat-invention-3b.md）。値はすべて仮（TODO(AI_UNSURE)）。boost はその教えの信者が多いほど生まれやすい、requiresDogma・requiresChaos は変種の発明の条件（requiresChaos は 0〜100 のカオス度）。era は時代の名札の番号（0 石器・1 青銅器・2 鉄器・3 中世）。",
+ "_comment": "発明の表（plan/feat-invention-3b.md）。値はすべて仮（TODO(AI_UNSURE)）。boost はその教えの信者が多いほど生まれやすい、requiresDogma・requiresChaos は変種の発明の条件（requiresChaos は 0〜100 のカオス度）。deathMultiplier は大人と老人の死亡率の倍率、replacedBy は誤った前提の発明を置き換える発明。era は時代の名札の番号（0 石器・1 青銅器・2 鉄器・3 中世）。",
  "inventions": [
   {
    "id": "FIRE",
@@ -325,19 +325,20 @@
    "start": false
   },
   {
-   "id": "RESURRECTION",
+   "id": "BLOODLETTING",
    "requires": [
     "BRONZE"
    ],
    "condition": "none",
    "foodMultiplier": 1.0,
-   "weight": 3,
+   "weight": 0,
    "maintainPopulation": 400,
    "era": 1,
    "start": false,
    "requiresDogma": { "symbol": "SYM_BLOOD", "type": "Taboo" },
    "requiresDogmaShare": 0.2,
-   "requiresChaos": 60
+   "deathMultiplier": 1.1,
+   "replacedBy": "PAPER"
   }
  ]
 }

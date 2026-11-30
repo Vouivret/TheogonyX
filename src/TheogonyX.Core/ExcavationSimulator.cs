@@ -40,7 +40,7 @@ public static class ExcavationSimulator
             civilization.MarkExcavated(relic.Id, relic.Depth);
             var known = population.KnownOf(building.Region).Select(item => item.Id).ToHashSet();
             var forgotten = relic.ForgottenInventions ?? [];
-            var def = rules.Inventions.FirstOrDefault(item => forgotten.Contains(item.Id) && !known.Contains(item.Id) && item.Requires.All(known.Contains));
+            var def = rules.Inventions.FirstOrDefault(item => forgotten.Contains(item.Id) && !known.Contains(item.Id) && !InventionSimulator.IsReplaced(item, known) && item.Requires.All(known.Contains));
             if (def is null)
             {
                 continue;

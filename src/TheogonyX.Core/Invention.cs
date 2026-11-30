@@ -14,6 +14,8 @@ namespace TheogonyX.Core;
 /// <param name="Boost">この教えの信者が地域に多いほど、生まれやすくなる（<see cref="PopulationRules.InventionDogmaBoost"/>）。</param>
 /// <param name="RequiresDogma">変種の発明: この教えの信者の割合が <paramref name="RequiresDogmaShare"/> 以上の地域でだけ生まれる。</param>
 /// <param name="RequiresChaos">変種の発明: 星のカオス度がこの値以上のときだけ生まれる（0 なら条件なし）。</param>
+/// <param name="DeathMultiplier">知っている地域で、大人と老人の死亡率に掛かる倍率（害になる誤った前提の発明は 1 より大きい）。</param>
+/// <param name="ReplacedBy">誤った前提の発明を置き換える発明の ID。地域がこれを知ると忘れ、以後は生まれも伝わりも掘り出されもしない。</param>
 public sealed record InventionDef(
     string Id,
     IReadOnlyList<string> Requires,
@@ -26,7 +28,9 @@ public sealed record InventionDef(
     DogmaMatch? Boost = null,
     DogmaMatch? RequiresDogma = null,
     double RequiresDogmaShare = 0,
-    double RequiresChaos = 0)
+    double RequiresChaos = 0,
+    double DeathMultiplier = 1.0,
+    string? ReplacedBy = null)
 {
     /// <summary>生まれる条件の名前。<c>none</c> は条件なし、<c>wild</c> は草地か密林の割合、<c>water</c> は水資源、<c>dry</c> は水資源の少なさ、
     /// <c>grass</c> は草地の割合、<c>fertile</c> は草地の割合 × 暖かさ × 水資源（農耕）。</summary>
@@ -44,10 +48,14 @@ public sealed record InventionDef(
                 return "invention_duplicate_id";
             }
             if (!Conditions.Contains(def.Condition) || def.FoodMultiplier < 0 || def.Weight < 0 || def.MaintainPopulation < 0 || def.Era < 0
-                || def.RequiresDogmaShare is < 0 or > 1 || def.RequiresChaos < 0 || (def.Boost?.IsValid() == false) || (def.RequiresDogma?.IsValid() == false))
+                || def.RequiresDogmaShare is < 0 or > 1 || def.RequiresChaos < 0 || def.DeathMultiplier < 0 || (def.Boost?.IsValid() == false) || (def.RequiresDogma?.IsValid() == false))
             {
                 return "invention_value";
             }
+        }
+        if (table.Any(def => def.ReplacedBy is not null && (def.ReplacedBy == def.Id || !ids.Contains(def.ReplacedBy))))
+        {
+            return "invention_unknown_replaced_by";
         }
         if (table.Any(def => def.Requires.Any(id => !ids.Contains(id))))
         {
@@ -146,6 +154,15 @@ public static class InventionSimulator
         return multiplier;
     }
 
+    /// <summary>地域の大人と老人の死亡率に掛かる倍率: 知っている発明の <see cref="InventionDef.DeathMultiplier"/> の積。</summary>
+    public static double DeathMultiplier(Population population, int region, PopulationRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(population);
+        ArgumentNullException.ThrowIfNull(rules);
+        var known = population.KnownOf(region).Select(item => item.Id).ToHashSet();
+        return rules.Inventions.Where(def => known.Contains(def.Id)).Aggregate(1.0, (product, def) => product * def.DeathMultiplier);
+    }
+
     /// <summary>地域の技術の重みの合計（表示とログ用）。</summary>
     public static double WeightOf(Population population, int region, PopulationRules rules)
     {
@@ -199,7 +216,7 @@ public static class InventionSimulator
             for (var index = 0; index < rules.Inventions.Count; index++)
             {
                 var def = rules.Inventions[index];
-                if (known.Contains(def.Id) || def.Requires.Any(id => !known.Contains(id)))
+                if (known.Contains(def.Id) || IsReplaced(def, known) || def.Requires.Any(id => !known.Contains(id)))
                 {
                     continue;
                 }
@@ -223,8 +240,25 @@ public static class InventionSimulator
             }
         }
         Spread(population, world, year, seed, rules, born, events);
+        Replace(population, rules);
         Lose(population, world, year, seed, rules, events);
         return events;
+    }
+
+    /// <summary>誤った前提の発明で、置き換える発明を地域が知っているか。</summary>
+    internal static bool IsReplaced(InventionDef def, HashSet<string> known) => def.ReplacedBy is not null && known.Contains(def.ReplacedBy);
+
+    // 正しい発明を知った地域は、誤った前提の発明を忘れる。「失われた」ではないので、出来事にも地層の忘れた発明にもしない
+    private static void Replace(Population population, PopulationRules rules)
+    {
+        for (var region = 0; region < population.Regions.Count; region++)
+        {
+            var known = population.KnownOf(region).Select(item => item.Id).ToHashSet();
+            foreach (var def in rules.Inventions.Where(def => known.Contains(def.Id) && IsReplaced(def, known)))
+            {
+                population.Forget(region, def.Id);
+            }
+        }
     }
 
     private static bool KnownAnywhere(Population population, string id) =>
@@ -245,7 +279,7 @@ public static class InventionSimulator
             for (var index = 0; index < rules.Inventions.Count; index++)
             {
                 var def = rules.Inventions[index];
-                if (known.Contains(def.Id) || def.Requires.Any(id => !known.Contains(id)))
+                if (known.Contains(def.Id) || IsReplaced(def, known) || def.Requires.Any(id => !known.Contains(id)))
                 {
                     continue;
                 }

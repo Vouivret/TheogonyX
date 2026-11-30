@@ -347,6 +347,41 @@ public class InventionTests
         Assert.Equal("invention_value", InventionDef.Validate([new InventionDef("A", [], Boost: new DogmaMatch(Type: "Nope"))]));
     }
 
+    [Fact]
+    public void 害の発明_知る地域は大人と老人の死亡率の倍率が掛かる()
+    {
+        var rules = RulesWith(Def("BASE", start: true), new InventionDef("BAD", ["BASE"], DeathMultiplier: 1.1));
+        var population = new Population(
+            [new RegionPop(0, 10, 0), new RegionPop(0, 10, 0)], known: [[new KnownInvention("BASE", 0), new KnownInvention("BAD", 1)], [new KnownInvention("BASE", 0)]]);
+
+        Assert.Equal(1.1, InventionSimulator.DeathMultiplier(population, 0, rules), 6);
+        Assert.Equal(1.0, InventionSimulator.DeathMultiplier(population, 1, rules), 6);
+    }
+
+    [Fact]
+    public void 置き換え_正しい発明を知ると忘れ_出来事にならず_また生まれない()
+    {
+        var rules = RulesWith(Def("BASE", start: true), Def("TRUE"), new InventionDef("BAD", ["BASE"], ReplacedBy: "TRUE")) with { InventionBaseChance = 0 };
+        var time = Make(rules);
+        var start = time.Population!;
+        var region = Enumerable.Range(0, 96).First(index => start.Of(index).Total > 0);
+        var population = new Population(
+            start.Regions,
+            known: [.. Enumerable.Range(0, 96).Select(index => (IReadOnlyList<KnownInvention>)(index == region
+                ? [new KnownInvention("BASE", 0), new KnownInvention("BAD", 1), new KnownInvention("TRUE", 1)]
+                : [.. start.KnownOf(index)]))]);
+
+        var events = InventionSimulator.AdvanceYear(population, time.Planet!, time.Tiles!, 2, 1, rules);
+
+        Assert.DoesNotContain(population.KnownOf(region), item => item.Id == "BAD");
+        Assert.DoesNotContain(events, item => item.Id == "BAD" && item.Region == region);
+
+        InventionSimulator.AdvanceYear(population, time.Planet!, time.Tiles!, 3, 1, rules with { InventionBaseChance = 1 });
+
+        Assert.DoesNotContain(population.KnownOf(region), item => item.Id == "BAD");
+        Assert.Equal("invention_unknown_replaced_by", InventionDef.Validate([new InventionDef("A", [], ReplacedBy: "NOPE")]));
+    }
+
     private static Relic RelicOf(int id, int depth, bool excavated, params string[] forgotten) =>
         new(id, BuildingType.Workshop, 0, 0, 0, depth, 1, 0.5, 0.5, 0, [], [], forgotten, excavated);
 
