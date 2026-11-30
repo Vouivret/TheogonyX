@@ -12,6 +12,7 @@ public class PopulationTests
         planet: new PlanetSetup(PlanetTests.Rules));
 
     [Fact]
+    [Trait("TS", "TS-population-003")]
     public void 始まり_海の地域は無人で_陸の地域に群れがいる()
     {
         var time = Make(1);
@@ -30,6 +31,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-001")]
     public void 同じシード_同じ入力_100年を2回計算すると同じ人数()
     {
         var first = Make(7);
@@ -42,6 +44,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-005")]
     public void 何百年たっても人数は負にならず_養える数を大きく越えない()
     {
         var time = Make(3);
@@ -63,6 +66,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-002")]
     public void 住人が死ぬ_属する層の人数が1減る()
     {
         var population = new Population([new RegionPop(100, 1000, 50)]);
@@ -102,6 +106,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-006")]
     public void 土地の無い地域_取れ高が0で飢えの強さが1_人数は縮み_負にならない()
     {
         var (time, _, sea) = Regions();
@@ -118,6 +123,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-004")]
     public void 小さな群れ_端数は乱数で丸められ_平均では余裕のある群れが増える()
     {
         var (time, land, _) = Regions();
@@ -135,6 +141,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-007")]
     public void 食料_足りていれば飢えず_蓄えは腐って減る()
     {
         var (time, land, _) = Regions();
@@ -147,6 +154,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-008")]
     public void 食料_足りなければ蓄えを使い切り_足りない割合が飢えの強さ()
     {
         var (time, land, _) = Regions();
@@ -161,6 +169,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-009")]
     public void 養える数_式のとおり_良さと大人の割合が大きいほど多く_土地が無ければ0()
     {
         Assert.Equal(0, PopulationSimulator.Capacity(0, 1, 0.6, Rules));
@@ -188,6 +197,7 @@ public class PopulationTests
         planet: new PlanetSetup(PlanetTests.Rules));
 
     [Fact]
+    [Trait("TS", "TS-population-010")]
     public void 倉の木材_大人の数と森林で増え_容量を越えない()
     {
         var (time, land, sea) = Regions();
@@ -206,6 +216,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-011")]
     public void 木材が入らない_家も祠も工房も建たず_建たなかった地域が記録される()
     {
         var time = MakeWith(Rules with { WoodPerAdult = 0 }, 1);
@@ -223,6 +234,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-012")]
     public void 木材がある_住人の欲求で家が建ち_家の数は人口の上限を越えない()
     {
         var time = MakeWith(Rules, 1);
@@ -244,6 +256,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-013")]
     public void 体格と運送の性向_同じIDとシードなら同じ値で_0以上1未満()
     {
         for (var id = 0; id < 500; id++)
@@ -256,6 +269,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-014")]
     public void 運び手_体格と性向が閾値以上の大人だけがなり_地域の上限を越えず_運ぶタスクを選ぶ()
     {
         var time = MakeWith(Rules, 1);
@@ -281,6 +295,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-014")]
     public void 運び手の上限が0_運び手はいない()
     {
         var time = MakeWith(Rules with { PorterLimit = 0 }, 1);
@@ -294,6 +309,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-015")]
     public void 運び手のいる地域は_倉に入る木材が増える()
     {
         var (time, land, _) = Regions();
@@ -318,6 +334,7 @@ public class PopulationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-population-016")]
     public void 人のまとまりが無い地域には住人が移り住まない()
     {
         var time = Make(1);
