@@ -40,6 +40,9 @@ namespace TheogonyX.Core;
 /// <param name="ExcavationChance">新しい建物が 1 棟建った年に、足元の遺物を掘り当てる確率（docs/domain/strata.md。値は仮: TODO(AI_UNSURE)）。</param>
 /// <param name="ExcavationMaxDepth">偶然の発掘で掘り当てる最も深い層（仮: TODO(AI_UNSURE)）。</param>
 /// <param name="InventionDogmaBoost">発明の生まれやすさに足す倍率の最大（信者が地域の全員のとき、確率が 1 + この値 倍。仮: TODO(AI_UNSURE)）。</param>
+/// <param name="MisreadingChance">遺物を掘り当てたときに二次誤解が起きる確率（仮: TODO(AI_UNSURE)）。</param>
+/// <param name="MisreadingDestructionChaos">飢饉でないとき、カオス度がこの値以上なら、読み違えた教えは破壊になる（仮: TODO(AI_UNSURE)）。</param>
+/// <param name="MisreadingBeliefStrength">読み違えた教えの最初の信者の信仰の強さ（仮: TODO(AI_UNSURE)）。</param>
 /// <param name="FarmingWarmFrom">農耕の「暖かさ」の係数が 0 になる気温。</param>
 /// <param name="FarmingWarmFull">農耕の「暖かさ」の係数が 1 になる気温。</param>
 /// <param name="QualityGrassland">草地のタイルの土地の良さ（以下、タイル種別ごと。水場は 0）。</param>
@@ -87,7 +90,10 @@ public sealed record PopulationRules(
     double InventionLossChance = 0.05,
     double ExcavationChance = 0.03,
     int ExcavationMaxDepth = 3,
-    double InventionDogmaBoost = 2.0)
+    double InventionDogmaBoost = 2.0,
+    double MisreadingChance = 0.3,
+    double MisreadingDestructionChaos = 60,
+    double MisreadingBeliefStrength = 0.5)
 {
     /// <summary>発明の表（game/data/inventions.json から読む。段 3b）。空なら発明は無く、倍率は <see cref="InventionMultiplier"/> のまま。</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -131,7 +137,7 @@ public sealed record PopulationRules(
                 return "population_rate";
             }
         }
-        if (InventionBaseChance is < 0 or > 1 || InventionSpreadChance is < 0 or > 1 || InventionLossChance is < 0 or > 1 || ExcavationChance is < 0 or > 1 || ExcavationMaxDepth < 0 || InventionDogmaBoost < 0 || InventionPopulationRef <= 0 || FarmingWarmFull <= FarmingWarmFrom)
+        if (InventionBaseChance is < 0 or > 1 || InventionSpreadChance is < 0 or > 1 || InventionLossChance is < 0 or > 1 || ExcavationChance is < 0 or > 1 || ExcavationMaxDepth < 0 || InventionDogmaBoost < 0 || MisreadingChance is < 0 or > 1 || MisreadingDestructionChaos < 0 || MisreadingBeliefStrength is <= 0 or > 1 || InventionPopulationRef <= 0 || FarmingWarmFull <= FarmingWarmFrom)
         {
             return "population_invention";
         }

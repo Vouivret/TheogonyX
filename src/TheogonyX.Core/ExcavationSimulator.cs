@@ -13,7 +13,8 @@ public static class ExcavationSimulator
     /// 遺物の忘れた発明のうち、地域がまだ知らず、前提を満たすもの（表の最初の 1 つ）を取り戻す。取り戻した発明を返す。
     /// </summary>
     public static IReadOnlyList<InventionEvent> AdvanceYear(
-        Civilization civilization, Population population, int firstNewBuildingId, int year, int seed, PopulationRules rules)
+        Civilization civilization, Population population, int firstNewBuildingId, int year, int seed, PopulationRules rules,
+        Action<Relic>? onExcavated = null)
     {
         ArgumentNullException.ThrowIfNull(civilization);
         ArgumentNullException.ThrowIfNull(population);
@@ -38,6 +39,7 @@ public static class ExcavationSimulator
                 continue;
             }
             civilization.MarkExcavated(relic.Id, relic.Depth);
+            onExcavated?.Invoke(relic);
             var known = population.KnownOf(building.Region).Select(item => item.Id).ToHashSet();
             var forgotten = relic.ForgottenInventions ?? [];
             var def = rules.Inventions.FirstOrDefault(item => forgotten.Contains(item.Id) && !known.Contains(item.Id) && !InventionSimulator.IsReplaced(item, known) && item.Requires.All(known.Contains));

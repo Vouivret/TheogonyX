@@ -183,6 +183,34 @@ public sealed class TimeControl
         return count;
     }
 
+    // 二次誤解: 地域の大人のうち ID が一番小さい 1 人が信じる。信じたときだけ、教えを一覧に加え（同じ教えがあればそのまま）、年表に残す
+    private void AdoptRelicTeaching(Dogma dogma, int region, NeedsRules needs, double strength)
+    {
+        if (_belief is null || Residents is null)
+        {
+            return;
+        }
+        var first = Residents.People
+            .Where(person => person.Region == region && person.AgeIn(World.Year) >= needs.AdultAge)
+            .OrderBy(person => person.Id)
+            .FirstOrDefault();
+        if (first is null)
+        {
+            return;
+        }
+        var believing = BeliefSimulator.Believe(first, new Belief(dogma.TargetSymbolId, dogma.Type, strength), _belief.MaxBeliefs);
+        if (!believing.Beliefs.Any(belief => belief.IsSameTeaching(dogma)))
+        {
+            return; // より強い、矛盾する教えを持っている
+        }
+        Residents.Replace([.. Residents.People.Select(person => person.Id == first.Id ? believing : person)], [.. Residents.Graves], Residents.NextResidentId);
+        if (!_dogmas.Any(existing => existing.IsSameTeaching(dogma)))
+        {
+            _dogmas.Add(dogma);
+        }
+        History?.Add(new HistoryEntry(World.Year, HistoryEventType.RelicMisread, dogma.TargetSymbolId, dogma.Type, Region: region));
+    }
+
     /// <summary>カオス度を <paramref name="amount"/> 上げる（上限を越えない）。崩壊の判定は次の年の計算で行う。</summary>
     public void AddChaos(float amount)
     {
@@ -357,10 +385,19 @@ public sealed class TimeControl
                         // 建物は住人の処理で建つので、その後に、新しい建物の土台で遺物を掘り当て、忘れていた発明を取り戻す
                         if (_planet is not null && Population is { } digging && setup.Population is { } diggingRules)
                         {
-                            var recovered = ExcavationSimulator.AdvanceYear(civilization, digging, firstNewBuildingId, World.Year, setup.Seed, diggingRules);
+                            var unearthed = new List<Relic>();
+                            var recovered = ExcavationSimulator.AdvanceYear(civilization, digging, firstNewBuildingId, World.Year, setup.Seed, diggingRules, unearthed.Add);
                             foreach (var found in recovered)
                             {
                                 history?.Add(new HistoryEntry(found.Year, HistoryEventType.RelicExcavated, Region: found.Region, InventionId: found.Id));
+                            }
+                            foreach (var relic in unearthed)
+                            {
+                                var famine = PopulationSimulator.IsFamine(digging, relic.Region, diggingRules);
+                                if (MisreadingSimulator.Misread(relic, famine, World.ChaosLevel, World.Year, setup.Seed, diggingRules) is { } misread)
+                                {
+                                    AdoptRelicTeaching(misread, relic.Region, setup.Needs, diggingRules.MisreadingBeliefStrength);
+                                }
                             }
                             if (recovered.Count > 0)
                             {

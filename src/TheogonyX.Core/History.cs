@@ -46,6 +46,9 @@ public enum HistoryEventType
 
     /// <summary>地域の人が遺物を掘り当て、忘れていた発明を取り戻した（docs/domain/strata.md）。</summary>
     RelicExcavated,
+
+    /// <summary>掘り当てた遺物の教えが読み違えられて、人の教えになった（二次誤解。docs/domain/strata.md）。</summary>
+    RelicMisread,
 }
 
 /// <summary>

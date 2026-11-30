@@ -9,7 +9,7 @@ namespace TheogonyX.Core.Persistence;
 public static class SaveDataSerializer
 {
     /// <summary>今の形式のバージョン。形を変えたら上げる（.agent/rules/save-data.md）。</summary>
-    public const int SaveVersion = 31;
+    public const int SaveVersion = 32;
 
     // 版 19 は住人の好感度を足しただけなので、版 18 のセーブは好感度が空として読む
     private const int OldestReadableVersion = 29;
@@ -47,6 +47,7 @@ public static class SaveDataSerializer
         [HistoryEventType.InventionLearned] = "INVENTION_LEARNED",
         [HistoryEventType.InventionLost] = "INVENTION_LOST",
         [HistoryEventType.RelicExcavated] = "RELIC_EXCAVATED",
+        [HistoryEventType.RelicMisread] = "RELIC_MISREAD",
         [HistoryEventType.ResidentBrokeDown] = "RESIDENT_BROKE_DOWN",
         [HistoryEventType.NotableDied] = "NOTABLE_DIED",
         [HistoryEventType.WorldDestroyed] = "WORLD_DESTROYED",
@@ -664,7 +665,7 @@ public static class SaveDataSerializer
             return (id, Enum.Parse<DogmaType>(typeName));
         }
         if (type.Key is HistoryEventType.DogmaFormed or HistoryEventType.DogmaForgotten or HistoryEventType.SteleMisread or HistoryEventType.Exiled
-            or HistoryEventType.MarkBuilt)
+            or HistoryEventType.MarkBuilt or HistoryEventType.RelicMisread)
         {
             (symbolId, var teachingType) = ReadTeaching(symbolElement, dogmaTypeElement);
             dogmaType = teachingType;
@@ -805,7 +806,7 @@ public static class SaveDataSerializer
         if (type.Key switch
         {
             HistoryEventType.Exiled => region is not >= 0 || toRegion is not >= 0 || Math.Abs(region.Value - toRegion.Value) != 1 || count is not >= 1,
-            HistoryEventType.MarkBuilt or HistoryEventType.InventionLearned or HistoryEventType.InventionLost or HistoryEventType.RelicExcavated => region is not >= 0 || toRegion is not null || count is not null,
+            HistoryEventType.MarkBuilt or HistoryEventType.InventionLearned or HistoryEventType.InventionLost or HistoryEventType.RelicExcavated or HistoryEventType.RelicMisread => region is not >= 0 || toRegion is not null || count is not null,
             _ => region is not null || toRegion is not null || count is not null,
         })
         {
