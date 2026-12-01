@@ -58,6 +58,7 @@ public partial class WorldCore : Node2D
         Node? tool = Array.IndexOf(args, CrowdBench.CommandLineArg) >= 0 ? new CrowdBench()
             : Array.IndexOf(args, CrowdCheck.CommandLineArg) >= 0 ? new CrowdCheck()
             : Array.IndexOf(args, SpriteQuantizer.CommandLineArg) >= 0 ? new SpriteQuantizer()
+            : Array.IndexOf(args, Preview.IsoPreview.CommandLineArg) >= 0 ? new Preview.IsoPreview()
             : null;
         if (tool is not null)
         {
