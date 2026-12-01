@@ -13,6 +13,7 @@ namespace TheogonyX.Core.Persistence;
 /// <param name="Deck">神託のデッキ（山札・手札・捨札・シャッフルの回数）。</param>
 /// <param name="Faith">神威の量と、直近の神託を下した年。</param>
 /// <param name="Script">星の字の状態（字のしくみ・崩れ・刻まれた字・手帳・次に祈る年）。使っていなければ null。</param>
+/// <param name="Gods">CPU の神の予言者と神威。無ければ（版 33 以前）null。</param>
 /// <param name="Prophet">予言者の居場所・知っている土地・行き先。無ければ（古いセーブ・文明の計算をしない）null。</param>
 public sealed record SaveData(
     int Seed,
@@ -30,4 +31,5 @@ public sealed record SaveData(
     OracleFaithState Faith,
     ProphetState? Prophet = null,
     ScriptSave? Script = null,
-    Population? Population = null);
+    Population? Population = null,
+    IReadOnlyList<NpcGodState>? Gods = null);

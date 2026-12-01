@@ -83,7 +83,7 @@ public class ProclamationTests
         time.Jump();
 
         var dogma = Assert.Single(time.Dogmas, item => item.Type == DogmaType.Worship);
-        Assert.Equal(new Dogma("SYM_WATER", DogmaType.Worship, 0.3f), dogma);
+        Assert.Equal(new Dogma("SYM_WATER", DogmaType.Worship, 0.3f, God: GodIds.None), dogma);
         Assert.True(time.BelieversOf(dogma) > 0);
         Assert.Contains(time.History!.Entries, entry => entry is { Type: HistoryEventType.DogmaProclaimed, SymbolId: "SYM_WATER", Region: not null });
     }

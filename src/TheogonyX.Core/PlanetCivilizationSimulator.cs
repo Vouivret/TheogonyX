@@ -15,10 +15,12 @@ public static class PlanetCivilizationSimulator
     /// <param name="tiles">マスごとのタイル種別（<see cref="PlanetTiles.Classify"/>）。添字は [列, 行]。</param>
     /// <param name="autoBuild">false なら、閾値を越えても工房・祠を自動では建てない（人のまとまりがあるとき、住人の欲求で建てる。<see cref="ResidentSimulator"/>）。</param>
     /// <param name="prophetRegion">ドグマの効きの中心の地域。null なら <see cref="RegionalWorld.ProphetRegion"/>。</param>
+    /// <param name="centerOf">教えが効く中心の地域。null か、null を返す教えは <paramref name="prophetRegion"/>。</param>
     /// <param name="inventionTech">true なら、技術の値は発明から決める（<see cref="ApplyInventionTech"/>）ので、ここでは伸ばさない。</param>
     public static void AdvanceYear(
         Civilization civilization, RegionalWorld world, TileType[,] tiles, IReadOnlyList<Dogma> dogmas, CivilizationRules rules, int seed,
-        Func<Dogma, double>? share = null, int? prophetRegion = null, bool autoBuild = true, bool inventionTech = false)
+        Func<Dogma, double>? share = null, int? prophetRegion = null, bool autoBuild = true, bool inventionTech = false,
+        Func<Dogma, int?>? centerOf = null)
     {
         ArgumentNullException.ThrowIfNull(civilization);
         ArgumentNullException.ThrowIfNull(world);
@@ -45,19 +47,20 @@ public static class PlanetCivilizationSimulator
             civilization.BuryIdleRuin(ruin, state, dogmas, rules);
         }
 
-        var techBonus = 0.0;
-        var cultureBonus = 0.0;
+        var center = prophetRegion ?? world.ProphetRegion;
+        var bonuses = new List<(int Center, double Tech, double Culture)>();
         var tabooShare = 0.0;
         foreach (var dogma in dogmas)
         {
             var weight = share?.Invoke(dogma) ?? 1.0;
+            var from = centerOf?.Invoke(dogma) ?? center;
             switch (dogma.Type)
             {
                 case DogmaType.Worship:
-                    cultureBonus += rules.WorshipCulturePerYear * dogma.Intensity * weight;
+                    bonuses.Add((from, 0, rules.WorshipCulturePerYear * dogma.Intensity * weight));
                     break;
                 case DogmaType.Destruction:
-                    techBonus += rules.DestructionTechPerYear * dogma.Intensity * weight;
+                    bonuses.Add((from, rules.DestructionTechPerYear * dogma.Intensity * weight, 0));
                     break;
                 case DogmaType.Taboo:
                     tabooShare = Math.Max(tabooShare, weight);
@@ -66,14 +69,20 @@ public static class PlanetCivilizationSimulator
         }
         var tabooFactor = tabooShare <= 0 ? 1.0 : tabooShare >= 1 ? rules.TabooGrowthFactor : 1 - tabooShare * (1 - rules.TabooGrowthFactor);
 
-        var center = prophetRegion ?? world.ProphetRegion;
         for (var region = 0; region < world.Grid.Count; region++)
         {
-            var influence = Influence(world.Grid, region, center, rules);
+            var techBonus = 0.0;
+            var cultureBonus = 0.0;
+            foreach (var bonus in bonuses)
+            {
+                var influence = Influence(world.Grid, region, bonus.Center, rules);
+                techBonus += bonus.Tech * influence;
+                cultureBonus += bonus.Culture * influence;
+            }
             var factor = EnvironmentMultiplier(tiles, world, region, rules) * tabooFactor;
             var before = civilization.Regions[region];
-            var tech = inventionTech ? before.Tech : Math.Clamp(before.Tech + Math.Max(0, (rules.NaturalGrowthPerYear + techBonus * influence) * factor), 0, 1);
-            var culture = Math.Clamp(before.Culture + Math.Max(0, (rules.NaturalGrowthPerYear + cultureBonus * influence) * factor), 0, 1);
+            var tech = inventionTech ? before.Tech : Math.Clamp(before.Tech + Math.Max(0, (rules.NaturalGrowthPerYear + techBonus) * factor), 0, 1);
+            var culture = Math.Clamp(before.Culture + Math.Max(0, (rules.NaturalGrowthPerYear + cultureBonus) * factor), 0, 1);
 
             Random? random = null;
             Random Rng() => random ??= new Random(unchecked((int)CrowdHash.Hash((uint)seed, (uint)world.Year, (uint)region)));

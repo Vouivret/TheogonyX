@@ -5,8 +5,10 @@ public static class RegionalWorldSimulator
 {
     /// <summary>1 年進める。world を書き換える。崩壊した星は何もしない。</summary>
     /// <param name="share">ドグマの効き目に掛ける、住人のうちの信者の割合（0〜1）。null なら 1（信仰を使わない）。</param>
+    /// <param name="centerOf">教えが効く中心の地域。null か、null を返す教えは <see cref="RegionalWorld.ProphetRegion"/>。</param>
     public static void AdvanceYear(
-        RegionalWorld world, IReadOnlyList<Dogma> dogmas, WorldRules rules, PlanetRules planet, Func<Dogma, double>? share = null)
+        RegionalWorld world, IReadOnlyList<Dogma> dogmas, WorldRules rules, PlanetRules planet, Func<Dogma, double>? share = null,
+        Func<Dogma, int?>? centerOf = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(dogmas);
@@ -18,27 +20,43 @@ public static class RegionalWorldSimulator
         }
         world.Year++;
 
-        var total = SumDogmas(dogmas, rules, share);
+        // 効く中心の地域が同じ教えをまとめて、中心ごとに足す
         var grid = world.Grid;
-        var influence = new double[grid.Count];
-        for (var region = 0; region < grid.Count; region++)
-        {
-            influence[region] = Math.Max(0, 1 - (double)grid.Distance(world.ProphetRegion, region) / planet.ZeroInfluenceDistance);
-        }
-        // 平均の変化が、ドグマの効果のとおり（今の星全体の変化と同じ）になるようにそろえる
-        var scale = grid.Count / influence.Sum();
-
         var values = world.Values;
+        var added = new EnvironmentValues[grid.Count];
+        foreach (var group in dogmas.GroupBy(dogma => centerOf?.Invoke(dogma) ?? world.ProphetRegion))
+        {
+            var total = SumDogmas([.. group], rules, share);
+            var influence = new double[grid.Count];
+            for (var region = 0; region < grid.Count; region++)
+            {
+                influence[region] = Math.Max(0, 1 - (double)grid.Distance(group.Key, region) / planet.ZeroInfluenceDistance);
+            }
+            // 平均の変化が、ドグマの効果のとおり（今の星全体の変化と同じ）になるようにそろえる
+            var scale = grid.Count / influence.Sum();
+            for (var region = 0; region < grid.Count; region++)
+            {
+                var factor = (float)(influence[region] * scale);
+                var sum = added[region];
+                added[region] = new EnvironmentValues(
+                    sum.ForestAmount + total.ForestAmount * factor,
+                    sum.WaterAmount + total.WaterAmount * factor,
+                    sum.Temperature + total.Temperature * factor,
+                    sum.ChaosLevel + total.ChaosLevel * factor,
+                    sum.HarmonyLevel + total.HarmonyLevel * factor);
+            }
+        }
+
         for (var region = 0; region < grid.Count; region++)
         {
-            var factor = (float)(influence[region] * scale);
             var v = values[region];
+            var sum = added[region];
             values[region] = new EnvironmentValues(
-                v.ForestAmount + total.ForestAmount * factor,
-                v.WaterAmount + total.WaterAmount * factor,
-                v.Temperature + total.Temperature * factor,
-                v.ChaosLevel + total.ChaosLevel * factor - rules.ChaosDecayPerYear,
-                v.HarmonyLevel + total.HarmonyLevel * factor);
+                v.ForestAmount + sum.ForestAmount,
+                v.WaterAmount + sum.WaterAmount,
+                v.Temperature + sum.Temperature,
+                v.ChaosLevel + sum.ChaosLevel - rules.ChaosDecayPerYear,
+                v.HarmonyLevel + sum.HarmonyLevel);
         }
 
         // 隣の平均へ近づける。全地域を前の値から同時に計算する

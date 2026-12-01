@@ -9,7 +9,7 @@ namespace TheogonyX.Core.Persistence;
 public static class SaveDataSerializer
 {
     /// <summary>今の形式のバージョン。形を変えたら上げる（.agent/rules/save-data.md）。</summary>
-    public const int SaveVersion = 33;
+    public const int SaveVersion = 34;
 
     // 版 19 は住人の好感度を足しただけなので、版 18 のセーブは好感度が空として読む
     private const int OldestReadableVersion = 29;
@@ -183,6 +183,7 @@ public static class SaveDataSerializer
                         dogmaType = belief.Type.ToString(),
                         strength = belief.Strength,
                         reading = belief.Reading?.ToString(),
+                        god = belief.God,
                     }),
                 }),
                 graves = data.Residents.Graves.Select(grave => new
@@ -219,6 +220,7 @@ public static class SaveDataSerializer
                 toRegion = entry.ToRegion,
                 count = entry.Count,
                 inventionId = entry.InventionId,
+                god = entry.God,
             }),
             historyChapterStart = new { year = data.Chapter.Year, chaos = data.Chapter.ChaosLevel },
             deck = new
@@ -276,6 +278,12 @@ public static class SaveDataSerializer
             prophet = data.Prophet is null
                 ? null
                 : new { region = data.Prophet.Region, knownRegions = data.Prophet.KnownRegions, destination = data.Prophet.Destination.ToString() },
+            gods = (data.Gods ?? []).Select(god => new
+            {
+                id = god.Id,
+                prophet = new { region = god.Prophet.Region, knownRegions = god.Prophet.KnownRegions, destination = god.Prophet.Destination.ToString() },
+                faith = new { value = god.Faith.Value, recentYears = god.Faith.RecentYears },
+            }),
         });
     }
 
@@ -412,12 +420,42 @@ public static class SaveDataSerializer
         var faith = ReadFaith(Property(root, "faith", JsonValueKind.Object), world.Year);
 
         var prophet = ReadProphet(root, civilizationRules.Regions.Count);
+        var gods = ReadGods(root, civilizationRules.Regions.Count, world.Year);
         var script = ReadScript(root, world.Year);
         var population = ReadPopulation(root, civilizationRules.Regions.Count);
 
         return new SaveData(
             seed, world, dogmas, requestId, answeredYears, speed.Key, elapsedSeconds, civilization, residents, history, chapter, deck, faith, prophet, script,
-            population);
+            population, gods);
+    }
+
+    // 版 34 で足した CPU の神。無ければ null（星を作り直したときの神になる）
+    private static List<NpcGodState>? ReadGods(JsonElement root, int regionCount, int currentYear)
+    {
+        if (!root.TryGetProperty("gods", out var element))
+        {
+            return null;
+        }
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            throw new InvalidSaveDataException("invalid_field");
+        }
+        var gods = new List<NpcGodState>();
+        foreach (var item in element.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidSaveDataException("invalid_field");
+            }
+            var id = ReadInt(item, "id");
+            if (id is <= GodIds.Player or > GodIds.Max || gods.Any(god => god.Id == id)
+                || ReadProphet(item, regionCount) is not { } godProphet)
+            {
+                throw new InvalidSaveDataException("invalid_prophet");
+            }
+            gods.Add(new NpcGodState(id, godProphet, ReadFaith(Property(item, "faith", JsonValueKind.Object), currentYear)));
+        }
+        return gods;
     }
 
     // 神託のデッキ。カードは定義にある記号か、汚染ルーン・上位のルーン。シャッフルの回数は 0 以上、混ぜた回数は 0 以上で閾値の数以下
@@ -813,9 +851,15 @@ public static class SaveDataSerializer
         {
             throw new InvalidSaveDataException("invalid_history");
         }
+        // どの神かは、教えが生まれた行と忘れられた行だけが持つ（版 34）
+        var god = ReadGod(element, "invalid_history");
+        if (god != GodIds.Player && type.Key is not (HistoryEventType.DogmaFormed or HistoryEventType.DogmaForgotten))
+        {
+            throw new InvalidSaveDataException("invalid_history");
+        }
         return new HistoryEntry(
             year, type.Key, symbolId, dogmaType, name, epithet, breakdown, oracle, fromYear, chaosFrom, chaosTo, myth, writtenSymbolId, writtenDogmaType,
-            reading, region, toRegion, count, inventionId);
+            reading, region, toRegion, count, inventionId, god);
     }
 
     private static object WriteName(ResidentName name) => new
@@ -997,7 +1041,7 @@ public static class SaveDataSerializer
                 throw new InvalidSaveDataException("invalid_residents");
             }
             var beliefType = Enum.Parse<DogmaType>(typeName);
-            var belief = new Belief(symbolId, beliefType, strength, ReadReading(item, beliefType, "invalid_residents"));
+            var belief = new Belief(symbolId, beliefType, strength, ReadReading(item, beliefType, "invalid_residents"), ReadGod(item, "invalid_residents"));
             if (beliefs.Any(existing => existing.IsSameTeaching(belief)))
             {
                 throw new InvalidSaveDataException("invalid_residents");
@@ -1256,7 +1300,7 @@ public static class SaveDataSerializer
             throw new InvalidSaveDataException("unknown_dogma_type");
         }
         var type = Enum.Parse<DogmaType>(typeName);
-        return new Dogma(symbolId, type, ReadFloat(element, "intensity"), ReadReading(element, type, "invalid_field"));
+        return new Dogma(symbolId, type, ReadFloat(element, "intensity"), ReadReading(element, type, "invalid_field"), ReadGod(element, "invalid_field"));
     }
 
     // 版 21 で足した教えの読み（docs/domain/script-decipher.md の 9）。無いか null なら読み無し。種別の行に無い読みは拒む
@@ -1280,7 +1324,20 @@ public static class SaveDataSerializer
         dogmaType = dogma.Type.ToString(),
         intensity = dogma.Intensity,
         reading = dogma.Reading?.ToString(),
+        god = dogma.God,
     };
+
+    // 版 34 で足した「どの神のものか」。無ければプレイヤーの神
+    private static int ReadGod(JsonElement element, string reason)
+    {
+        if (!element.TryGetProperty("god", out var value))
+        {
+            return GodIds.Player;
+        }
+        return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var god) && god is >= GodIds.None and <= GodIds.Max
+            ? god
+            : throw new InvalidSaveDataException(reason);
+    }
 
     // 0 以上、今の年以下の年
     private static int ReadYearUpTo(JsonElement element, int currentYear)

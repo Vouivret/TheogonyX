@@ -17,12 +17,14 @@ public static class ChronicleText
         string Who() => ResidentText.NameOf(entry.Name!, entry.Epithet);
         return entry.Type switch
         {
+            HistoryEventType.DogmaFormed when entry.God > GodIds.Player => string.Format(
+                culture, Tr("HISTORY_DOGMA_FORMED_OTHER"), entry.Year, TeachingOf(entry.SymbolId, entry.DogmaType, entry.Reading)),
             HistoryEventType.DogmaFormed => string.Format(
                 culture, Tr(entry.Oracle is null ? "HISTORY_DOGMA_FORMED" : "HISTORY_DOGMA_FORMED_ORACLE"), entry.Year,
                 TeachingOf(entry.SymbolId, entry.DogmaType, entry.Reading), entry.Oracle?.Heading),
             HistoryEventType.DogmaForgotten => string.Format(
                 culture, Tr("HISTORY_DOGMA_FORGOTTEN"), entry.Year,
-                string.Format(culture, Tr("DOGMA_ENTRY"), Tr($"SYMBOL_{entry.SymbolId}"), Tr($"DOGMA_TYPE_{entry.DogmaType.ToString()!.ToUpperInvariant()}"))),
+                OwnedBy(entry.God, string.Format(culture, Tr("DOGMA_ENTRY"), Tr($"SYMBOL_{entry.SymbolId}"), Tr($"DOGMA_TYPE_{entry.DogmaType.ToString()!.ToUpperInvariant()}")))),
             HistoryEventType.ScriptDecayed => string.Format(culture, Tr("HISTORY_SCRIPT_DECAYED"), entry.Year),
             HistoryEventType.SteleMisread => string.Format(
                 culture, Tr("HISTORY_STELE_MISREAD"), entry.Year, entry.FromYear,
@@ -50,6 +52,11 @@ public static class ChronicleText
             _ => string.Format(culture, Tr("HISTORY_WORLD_RECREATED"), entry.Year),
         };
     }
+
+    /// <summary>プレイヤーの神のものでない教えには、だれの教えかを添える。</summary>
+    public static string OwnedBy(int god, string teaching) => god == GodIds.Player
+        ? teaching
+        : string.Format(CultureInfo.CurrentCulture, Tr(god == GodIds.None ? "DOGMA_OWNER_PEOPLE" : "DOGMA_OWNER_OTHER"), teaching);
 
     /// <summary>教えの名前。読みがあれば添える（docs/domain/script-decipher.md の 9。例: 木の破壊（切り開く））。</summary>
     public static string TeachingOf(string? symbolId, DogmaType? type, OracleReading? reading)

@@ -88,7 +88,8 @@ public sealed record HistoryEntry(
     int? Region = null,
     int? ToRegion = null,
     int? Count = null,
-    string? InventionId = null);
+    string? InventionId = null,
+    int God = GodIds.Player);
 
 /// <summary>年表の定義。</summary>
 /// <param name="MaxEntries">年表に残す行の数の上限。超えたら古い行から消す。</param>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using TheogonyX.Core;
 using TheogonyX.Data;
@@ -30,6 +31,8 @@ public sealed class AmbienceView
     private readonly int _columnInRegion;
     private readonly CanvasModulate _ambience;
     private readonly Sprite2D _prophet;
+    // CPU の神の予言者（神の並びの順）。絵はプレイヤーの予言者と同じで、色を変えて見分ける
+    private readonly List<Sprite2D> _godProphets = [];
     private readonly Texture2D _idleTexture;
     private readonly Texture2D _fallenTexture;
     private readonly CampfireSettings _campfireSettings;
@@ -141,6 +144,43 @@ public sealed class AmbienceView
             ShowTexture(_idleTexture);
             var frame = (long)(_animationSeconds / _prophetSettings.FrameSeconds) % _prophet.Hframes;
             _prophet.Frame = (int)frame;
+        }
+        ShowGodProphets();
+    }
+
+    // CPU の神の予言者を、それぞれの居場所に出す。プレイヤーの予言者と重ならないよう、神の番号ごとに 2 タイルずつ西にずらす
+    private void ShowGodProphets()
+    {
+        var gods = _timeControl.Gods;
+        while (_godProphets.Count < gods.Count)
+        {
+            var sprite = new Sprite2D
+            {
+                Name = $"GodProphet{_godProphets.Count + 1}",
+                Centered = false,
+                TextureFilter = _prophet.TextureFilter,
+                LightMask = _prophet.LightMask,
+                SelfModulate = GamePalette.Of("magic"),
+            };
+            _prophet.GetParent().AddChild(sprite);
+            SpriteLighting.AddShadow(sprite, WorldScreen.TileSize, new Vector2(WorldScreen.TileSize / 2, 0), _lightingSettings);
+            _godProphets.Add(sprite);
+        }
+        for (var index = 0; index < _godProphets.Count; index++)
+        {
+            var sprite = _godProphets[index];
+            sprite.Visible = index < gods.Count;
+            if (!sprite.Visible)
+            {
+                continue;
+            }
+            var rect = _civilizationRules.Layout.TileRect(gods[index].Prophet.Region, _civilizationRules.Rows);
+            var column = rect.Column + _columnInRegion - (2 * gods[index].Id);
+            sprite.Position = _terrainPosition + new Vector2(column * WorldScreen.TileSize, rect.Row * WorldScreen.TileSize);
+            sprite.Texture = _prophet.Texture;
+            sprite.Hframes = _prophet.Hframes;
+            sprite.Offset = _prophet.Offset;
+            sprite.Frame = _prophet.Frame;
         }
     }
 

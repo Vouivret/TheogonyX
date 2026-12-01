@@ -139,7 +139,7 @@ public sealed class HistoryView
             : string.Join("\n", _timeControl.Dogmas.Select(dogma => string.Format(
                 culture,
                 ChronicleText.Tr("DOGMA_ENTRY_BELIEVERS"),
-                ChronicleText.TeachingOf(dogma.TargetSymbolId, dogma.Type, dogma.Reading),
+                ChronicleText.OwnedBy(dogma.God, ChronicleText.TeachingOf(dogma.TargetSymbolId, dogma.Type, dogma.Reading)),
                 _timeControl.BelieversOf(dogma))));
     }
 

@@ -28,6 +28,9 @@ public sealed class TimeControl
     private readonly JourneyRules? _journey;
     private readonly MarkSetup? _marks;
     private readonly PlanetSetup? _planetSetup;
+    private readonly NpcGodSetup? _npcSetup;
+    private readonly List<NpcGod> _gods = [];
+    private readonly List<int> _godHomes = [];
     private readonly PlanetRegionLayout? _layout;
     private RegionalWorld? _planet;
     private EnvironmentValues _mirror;
@@ -43,9 +46,10 @@ public sealed class TimeControl
     /// 新しい星（地域ごとの環境の値。plan/feat-planet-grid-1b.md の段 1b-2）の定義。null なら今の小さな星（星全体で 1 組の値）。
     /// 渡すときは <paramref name="civilization"/> も要る（シードは <see cref="CivilizationSetup.Seed"/>）。<see cref="World"/> は全地域の平均を映す。
     /// </param>
+    /// <param name="gods">CPU の神の定義。null なら神はプレイヤーだけ。新しい星で、信仰を使うときだけ神が現れる。</param>
     public TimeControl(
         WorldRules worldRules, int jumpYears, CivilizationSetup? civilization = null, HistoryRules? history = null, BeliefRules? belief = null,
-        JourneyRules? journey = null, MarkSetup? marks = null, PlanetSetup? planet = null)
+        JourneyRules? journey = null, MarkSetup? marks = null, PlanetSetup? planet = null, NpcGodSetup? gods = null)
     {
         ArgumentNullException.ThrowIfNull(worldRules);
         ArgumentOutOfRangeException.ThrowIfNegative(jumpYears);
@@ -63,11 +67,13 @@ public sealed class TimeControl
         _belief = civilization?.Needs is null ? null : belief;
         _journey = civilization?.Needs is null ? null : journey;
         _marks = _belief is null ? null : marks;
+        _npcSetup = _belief is null || planet is null ? null : gods;
         World = planet is null ? WorldState.CreateInitial(worldRules) : GeneratePlanet(civilization!);
         Prophet = InitialProphet();
         Civilization = civilization is null ? null : Civilization.CreateInitial(civilization.Rules);
         Residents = civilization?.Needs is null ? null : Residents.CreateInitial();
         Population = InitialPopulation();
+        CreateGods();
         History = history is null ? null : new History([], history, new ChapterStart(World.Year, World.ChaosLevel));
     }
 
@@ -100,6 +106,9 @@ public sealed class TimeControl
 
     /// <summary>予言者の居場所・知っている土地・行き先。文明の計算をしないなら null。</summary>
     public ProphetState? Prophet { get; private set; }
+
+    /// <summary>CPU の神（番号の小さい順）。それぞれ予言者が 1 人いる。</summary>
+    public IReadOnlyList<NpcGod> Gods => _gods;
 
     /// <summary>直前の跳躍・1 年の進みで、予言者が動いた記録（ログに出す）。</summary>
     public IReadOnlyList<ProphetMove> ProphetMoves { get; private set; } = [];
@@ -142,11 +151,12 @@ public sealed class TimeControl
         {
             preached = dogma;
             _dogmas.Add(dogma);
-            History?.Add(new HistoryEntry(World.Year, HistoryEventType.DogmaFormed, dogma.TargetSymbolId, dogma.Type, Reading: dogma.Reading));
+            History?.Add(new HistoryEntry(World.Year, HistoryEventType.DogmaFormed, dogma.TargetSymbolId, dogma.Type, Reading: dogma.Reading, God: dogma.God));
         }
         if (_belief is not null && Residents is not null && _civilizationSetup is { } setup)
         {
-            BeliefSimulator.Seed(Residents, preached, Prophet?.Region ?? InitialRegion(setup), _belief, setup.Rules.Layout);
+            var from = GodOf(preached.God)?.Prophet.Region ?? Prophet?.Region ?? InitialRegion(setup);
+            BeliefSimulator.Seed(Residents, preached, from, _belief, setup.Rules.Layout);
         }
     }
 
@@ -171,7 +181,7 @@ public sealed class TimeControl
         var count = Math.Max(1, (int)Math.Round(people.Count * share, MidpointRounding.AwayFromZero));
         var random = new Random(unchecked((setup.Seed * 31) + salt));
         var chosen = people.OrderBy(_ => random.Next()).Take(count).Select(person => person.Id).ToHashSet();
-        var belief = new Belief(dogma.TargetSymbolId, dogma.Type, dogma.Intensity, dogma.Reading);
+        var belief = new Belief(dogma.TargetSymbolId, dogma.Type, dogma.Intensity, dogma.Reading, dogma.God);
         var updated = Residents.People
             .Select(person => chosen.Contains(person.Id) ? BeliefSimulator.Believe(person, belief, _belief.MaxBeliefs) : person)
             .ToList();
@@ -213,9 +223,80 @@ public sealed class TimeControl
                 planet.Values[region], PopulationSimulator.IsFamine(population, region, rules),
                 id => population.KnownOf(region).Any(item => item.Id == id), ProclamationSimulator.HasRecovered(person),
                 region, World.Year, seed, proclamation);
-            if (dogma is not null && !_dogmas.Any(existing => existing.IsSameTeaching(dogma)))
+            if (dogma is not null && !_dogmas.Any(existing => existing.HasSameContent(dogma)))
             {
-                Teach(person, dogma, proclamation.Strength, HistoryEventType.DogmaProclaimed);
+                Teach(person, dogma with { God = GodIds.None }, proclamation.Strength, HistoryEventType.DogmaProclaimed);
+            }
+        }
+    }
+
+    private NpcGod? GodOf(int id) => _gods.FirstOrDefault(god => god.Id == id);
+
+    // 教えが自然に効く中心。CPU の神の教えはその神の最初の地域で、ほかは今までどおり
+    private int? CenterOf(Dogma dogma) => GodOf(dogma.God)?.Home;
+
+    private void CreateGods()
+    {
+        _gods.Clear();
+        if (_npcSetup is not { } setup || _civilizationSetup is not { } civilization)
+        {
+            return;
+        }
+        for (var index = 0; index < _godHomes.Count; index++)
+        {
+            var id = index + 1;
+            _gods.Add(new NpcGod(
+                id, _godHomes[index], ProphetJourney.Initial(_godHomes[index], civilization.Rules.Layout), new OracleFaith(setup.Faith, setup.Overload),
+                NpcGodSimulator.FavoriteSymbols(civilization.Seed, id, setup.Rules), NpcGodSimulator.IsWrathful(civilization.Seed, id)));
+        }
+    }
+
+    // 星を作った直後に、CPU の神の予言者の最初の地域を決める（住人が住みつける地域だけ）
+    private void PlaceGodHomes(CivilizationSetup setup)
+    {
+        _godHomes.Clear();
+        if (_npcSetup is not { } gods)
+        {
+            return;
+        }
+        var planet = _planet!;
+        var settleable = PlanetCivilizationSimulator.Settleable(planet, Tiles!, setup.Rules);
+        var people = setup.Population is { } rules ? PopulationSimulator.CreateInitial(planet, Tiles!, rules, setup.Seed) : null;
+        var taken = new List<int> { planet.ProphetRegion };
+        for (var i = 0; i < gods.Rules.Count; i++)
+        {
+            if (NpcGodSimulator.HomeFor(
+                planet.Grid, planet.Terrain, region => settleable[region] && (people is null || people.Of(region).Adults > 0), taken) is not { } home)
+            {
+                break;
+            }
+            taken.Add(home);
+            _godHomes.Add(home);
+        }
+    }
+
+    // CPU の神の神託: 神威が足り、予言者の近くに聞く人がいる年に、まれに下す。神威と神の歪みはプレイヤーの神と同じ
+    private void AdvanceGods(CivilizationSetup setup)
+    {
+        if (_npcSetup is not { } npc || _belief is null || Residents is null)
+        {
+            return;
+        }
+        foreach (var god in _gods)
+        {
+            god.Faith.Advance(1);
+            var region = god.Prophet.Region;
+            if (!god.Faith.CanAfford
+                || !Residents.People.Any(person => setup.Rules.Layout.Distance(person.Region, region) <= _belief.SeedRegions)
+                || NpcGodSimulator.Speak(god, World.Year, setup.Seed, npc.Rules) is not { } dogma)
+            {
+                continue;
+            }
+            AddDogma(dogma);
+            var overload = god.Faith.Pronounce(World.Year);
+            if (overload > 0)
+            {
+                ApplyOverload(npc.Overload.SanityLoss * overload, npc.Overload.ChaosGain * overload);
             }
         }
     }
@@ -227,15 +308,17 @@ public sealed class TimeControl
         {
             return;
         }
-        var believing = BeliefSimulator.Believe(person, new Belief(dogma.TargetSymbolId, dogma.Type, strength), _belief.MaxBeliefs);
-        if (!believing.Beliefs.Any(belief => belief.IsSameTeaching(dogma)))
+        var existing = _dogmas.FirstOrDefault(item => item.HasSameContent(dogma));
+        var taught = existing is null ? dogma : dogma with { God = existing.God };
+        var believing = BeliefSimulator.Believe(person, new Belief(taught.TargetSymbolId, taught.Type, strength, taught.Reading, taught.God), _belief.MaxBeliefs);
+        if (!believing.Beliefs.Any(belief => belief.IsSameTeaching(taught)))
         {
             return; // より強い、矛盾する教えを持っている
         }
         Residents.Replace([.. Residents.People.Select(item => item.Id == person.Id ? believing : item)], [.. Residents.Graves], Residents.NextResidentId);
-        if (!_dogmas.Any(existing => existing.IsSameTeaching(dogma)))
+        if (existing is null)
         {
-            _dogmas.Add(dogma);
+            _dogmas.Add(taught);
         }
         History?.Add(new HistoryEntry(World.Year, historyType, dogma.TargetSymbolId, dogma.Type, Region: person.Region));
     }
@@ -292,6 +375,7 @@ public sealed class TimeControl
         Prophet = InitialProphet();
         World = initial;
         Population = InitialPopulation();
+        CreateGods();
         _dogmas.Clear();
         State = next;
     }
@@ -304,7 +388,7 @@ public sealed class TimeControl
     /// <param name="chapter">年表の今の章の始まり。年表を残さないなら無視する。null なら今の年・カオス度から始める。</param>
     public void Restore(
         WorldState world, IEnumerable<Dogma> dogmas, Civilization civilization, Residents residents, IEnumerable<HistoryEntry>? history = null,
-        ChapterStart? chapter = null, ProphetState? prophet = null, Population? population = null)
+        ChapterStart? chapter = null, ProphetState? prophet = null, Population? population = null, IReadOnlyList<NpcGodState>? gods = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(dogmas);
@@ -327,6 +411,16 @@ public sealed class TimeControl
         ForgottenDogmas = [];
         ProphetMoves = [];
         Prophet = _civilizationSetup is null ? null : prophet ?? InitialProphet();
+        // CPU の神は、定義と星のシードから作り直し、セーブにある神は予言者の居場所と神威を戻す
+        CreateGods();
+        foreach (var saved in gods ?? [])
+        {
+            if (GodOf(saved.Id) is { } god)
+            {
+                god.Prophet = saved.Prophet;
+                god.Faith.Restore(saved.Faith.Value, saved.Faith.RecentYears);
+            }
+        }
         _dogmas.Clear();
         _dogmas.AddRange(dogmas);
         State = world.IsDestroyed ? TimeControlState.Destroyed : TimeControlState.Stopped;
@@ -361,7 +455,7 @@ public sealed class TimeControl
                     {
                         PlanetCivilizationSimulator.AdvanceYear(
                             civilization, _planet, Tiles!, _dogmas, setup.Rules, setup.Seed, share, Prophet?.Region, autoBuild: Population is null || setup.Population is null,
-                            inventionTech: Population is not null && setup.Population is { Inventions.Count: > 0 });
+                            inventionTech: Population is not null && setup.Population is { Inventions.Count: > 0 }, centerOf: CenterOf);
                     }
                     else
                     {
@@ -425,7 +519,7 @@ public sealed class TimeControl
                                 var famine = PopulationSimulator.IsFamine(digging, relic.Region, diggingRules);
                                 if (MisreadingSimulator.Misread(relic, famine, World.ChaosLevel, World.Year, setup.Seed, diggingRules) is { } misread)
                                 {
-                                    AdoptRelicTeaching(misread, relic.Region, setup.Needs, diggingRules.MisreadingBeliefStrength);
+                                    AdoptRelicTeaching(misread with { God = GodIds.None }, relic.Region, setup.Needs, diggingRules.MisreadingBeliefStrength);
                                 }
                             }
                             if (recovered.Count > 0)
@@ -442,6 +536,7 @@ public sealed class TimeControl
                         }
                         if (belief is not null)
                         {
+                            AdvanceGods(setup);
                             if (_planet is not null && Population is { } troubled && setup.Population is { } troubledRules)
                             {
                                 ProclaimDogmas(_planet, troubled, troubledRules, setup.Needs, setup.Seed);
@@ -479,6 +574,16 @@ public sealed class TimeControl
                             if (move is not null)
                             {
                                 moves.Add(move);
+                            }
+                        }
+                        // CPU の神の予言者も、同じ旅の決まりで歩く（行き先の指示は無い）
+                        if (_journey is not null)
+                        {
+                            foreach (var god in _gods)
+                            {
+                                god.Prophet = ProphetJourney.AdvanceYear(
+                                    god.Prophet, residents, World.Year, unchecked(setup.Seed + (god.Id * 7919)), setup.Rules.Layout, _journey,
+                                    region => _planet is null || _planet.Terrain[region] != BaseTerrain.Sea).State;
                             }
                         }
                     }
@@ -572,6 +677,7 @@ public sealed class TimeControl
         _planet = PlanetGenerator.Generate(_planetSetup!.Rules, _worldRules, setup.Seed);
         _tiles = null;
         MoveProphetRegionToSettleable(setup);
+        PlaceGodHomes(setup);
         _mirror = _planet.Average();
         return _planet.ToWorldState();
     }
@@ -598,7 +704,7 @@ public sealed class TimeControl
         for (var i = 0; i < years && !World.IsDestroyed; i++)
         {
             ApplyWorldDelta();
-            RegionalWorldSimulator.AdvanceYear(_planet!, _dogmas, _worldRules, _planetSetup!.Rules, share);
+            RegionalWorldSimulator.AdvanceYear(_planet!, _dogmas, _worldRules, _planetSetup!.Rules, share, CenterOf);
             _tiles = null;
             var average = _planet!.Average();
             World.Year = _planet.Year;
@@ -657,9 +763,10 @@ public sealed class TimeControl
         var layout = setup.Rules.Layout;
         var start = _planet!.ProphetRegion;
         var population = Population;
+        // CPU の神の予言者の最初の地域にも、最初の村ができる
         return region => settleable[region]
             && (population is null || population.Of(region).Adults > 0)
-            && (region == start || layout.Neighbors(region).Any(other => adults.GetValueOrDefault(other) >= needs.ImmigrateBelowAdults));
+            && (region == start || _godHomes.Contains(region) || layout.Neighbors(region).Any(other => adults.GetValueOrDefault(other) >= needs.ImmigrateBelowAdults));
     }
 
     // 新しい星で、人のまとまりの定義があれば、始まりの群れを置いた人のまとまり
@@ -687,7 +794,7 @@ public sealed class TimeControl
         {
             _dogmas.Remove(dogma);
             forgotten.Add(dogma);
-            History?.Add(new HistoryEntry(World.Year, HistoryEventType.DogmaForgotten, dogma.TargetSymbolId, dogma.Type));
+            History?.Add(new HistoryEntry(World.Year, HistoryEventType.DogmaForgotten, dogma.TargetSymbolId, dogma.Type, God: dogma.God));
         }
     }
 

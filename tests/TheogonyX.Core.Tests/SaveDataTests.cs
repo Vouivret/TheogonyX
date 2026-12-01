@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using TheogonyX.Core.Persistence;
 
 namespace TheogonyX.Core.Tests;
@@ -93,6 +94,40 @@ public class SaveDataTests
         var loaded = CreateGame(jumpYears, belief, journey);
         SaveGame.Apply(data!, loaded.Time, loaded.Prophet, loaded.Clock);
         return loaded;
+    }
+
+    [Fact]
+    public void 書き出しと読み込み_CPUの神と_だれの教えかが戻り_版33以前はプレイヤーの神になる()
+    {
+        var game = CreateGame();
+        game.Time.AddDogma(new Dogma("SYM_WATER", DogmaType.Worship, 0.7f, God: 1));
+        game.Time.History!.Add(new HistoryEntry(10, HistoryEventType.DogmaForgotten, "SYM_TREE", DogmaType.Taboo, God: GodIds.None));
+        var captured = SaveGame.Capture(game.Time, game.Prophet, Seed, game.Clock) with
+        {
+            Gods = [new NpcGodState(1, new ProphetState(2, [1, 2, 3]), new OracleFaithState(1.5, []))],
+        };
+
+        var json = SaveDataSerializer.Write(captured);
+
+        Assert.True(SaveDataSerializer.TryParse(json, TestRules.Dream, TestRules.ProphetDreams, TestRules.Civilization, TestRules.Needs, TestRules.Oracle, out var data, out var reason), reason);
+        var god = Assert.Single(data!.Gods!);
+        Assert.Equal((1, 2, 1.5), (god.Id, god.Prophet.Region, god.Faith.Value));
+        Assert.Equal(1, Assert.Single(data.Dogmas).God);
+        Assert.Equal([1, GodIds.None], data.History.Select(entry => entry.God));
+
+        // だれの教えかの項目が無い古いセーブは、プレイヤーの神のもの
+        var old = JsonNode.Parse(json)!.AsObject();
+        old["saveVersion"] = 33;
+        old.Remove("gods");
+        old["dogmas"]![0]!.AsObject().Remove("god");
+        foreach (var entry in old["history"]!.AsArray())
+        {
+            entry!.AsObject().Remove("god");
+        }
+        Assert.True(SaveDataSerializer.TryParse(old.ToJsonString(), TestRules.Dream, TestRules.ProphetDreams, TestRules.Civilization, TestRules.Needs, TestRules.Oracle, out var previous, out reason), reason);
+        Assert.Null(previous!.Gods);
+        Assert.Equal(GodIds.Player, Assert.Single(previous.Dogmas).God);
+        Assert.All(previous.History, entry => Assert.Equal(GodIds.Player, entry.God));
     }
 
     [Fact]

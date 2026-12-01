@@ -323,6 +323,28 @@ public static class GameDataLoader
         }
     }
 
+    /// <summary>CPU の神の定義（rules.json の npcGods）。値が範囲外か、定義に無い記号があれば読み込みを失敗させる。</summary>
+    public static NpcGodRules ParseNpcGods(string rulesJson, DreamRules dreamRules)
+    {
+        var section = Parse<NpcGodSection>(rulesJson, "rules.json").NpcGods
+            ?? throw new InvalidDataException("CPU の神の定義が無い: file=rules.json key=npcGods");
+        NpcGodRules gods;
+        try
+        {
+            gods = section.Deserialize<NpcGodRules>(StrictOptions)
+                ?? throw new InvalidDataException("CPU の神の定義が空: file=rules.json key=npcGods");
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("CPU の神の定義を読めない: file=rules.json key=npcGods", ex);
+        }
+        if (!gods.IsValid() || gods.Symbols.Any(id => dreamRules.Symbols.All(symbol => symbol.Id != id)))
+        {
+            throw new InvalidDataException("CPU の神の定義の値が範囲外: file=rules.json key=npcGods");
+        }
+        return gods;
+    }
+
     public static JourneyRules ParseJourney(string rulesJson)
     {
         var section = Parse<JourneySection>(rulesJson, "rules.json").Journey
@@ -557,6 +579,8 @@ public static class GameDataLoader
     private sealed record BeliefSection(JsonElement? Belief);
 
     private sealed record JourneySection(JsonElement? Journey);
+
+    private sealed record NpcGodSection(JsonElement? NpcGods);
 
     private sealed record ScriptSection(JsonElement? Script);
 

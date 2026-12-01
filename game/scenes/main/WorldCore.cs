@@ -122,7 +122,8 @@ public partial class WorldCore : Node2D
         var seed = saved?.Seed ?? (int)(TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds() & int.MaxValue);
         var timeControl = new TimeControl(
             worldRules, timeSettings.JumpYears, new CivilizationSetup(civilizationRules, terrainRules, seed, needsRules, populationRules), historyRules, beliefRules, journeyRules,
-            new MarkSetup(markRules, []), new PlanetSetup(planetRules));
+            new MarkSetup(markRules, []), new PlanetSetup(planetRules),
+            new NpcGodSetup(GameDataLoader.ParseNpcGods(rulesJson, dreamRules), oracleRules.Faith, oracleRules.Overload));
         _timeControl = timeControl;
         var clock = new AutoPlayClock(new Dictionary<AutoPlaySpeed, double>
         {
