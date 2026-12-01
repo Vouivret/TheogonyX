@@ -420,8 +420,10 @@ public class SaveDataTests
         game.Time.History.Add(new HistoryEntry(70, HistoryEventType.RelicExcavated, Region: 4, InventionId: "BRONZE"));
 
         game.Time.History.Add(new HistoryEntry(80, HistoryEventType.RelicMisread, "SYM_TREE", DogmaType.Taboo, Region: 5));
+        game.Time.History.Add(new HistoryEntry(90, HistoryEventType.DogmaProclaimed, "SYM_WATER", DogmaType.Worship, Region: 6));
         var loaded = RoundTrip(game);
 
+        Assert.Contains(new HistoryEntry(90, HistoryEventType.DogmaProclaimed, "SYM_WATER", DogmaType.Worship, Region: 6), loaded.Time.History!.Entries);
         Assert.Contains(new HistoryEntry(80, HistoryEventType.RelicMisread, "SYM_TREE", DogmaType.Taboo, Region: 5), loaded.Time.History!.Entries);
         Assert.Contains(new HistoryEntry(70, HistoryEventType.RelicExcavated, Region: 4, InventionId: "BRONZE"), loaded.Time.History!.Entries);
         Assert.Contains(new HistoryEntry(50, HistoryEventType.InventionLearned, Region: 2, InventionId: "FARMING"), loaded.Time.History!.Entries);

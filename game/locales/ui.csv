@@ -207,6 +207,7 @@ ORACLE_READ_DROPPED,読み落とした語：{0} 個,Words left unread: {0}
 HISTORY_INVENTION_LEARNED,{0} 年　地域 {1} で、{2}が初めて生まれた,Year {0}: {2} was first devised in region {1}
 HISTORY_INVENTION_LOST,{0} 年　{1}は、星のどこでも忘れられた,Year {0}: {1} was forgotten everywhere
 HISTORY_RELIC_MISREAD,{0} 年　地域 {1} で、遺物の教えが読み違えられて「{2}」の教えになった,Year {0}: in region {1} a relic was misread into the teaching of {2}
+HISTORY_DOGMA_PROCLAIMED,{0} 年　地域 {1} で、住人が「{2}」の教えを唱えた,Year {0}: in region {1} a resident proclaimed the teaching of {2}
 HISTORY_RELIC_EXCAVATED,{0} 年　地域 {1} で遺物が掘り当てられ、{2}が取り戻された,Year {0}: a relic was unearthed in region {1} and {2} was recovered
 INVENTION_FIRE,火,Fire
 INVENTION_STONE_TOOLS,石器,Stone tools

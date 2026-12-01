@@ -49,6 +49,9 @@ public enum HistoryEventType
 
     /// <summary>掘り当てた遺物の教えが読み違えられて、人の教えになった（二次誤解。docs/domain/strata.md）。</summary>
     RelicMisread,
+
+    /// <summary>住人が自分で教えを唱えた（docs/domain/religion.md の「人が唱えた宗派」）。</summary>
+    DogmaProclaimed,
 }
 
 /// <summary>

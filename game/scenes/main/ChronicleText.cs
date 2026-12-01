@@ -39,6 +39,8 @@ public static class ChronicleText
             HistoryEventType.RelicExcavated => string.Format(culture, Tr("HISTORY_RELIC_EXCAVATED"), entry.Year, entry.Region, Tr($"INVENTION_{entry.InventionId}")),
             HistoryEventType.RelicMisread => string.Format(
                 culture, Tr("HISTORY_RELIC_MISREAD"), entry.Year, entry.Region, TeachingOf(entry.SymbolId, entry.DogmaType, null)),
+            HistoryEventType.DogmaProclaimed => string.Format(
+                culture, Tr("HISTORY_DOGMA_PROCLAIMED"), entry.Year, entry.Region, TeachingOf(entry.SymbolId, entry.DogmaType, null)),
             HistoryEventType.InventionLost => string.Format(culture, Tr("HISTORY_INVENTION_LOST"), entry.Year, Tr($"INVENTION_{entry.InventionId}")),
             HistoryEventType.WorldDestroyed => string.Format(culture, Tr("HISTORY_WORLD_DESTROYED"), entry.Year),
             HistoryEventType.ChapterEnded when entry.Myth is null => string.Format(

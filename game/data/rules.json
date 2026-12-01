@@ -191,6 +191,19 @@
     "wanderProbability": 0.1
   },
   "population": {
+    "proclamation": {
+      "chance": 0.002,
+      "crisisMultiplier": 3.0,
+      "crisisChaos": 60,
+      "strength": 0.3,
+      "troubles": [
+        { "id": "THIRST", "symbolId": "SYM_WATER", "metric": "WaterAmount", "comparison": "AtOrBelow", "threshold": 30.0 },
+        { "id": "HUNGER", "symbolId": "SYM_TREE", "withInvention": "FARMING", "withInventionSymbolId": "SYM_EARTH" },
+        { "id": "HEAT", "symbolId": "SYM_WATER", "metric": "Temperature", "comparison": "AtOrAbove", "threshold": 40.0 },
+        { "id": "COLD", "symbolId": "SYM_FIRE", "metric": "Temperature", "comparison": "AtOrBelow", "threshold": -10.0 },
+        { "id": "UNREST", "symbolId": "SYM_METAL", "metric": "HarmonyLevel", "comparison": "AtOrBelow", "threshold": 20.0 }
+      ]
+    },
     "initialFillMin": 0.3,
     "initialFillMax": 0.7,
     "initialChildShare": 0.3,

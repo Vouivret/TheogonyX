@@ -99,6 +99,9 @@ public sealed record PopulationRules(
     [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlyList<InventionDef> Inventions { get; init; } = [];
 
+    /// <summary>人が唱えた教えの定義。null なら、住人は自分で教えを唱えない。</summary>
+    public ProclamationRules? Proclamation { get; init; }
+
     /// <summary>タイル種別の土地の良さ。</summary>
     public double QualityOf(TileType tileType) => tileType switch
     {
@@ -140,6 +143,10 @@ public sealed record PopulationRules(
         if (InventionBaseChance is < 0 or > 1 || InventionSpreadChance is < 0 or > 1 || InventionLossChance is < 0 or > 1 || ExcavationChance is < 0 or > 1 || ExcavationMaxDepth < 0 || InventionDogmaBoost < 0 || MisreadingChance is < 0 or > 1 || MisreadingDestructionChaos < 0 || MisreadingBeliefStrength is <= 0 or > 1 || InventionPopulationRef <= 0 || FarmingWarmFull <= FarmingWarmFrom)
         {
             return "population_invention";
+        }
+        if (Proclamation is { } proclamation && !proclamation.IsValid())
+        {
+            return "population_proclamation";
         }
         return InventionDef.Validate(Inventions);
     }

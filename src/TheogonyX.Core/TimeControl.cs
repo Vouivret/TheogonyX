@@ -183,32 +183,61 @@ public sealed class TimeControl
         return count;
     }
 
-    // 二次誤解: 地域の大人のうち ID が一番小さい 1 人が信じる。信じたときだけ、教えを一覧に加え（同じ教えがあればそのまま）、年表に残す
+    // 二次誤解: 地域の大人のうち ID が一番小さい 1 人が信じる
     private void AdoptRelicTeaching(Dogma dogma, int region, NeedsRules needs, double strength)
+    {
+        var first = Residents?.People
+            .Where(person => person.Region == region && person.AgeIn(World.Year) >= needs.AdultAge)
+            .OrderBy(person => person.Id)
+            .FirstOrDefault();
+        if (first is not null)
+        {
+            Teach(first, dogma, strength, HistoryEventType.RelicMisread);
+        }
+    }
+
+    // 人が唱えた教え: 住人のいる地域ごとに、困りごとがあればまれに、住人の 1 人が唱える。同じ教えが一覧にあれば、何も起こさない
+    private void ProclaimDogmas(RegionalWorld planet, Population population, PopulationRules rules, NeedsRules needs, int seed)
+    {
+        if (_belief is null || Residents is null || rules.Proclamation is not { } proclamation)
+        {
+            return;
+        }
+        foreach (var region in Residents.People.Select(person => person.Region).Distinct().Order().ToList())
+        {
+            if (ProclamationSimulator.Proclaimer(Residents.People, region, World.Year, needs.AdultAge) is not { } person)
+            {
+                continue;
+            }
+            var dogma = ProclamationSimulator.Proclaim(
+                planet.Values[region], PopulationSimulator.IsFamine(population, region, rules),
+                id => population.KnownOf(region).Any(item => item.Id == id), ProclamationSimulator.HasRecovered(person),
+                region, World.Year, seed, proclamation);
+            if (dogma is not null && !_dogmas.Any(existing => existing.IsSameTeaching(dogma)))
+            {
+                Teach(person, dogma, proclamation.Strength, HistoryEventType.DogmaProclaimed);
+            }
+        }
+    }
+
+    // 住人の 1 人が教えを信じる。信じたときだけ、教えを一覧に加え（同じ教えがあればそのまま）、年表に残す
+    private void Teach(Resident person, Dogma dogma, double strength, HistoryEventType historyType)
     {
         if (_belief is null || Residents is null)
         {
             return;
         }
-        var first = Residents.People
-            .Where(person => person.Region == region && person.AgeIn(World.Year) >= needs.AdultAge)
-            .OrderBy(person => person.Id)
-            .FirstOrDefault();
-        if (first is null)
-        {
-            return;
-        }
-        var believing = BeliefSimulator.Believe(first, new Belief(dogma.TargetSymbolId, dogma.Type, strength), _belief.MaxBeliefs);
+        var believing = BeliefSimulator.Believe(person, new Belief(dogma.TargetSymbolId, dogma.Type, strength), _belief.MaxBeliefs);
         if (!believing.Beliefs.Any(belief => belief.IsSameTeaching(dogma)))
         {
             return; // より強い、矛盾する教えを持っている
         }
-        Residents.Replace([.. Residents.People.Select(person => person.Id == first.Id ? believing : person)], [.. Residents.Graves], Residents.NextResidentId);
+        Residents.Replace([.. Residents.People.Select(item => item.Id == person.Id ? believing : item)], [.. Residents.Graves], Residents.NextResidentId);
         if (!_dogmas.Any(existing => existing.IsSameTeaching(dogma)))
         {
             _dogmas.Add(dogma);
         }
-        History?.Add(new HistoryEntry(World.Year, HistoryEventType.RelicMisread, dogma.TargetSymbolId, dogma.Type, Region: region));
+        History?.Add(new HistoryEntry(World.Year, historyType, dogma.TargetSymbolId, dogma.Type, Region: person.Region));
     }
 
     /// <summary>カオス度を <paramref name="amount"/> 上げる（上限を越えない）。崩壊の判定は次の年の計算で行う。</summary>
@@ -413,6 +442,10 @@ public sealed class TimeControl
                         }
                         if (belief is not null)
                         {
+                            if (_planet is not null && Population is { } troubled && setup.Population is { } troubledRules)
+                            {
+                                ProclaimDogmas(_planet, troubled, troubledRules, setup.Needs, setup.Seed);
+                            }
                             BeliefSimulator.Spread(residents, World.Year, setup.Seed, belief, setup.Needs.Affinity);
                             ForgetDogmas(residents, forgotten);
                             if (belief.Schism is { } schism)
