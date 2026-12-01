@@ -348,7 +348,16 @@
     "zoomSteps": [0.0625, 0.125, 0.25, 0.5, 1.0, 2.0, 3.0, 4.0],
     "startZoom": 1.0,
     "panSpeed": 240.0,
-    "residentIcons": { "hunger": 0.6, "shelter": 0.6, "sanityBelow": 30.0 }
+    "residentIcons": { "hunger": 0.6, "shelter": 0.6, "sanityBelow": 30.0 },
+    "iso": {
+      "tilesAcross": [36.0, 12.0, 8.0, 6.0],
+      "zoomSeconds": 0.15,
+      "fadeSeconds": 0.2,
+      "blendTiles": 2.5,
+      "forestRebuildStep": 10.0,
+      "treeDensity": { "grassland": 0.07, "jungle": 0.9, "atZeroForest": 0.35 },
+      "sun": { "sunriseSecond": 8.4, "sunsetSecond": 3.6, "noonTiltDegrees": 25.0, "poleTiltDegrees": 35.0, "minElevationDegrees": 14.0 }
+    }
   },
   "crowd": {
     "count": 10000,

@@ -38,8 +38,10 @@ public static class PlanetTiles
         return tiles;
     }
 
-    private static TileType? AnomalyOf(EnvironmentValues values, IReadOnlyList<TerrainAnomaly> anomalies)
+    /// <summary>地域の値が当たる異常のタイル種別（優先度の順）。どれにも当たらなければ null。</summary>
+    public static TileType? AnomalyOf(EnvironmentValues values, IReadOnlyList<TerrainAnomaly> anomalies)
     {
+        ArgumentNullException.ThrowIfNull(anomalies);
         foreach (var anomaly in anomalies)
         {
             var value = anomaly.Metric switch

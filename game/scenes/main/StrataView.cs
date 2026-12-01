@@ -61,6 +61,9 @@ public sealed class StrataView
         Show();
     }
 
+    /// <summary>地下の層を表示しているか。</summary>
+    public bool IsUnderground => _layer > 0;
+
     /// <summary>地表を描き直した後に呼ぶ（年が進んだ・リセットした・読み込んだ）。遺物が変わっていれば描き直す。</summary>
     public void Refresh(TileType[,] _)
     {

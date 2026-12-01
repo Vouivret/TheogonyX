@@ -104,6 +104,12 @@ public sealed class AmbienceView
     /// <summary>夜の深さ（0〜1）。焚き火の明るさと同じく、夕方から灯って夜にいちばん強くなり、朝に 0 に戻る。星が崩壊すると 0。</summary>
     public float NightLevel => CampfireLight.Brightness(_cycleSeconds, _timeControl.World, _rules);
 
+    /// <summary>昼夜の周期を数え始めてからの経過秒。斜め見下ろしの地図の太陽も、この時計で動く。</summary>
+    public double CycleSeconds => _cycleSeconds;
+
+    /// <summary>画面の確認用: 昼夜の時計をこの秒で止める。</summary>
+    public double? FixedCycleSeconds { get; set; }
+
     /// <summary>今の環境光の色（地表にかかる色）。</summary>
     public Color LightColor => _ambience.Color;
 
@@ -116,6 +122,7 @@ public sealed class AmbienceView
             _cycleSeconds += delta;
             _animationSeconds += delta;
         }
+        _cycleSeconds = FixedCycleSeconds ?? _cycleSeconds;
         _flickerSeconds += delta;
 
         var light = AmbientLight.Compute(_cycleSeconds, world, _rules);

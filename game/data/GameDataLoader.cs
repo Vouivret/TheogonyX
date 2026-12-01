@@ -181,7 +181,25 @@ public static class GameDataLoader
             throw new InvalidDataException(
                 $"カメラの定義の値が範囲外: file=rules.json zoomSteps={string.Join(',', steps)} startZoom={camera.StartZoom} panSpeed={camera.PanSpeed}");
         }
-        return new CameraSettings(steps, camera.StartZoom, camera.PanSpeed, icons);
+        return new CameraSettings(steps, camera.StartZoom, camera.PanSpeed, icons, CheckIso(camera.Iso, steps.Count(step => step >= 1)));
+    }
+
+    private static IsoSettings CheckIso(IsoSettings? iso, int nearSteps)
+    {
+        if (iso is null || iso.TilesAcross is null || iso.TreeDensity is null || iso.Sun is null)
+        {
+            throw new InvalidDataException("斜め見下ろしの地図の定義が無い: file=rules.json key=camera.iso");
+        }
+        var valid = iso.TilesAcross.Count == nearSteps && iso.TilesAcross.All(tiles => double.IsFinite(tiles) && tiles > 0)
+            && double.IsFinite(iso.ZoomSeconds) && iso.ZoomSeconds > 0 && double.IsFinite(iso.FadeSeconds) && iso.FadeSeconds > 0
+            && float.IsFinite(iso.BlendTiles) && iso.BlendTiles >= 1 && float.IsFinite(iso.ForestRebuildStep) && iso.ForestRebuildStep > 0
+            && IsShare(iso.TreeDensity.Grassland) && IsShare(iso.TreeDensity.Jungle) && IsShare(iso.TreeDensity.AtZeroForest)
+            && iso.Sun.SunriseSecond >= 0 && iso.Sun.SunsetSecond >= 0 && iso.Sun.NoonTiltDegrees is >= 0 and < 90
+            && iso.Sun.PoleTiltDegrees >= 0 && iso.Sun.NoonTiltDegrees + iso.Sun.PoleTiltDegrees < 90
+            && iso.Sun.MinElevationDegrees is > 0 and < 90;
+        return valid ? iso : throw new InvalidDataException($"斜め見下ろしの地図の定義の値が範囲外: file=rules.json value={iso}");
+
+        static bool IsShare(float value) => value is >= 0 and <= 1;
     }
 
     public static CivilizationRules ParseCivilization(string rulesJson)
@@ -578,7 +596,7 @@ public static class GameDataLoader
     private sealed record CampfireFile(int Column, string Color, float Energy, float RadiusTiles, float FlickerAmount, float FlickerSpeed);
 
     private sealed record CameraFile(
-        IReadOnlyList<double>? ZoomSteps, double StartZoom, double PanSpeed, ResidentIconSettings? ResidentIcons);
+        IReadOnlyList<double>? ZoomSteps, double StartZoom, double PanSpeed, ResidentIconSettings? ResidentIcons, IsoSettings? Iso);
 
     private sealed record CivilizationFile(
         int ColumnsPerRegion,

@@ -301,3 +301,5 @@ VOICE_TALK_UNBELIEVER_1_1,神の声って、本当に聞こえるのかい。,Do
 VOICE_TALK_UNBELIEVER_1_2,聞こえる。……読み違えることもあるがね。,I do. ...Though I sometimes read it wrong.
 VOICE_TALK_UNBELIEVER_2_1,今日はいい天気だな。,Fine weather today.
 VOICE_TALK_UNBELIEVER_2_2,ああ。空を見ると、つい字を探してしまう。,"It is. When I look up, I catch myself searching for signs."
+ISO_NOTICE,斜め見下ろしの地図（作りかけ）: 建物と人はまだ映りません,"Angled map (in progress): buildings and people are not shown yet"
+ISO_BUILD_FAILED,斜め見下ろしの地図を作れませんでした。--iso を外して起動し直してください。,Could not build the angled map. Restart without --iso.

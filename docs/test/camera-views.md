@@ -16,15 +16,28 @@
 | TS-camera-views-012 | AC-camera-views-012 | 東西の 1 周へ中心を戻す（端を越えた・負・ちょうど 1 周・範囲の中） | 受け入れ条件のとおり | 中心を 1 周の範囲に戻す | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/CameraZoomTests.cs` |
 | TS-camera-views-009 | AC-camera-views-009 | 倍率の境目で、星・街・暮らしの視点に分かれる（0.5・0.99・1.0・1.99・2.0・4.0 倍） | 受け入れ条件のとおり | 視点の段を求める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/CameraZoomTests.cs` |
 | TS-camera-views-007 | AC-camera-views-008 | キーで動かす量がズームによらず画面の上で同じ。逆向き・押していないとき | 受け入れ条件のとおり | キーで動かした後の中心を求める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/CameraZoomTests.cs` |
-| TS-camera-views-013 | AC-camera-views-013 | 高さ 0 のマスと画面の点の行き来 | 受け入れ条件のとおり | マスから画面の点、画面の点からマスを求める | 受け入れ条件のとおり | 自動（未実装。plan の段 1 で作る） | — |
-| TS-camera-views-014 | AC-camera-views-014 | 高さのあるマスと画面の点の行き来 | 受け入れ条件のとおり | 同上 | 受け入れ条件のとおり | 自動（未実装。plan の段 1 で作る） | — |
-| TS-camera-views-015 | AC-camera-views-015 | 手前の丘に隠れた奥のマスは選ばれない | 受け入れ条件のとおり | 画面の点からマスを求める | 受け入れ条件のとおり | 自動（未実装。plan の段 1 で作る） | — |
-| TS-camera-views-016 | AC-camera-views-016 | 東西のつなぎ目（1 周を越えた列、戻した列の範囲） | 受け入れ条件のとおり | 同上 | 受け入れ条件のとおり | 自動（未実装。plan の段 1 で作る） | — |
+| TS-camera-views-013 | AC-camera-views-013 | 高さ 0 のマスと画面の点の行き来 | 受け入れ条件のとおり | マスから画面の点、画面の点からマスを求める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/IsoProjectionTests.cs` |
+| TS-camera-views-014 | AC-camera-views-014 | 高さのあるマスと画面の点の行き来 | 受け入れ条件のとおり | 同上 | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/IsoProjectionTests.cs` |
+| TS-camera-views-015 | AC-camera-views-015 | 手前の丘に隠れた奥のマスは選ばれない | 受け入れ条件のとおり | 画面の点からマスを求める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/IsoProjectionTests.cs` |
+| TS-camera-views-016 | AC-camera-views-016 | 東西のつなぎ目（1 周を越えた列、戻した列の範囲） | 受け入れ条件のとおり | 同上 | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/IsoProjectionTests.cs` |
+| TS-camera-views-017 | AC-camera-views-013, 016 | 斜め見下ろしの地図（`--iso`）の地形・移動・ズーム・星の地図との切り替え・太陽 | `game/` を Godot 4.7.2 で開く | 起動の引数に `--iso` を付けて操作する | 下の手順のとおり | 手動 | — |
 | TS-camera-views-006 | AC-camera-views-006, 007, 008 | 起動時の見た目、ホイールのズーム、ドラッグ、HUD、詳細の視点のドットの幅 | `game/` を Godot 4.7.2 で開く | メインシーンを実行して操作する | 下の手順のとおり | 手動 | — |
 | TS-camera-views-010 | AC-camera-views-011 | 暮らしの視点で全住人の頭上に行動の印が出て、街の視点では消える | `game/` を Godot 4.7.2 で開く | メインシーンを実行して操作する | 下の手順のとおり | 手動 | — |
 | TS-camera-views-008 | AC-camera-views-010 | 詳細の視点で、選んだ住人の頭上に切実な欲求の印が出る | Godot 4.7.2 で動かす | 下の手順 | 下の手順のとおり | 手動 | — |
 
 ## 手動テストの手順
+
+### TS-camera-views-017
+1. `--iso` を付けずに起動し、今の地図のままであることを確かめる。
+2. 起動の引数 `-- --iso` を付けて起動し、斜め見下ろしの地図と「建物と人はまだ映りません」の 1 行が出ることを確かめる。
+3. ドラッグと W・A・S・D で、画面の上下左右に動くことを確かめる。東へ動き続けて、つなぎ目が見えないまま 1 周することを確かめる。南北の端では、氷の海が霧に消え、端を越えても止まらないことを確かめる。
+4. ホイールで街・暮らしの段を移り、約 0.15 秒で滑らかに寄り、マウスの下の場所が動かないことを確かめる。街から手前へ回すと、画面の真ん中の場所を保って星の地図に重ねて移り、戻せることを確かめる。地球儀の段は今のまま出ることを確かめる。
+5. 12 秒の昼夜で、朝は右下から、夕方は左上から光が当たり、朝夕は影が長く赤く、夜は影が消えて暗い青になることを確かめる。
+6. 100 年跳躍で異変が起きた（解けた）地域の地面が変わり、境目が混ざって見えることを確かめる。
+7. メニューの層のボタンで地下に切り替えると今の断面の画面が出て、地上に戻すと斜め見下ろしの地図が同じ場所で出ることを確かめる。
+8. 出力パネルにエラーが無いことを確かめる。
+
+画面の写真と重さは、確認用の引数（`game/scenes/main/IsoDemo.cs`）と Godot の `--write-movie` で撮る・測る。
 
 ### TS-camera-views-006
 1. Godot 4.7.2（.NET 版）で `game/project.godot` を開き、F5 でメインシーンを実行する。

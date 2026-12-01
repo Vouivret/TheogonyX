@@ -7,6 +7,7 @@ namespace TheogonyX.Scenes.Main;
 /// <summary>
 /// 星の地表を映すカメラ。マウスホイールでズームの段を切り替え（切り替えの一瞬だけ、地図がモザイクから合焦する）、ドラッグか WASD キーで動かす（docs/domain/camera-views.md）。
 /// カメラは地表を描く <c>SubViewport</c> の中に置くので、HUD は動かない。計算はコアの <see cref="CameraZoom"/> が行う。
+/// 起動の引数 <c>--iso</c> では、街と暮らしの段の入力で斜め見下ろしの地図（<see cref="IsoMapView"/>）を動かし、今の地図のカメラは同じ場所に合わせておく。
 /// </summary>
 public sealed class CameraView
 {
@@ -35,6 +36,13 @@ public sealed class CameraView
     private double _centerY;
 
     private bool _dragging;
+
+    // 斜め見下ろしの地図（--iso のときだけ）と、地下の層を見ているか
+    private IsoMapView? _iso;
+    private bool _underground;
+
+    // 星の段から斜め見下ろしの地図へ重ねて移っている間は、下の星の地図を変えない
+    private bool _waitingForIso;
 
     // この倍率より引くと、平らな地図でなく地球儀を出す（rules.json の zoomSteps の最初の段）
     private const double GlobeBelowZoom = 0.125;
@@ -76,6 +84,53 @@ public sealed class CameraView
         Apply();
     }
 
+    /// <summary>
+    /// 斜め見下ろしの地図に入力を渡しているか。このときの <see cref="HandleInput"/> には、HUD の座標の入力をそのまま渡す
+    /// （建物・人などのクリックは plan の段 2 まで無い）。
+    /// </summary>
+    public bool IsoInput => UsesIso && _zoom >= CameraZoom.TownFromZoom;
+
+    private bool UsesIso => _iso is { Failed: false } && !_underground;
+
+    /// <summary>斜め見下ろしの地図をつなぐ。街か暮らしの段なら、<paramref name="column"/>・<paramref name="row"/> のマスを真ん中にして出す。</summary>
+    public void AttachIso(IsoMapView iso, double column, double row)
+    {
+        _iso = iso;
+        if (_zoom >= CameraZoom.TownFromZoom)
+        {
+            iso.Enter(column, row, _zoom, immediate: true);
+            SyncFromIso();
+            Apply();
+        }
+    }
+
+    /// <summary>地下の層を見ている間は、今の平らな断面の地図を出す。</summary>
+    public void SetUnderground(bool underground)
+    {
+        if (underground == _underground || _iso is null)
+        {
+            return;
+        }
+        _underground = underground;
+        if (underground)
+        {
+            _iso.Hide();
+            FinishWaitingForIso();
+        }
+        else if (_zoom >= CameraZoom.TownFromZoom)
+        {
+            var (column, row) = CenterTile();
+            _iso.Enter(column, row, _zoom, immediate: true);
+        }
+    }
+
+    /// <summary>今の地図のカメラの、画面の真ん中のマス（整数がマスの中心）。</summary>
+    public (double Column, double Row) CenterTile() =>
+        (((_centerX - _bounds.Position.X) / WorldScreen.TileSize) - 0.5, ((_centerY - _bounds.Position.Y) / WorldScreen.TileSize) - 0.5);
+
+    /// <summary>画面の確認用: ズームの段を移る（画面の真ん中を保つ）。</summary>
+    public void DemoZoom(double zoom) => ChangeZoom(zoom, Vector2.Zero, Vector2.Zero);
+
     /// <summary>世界の点を画面の中央に合わせる（予言者を追いかける）。縦は動かせる範囲に収める。</summary>
     public void Follow(Vector2 point)
     {
@@ -91,7 +146,9 @@ public sealed class CameraView
         {
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel:
                 var direction = wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1;
-                ChangeZoom(CameraZoom.NextStep(_settings.ZoomSteps, _zoom, direction), wheel.Position - _viewSize / 2);
+                // 斜め見下ろしの地図の入力は HUD の座標のまま届くので、画面の中心も HUD の座標で引く
+                var isoCenter = _camera.GetTree().Root.GetVisibleRect().Size / 2;
+                ChangeZoom(CameraZoom.NextStep(_settings.ZoomSteps, _zoom, direction), wheel.Position - _viewSize / 2, wheel.Position - isoCenter);
                 return true;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Middle } button:
                 _dragging = button.Pressed;
@@ -100,6 +157,10 @@ public sealed class CameraView
             case InputEventMouseMotion motion when _dragging && (motion.ButtonMask & (MouseButtonMask.Left | MouseButtonMask.Middle)) == 0:
                 _dragging = false;
                 return false;
+            case InputEventMouseMotion motion when _dragging && IsoInput:
+                _iso!.MoveBy(-motion.Relative);
+                MovedByPlayer?.Invoke();
+                return true;
             case InputEventMouseMotion motion when _dragging:
                 _centerX -= motion.Relative.X / _zoom;
                 _centerY -= motion.Relative.Y / _zoom;
@@ -117,7 +178,13 @@ public sealed class CameraView
         // 物理的なキーの位置で見るので、キーボードの配列によらず同じ場所のキーで動く
         var x = KeyAxis(Key.A, Key.D);
         var y = KeyAxis(Key.W, Key.S);
-        if (x != 0 || y != 0)
+        if ((x != 0 || y != 0) && IsoInput)
+        {
+            // 速さは今の地図と同じく、画面の上で決まった px / 秒（480 × 270 の画面の px を、HUD の 960 の座標にする）
+            _iso!.MoveBy(new Vector2(x, y) * (float)(_settings.PanSpeed * (960 / _viewSize.X) * delta));
+            MovedByPlayer?.Invoke();
+        }
+        else if (x != 0 || y != 0)
         {
             _centerX = CameraZoom.Pan(_centerX, x, _settings.PanSpeed, _zoom, delta);
             _centerY = CameraZoom.Pan(_centerY, y, _settings.PanSpeed, _zoom, delta);
@@ -125,12 +192,96 @@ public sealed class CameraView
             Apply();
         }
         ProcessFocus(delta);
+        ProcessIso();
+    }
+
+    private void ProcessIso()
+    {
+        if (_iso is null or { Failed: true })
+        {
+            return;
+        }
+        if (_waitingForIso)
+        {
+            if (_iso.FullyShown)
+            {
+                FinishWaitingForIso();
+            }
+        }
+        else if (IsoInput)
+        {
+            // 地下の層・星の地図・スマホへの配信が同じ場所を映すよう、今の地図のカメラを合わせておく
+            SyncFromIso();
+            Apply();
+        }
+    }
+
+    private void FinishWaitingForIso()
+    {
+        if (!_waitingForIso)
+        {
+            return;
+        }
+        _waitingForIso = false;
+        SyncFromIso();
+        Apply();
+        Globe?.SetActive(false);
+        LevelChanged?.Invoke(Level);
+    }
+
+    private void SyncFromIso()
+    {
+        var (column, row) = _iso!.CenterOnMap();
+        _centerX = _bounds.Position.X + ((column + 0.5) * WorldScreen.TileSize);
+        _centerY = _bounds.Position.Y + ((row + 0.5) * WorldScreen.TileSize);
+    }
+
+    // 斜め見下ろしの地図があるときの段の切り替え。ドットの丸めとモザイクは使わない。扱ったら true
+    private bool ChangeZoomWithIso(double next, Vector2 isoAnchorOffset)
+    {
+        var wasNear = _zoom >= CameraZoom.TownFromZoom;
+        var near = next >= CameraZoom.TownFromZoom;
+        if (!UsesIso || (!wasNear && !near))
+        {
+            return false;
+        }
+        if (wasNear && near)
+        {
+            _zoom = next;
+            _iso!.ZoomTo(next, isoAnchorOffset);
+            if (!_waitingForIso)
+            {
+                LevelChanged?.Invoke(Level);
+            }
+        }
+        else if (near)
+        {
+            // 星の地図の真ん中のマスを保って、重ねて移る。今の地図は、重ねきるまで星の地図のまま
+            var (column, row) = CenterTile();
+            _zoom = next;
+            _iso!.Enter(column, row, next, immediate: false);
+            _waitingForIso = true;
+        }
+        else
+        {
+            if (!_waitingForIso)
+            {
+                SyncFromIso();
+            }
+            _waitingForIso = false;
+            _zoom = next;
+            _iso!.Leave();
+            Apply();
+            Globe?.SetActive(_zoom < GlobeBelowZoom);
+            LevelChanged?.Invoke(Level);
+        }
+        return true;
     }
 
     // ズームは一瞬で切り替える。マウスの下の世界の点は動かさず、段が変われば知らせる
-    private void ChangeZoom(double next, Vector2 anchorOffset)
+    private void ChangeZoom(double next, Vector2 anchorOffset, Vector2 isoAnchorOffset)
     {
-        if (next == _zoom)
+        if (next == _zoom || ChangeZoomWithIso(next, isoAnchorOffset))
         {
             return;
         }

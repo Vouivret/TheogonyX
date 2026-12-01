@@ -35,6 +35,8 @@ public partial class WorldCore : Node2D
     private ScriptComposerView? _composer;
     private CrowdView? _crowd;
     private DreamView? _dreams;
+    private IsoMapView? _iso;
+    private IsoDemo? _isoDemo;
     private OracleView? _oracle;
     private MythView? _myth;
     private OllamaClient? _ollama;
@@ -121,7 +123,8 @@ public partial class WorldCore : Node2D
         }
 
         // シードはセーブのもの、無ければ起動時の時刻から作り、記録する（同じシードで同じデッキの並びを再現できる）
-        var seed = saved?.Seed ?? (int)(TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds() & int.MaxValue);
+        // --iso の画面の確認では、--iso-seed=N で同じ星を何度でも出せる
+        var seed = saved?.Seed ?? IsoDemo.SeedOf(args) ?? (int)(TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds() & int.MaxValue);
         var timeControl = new TimeControl(
             worldRules, timeSettings.JumpYears, new CivilizationSetup(civilizationRules, terrainRules, seed, needsRules, populationRules), historyRules, beliefRules, journeyRules,
             new MarkSetup(markRules, []), new PlanetSetup(planetRules),
@@ -236,9 +239,36 @@ public partial class WorldCore : Node2D
             ShowSaveNotice(outdated ? "SAVE_OUTDATED" : "SAVE_LOAD_FAILED");
         }
 
+        if (Array.IndexOf(args, IsoMapView.CommandLineArg) >= 0)
+        {
+            var prophetColumn = startRect.Column + (startRect.Width / 2f) - 0.5f;
+            StartIso(args, timeControl, ambienceRules, terrainRules, cameraSettings, seed, prophetColumn, startRect.Row);
+        }
+
         var companionSettings = GameDataLoader.ParseCompanion(ReadText("res://data/companion.json"));
         _companion = new CompanionHost(this, companionSettings, CompanionDirectory(), _dreams);
         ApplyDemoArgs(args, timeControl);
+    }
+
+    // 斜め見下ろしの地図（--iso）。作れなければ記録して画面で知らせる（黙って今の地図に戻さない）
+    private void StartIso(
+        string[] args, TimeControl timeControl, AmbienceRules ambienceRules, TerrainRules terrainRules, CameraSettings cameraSettings,
+        int seed, double startColumn, double startRow)
+    {
+        try
+        {
+            var started = TimeProvider.System.GetTimestamp();
+            _iso = new IsoMapView(this, timeControl, _ambience!, ambienceRules, terrainRules, cameraSettings, seed);
+            _camera!.AttachIso(_iso, startColumn, startRow);
+            var elapsed = TimeProvider.System.GetElapsedTime(started).TotalMilliseconds;
+            GD.Print(FormattableString.Invariant($"event=iso_map_built seed={seed} chunks={_iso.BuiltChunks} durationMs={elapsed:F0}"));
+            _screen!.TerrainDrawn += _iso.Refresh;
+            _isoDemo = IsoDemo.TryCreate(args, this, timeControl, _screen, _camera, _ambience!, _iso);
+        }
+        catch (Exception ex)
+        {
+            IsoMapView.ReportFailure(this, ex);
+        }
     }
 
     // 画面の確認用の起動引数（Godot の --write-movie と合わせて使う）: --demo-jumps=N（100 年跳躍を N 回）、--demo-region=R（地域 R の引き出しを開く）
@@ -272,7 +302,10 @@ public partial class WorldCore : Node2D
         }
         _ambience?.Process(delta);
         _sky?.Process(delta);
+        _isoDemo?.Process(delta);
+        _camera?.SetUnderground(_strata?.IsUnderground == true);
         _camera?.Process(delta);
+        _iso?.Process(delta, _camera is { IsoInput: false } camera ? camera.CenterTile() : null);
         _layout?.Process();
         _ticker?.Process();
         _residents?.Process(delta);
@@ -289,6 +322,15 @@ public partial class WorldCore : Node2D
     {
         // HUD が受け取らなかった入力は地図の上の入力なので、地図（SubViewport）の座標に直して渡す
         var onMap = _layout?.ToMap(@event) ?? @event;
+        // 斜め見下ろしの地図の間は、今の地図の座標の操作（碑・住人・地域のクリック）は使わない（plan の段 2）
+        if (_camera is { IsoInput: true })
+        {
+            if (_camera.HandleInput(@event))
+            {
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
         if (_carvings?.HandleInput(onMap) == true || _residents?.HandleInput(onMap) == true || _region?.HandleInput(onMap) == true || _camera?.HandleInput(onMap) == true)
         {
             GetViewport().SetInputAsHandled();

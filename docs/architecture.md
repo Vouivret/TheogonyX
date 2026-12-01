@@ -57,6 +57,7 @@ sequenceDiagram
 | UIのテーマ | `game/ui/theme/` | 色・余白・フォント（`main_theme.tres` を `project.godot` の `gui/theme/custom` に設定済み） |
 | 翻訳ファイル | `game/locales/ui.csv` | 画面の文言（`ja`・`en`） |
 | UIの共通シーン | `game/ui/common/` | （まだ無い） |
+| 斜め見下ろしの地図の投影 | `src/TheogonyX.Core/IsoProjection.cs` | マスの位置と高さ → 画面の点、画面の点 → マス（手前を優先し、東西は輪）。斜め見下ろしの地図に置くもの（地形・建物・人・クリック）は、すべてこれを通す。地形のメッシュとシェーダーは、同じ式で頂点を作る |
 
 ## ディレクトリと責務
 | ディレクトリ | 責務 |
