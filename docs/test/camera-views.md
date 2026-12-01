@@ -16,6 +16,10 @@
 | TS-camera-views-012 | AC-camera-views-012 | 東西の 1 周へ中心を戻す（端を越えた・負・ちょうど 1 周・範囲の中） | 受け入れ条件のとおり | 中心を 1 周の範囲に戻す | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/CameraZoomTests.cs` |
 | TS-camera-views-009 | AC-camera-views-009 | 倍率の境目で、星・街・暮らしの視点に分かれる（0.5・0.99・1.0・1.99・2.0・4.0 倍） | 受け入れ条件のとおり | 視点の段を求める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/CameraZoomTests.cs` |
 | TS-camera-views-007 | AC-camera-views-008 | キーで動かす量がズームによらず画面の上で同じ。逆向き・押していないとき | 受け入れ条件のとおり | キーで動かした後の中心を求める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/CameraZoomTests.cs` |
+| TS-camera-views-013 | AC-camera-views-013 | 高さ 0 のマスと画面の点の行き来 | 受け入れ条件のとおり | マスから画面の点、画面の点からマスを求める | 受け入れ条件のとおり | 自動（未実装。plan の段 1 で作る） | — |
+| TS-camera-views-014 | AC-camera-views-014 | 高さのあるマスと画面の点の行き来 | 受け入れ条件のとおり | 同上 | 受け入れ条件のとおり | 自動（未実装。plan の段 1 で作る） | — |
+| TS-camera-views-015 | AC-camera-views-015 | 手前の丘に隠れた奥のマスは選ばれない | 受け入れ条件のとおり | 画面の点からマスを求める | 受け入れ条件のとおり | 自動（未実装。plan の段 1 で作る） | — |
+| TS-camera-views-016 | AC-camera-views-016 | 東西のつなぎ目（1 周を越えた列、戻した列の範囲） | 受け入れ条件のとおり | 同上 | 受け入れ条件のとおり | 自動（未実装。plan の段 1 で作る） | — |
 | TS-camera-views-006 | AC-camera-views-006, 007, 008 | 起動時の見た目、ホイールのズーム、ドラッグ、HUD、詳細の視点のドットの幅 | `game/` を Godot 4.7.2 で開く | メインシーンを実行して操作する | 下の手順のとおり | 手動 | — |
 | TS-camera-views-010 | AC-camera-views-011 | 暮らしの視点で全住人の頭上に行動の印が出て、街の視点では消える | `game/` を Godot 4.7.2 で開く | メインシーンを実行して操作する | 下の手順のとおり | 手動 | — |
 | TS-camera-views-008 | AC-camera-views-010 | 詳細の視点で、選んだ住人の頭上に切実な欲求の印が出る | Godot 4.7.2 で動かす | 下の手順 | 下の手順のとおり | 手動 | — |
