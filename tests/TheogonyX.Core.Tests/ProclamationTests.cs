@@ -26,6 +26,7 @@ public class ProclamationTests
     [InlineData(80, 45, 80, false, false, "SYM_WATER")] // 暑さ
     [InlineData(80, -15, 80, false, false, "SYM_FIRE")] // 寒さ
     [InlineData(80, 20, 10, false, false, "SYM_METAL")] // 争い
+    [Trait("TS", "TS-religion-001")]
     public void 記号は地域の困りごとで決まる(float water, float temperature, float harmony, bool famine, bool farming, string symbol)
     {
         var dogma = Proclaim(new EnvironmentValues(80, water, temperature, 0, harmony), famine, farming);
@@ -34,12 +35,14 @@ public class ProclamationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-religion-002")]
     public void 精神崩壊から戻った人が唱えると禁忌になる()
     {
         Assert.Equal(DogmaType.Taboo, Proclaim(Calm, famine: true, recovered: true)!.Type);
     }
 
     [Fact]
+    [Trait("TS", "TS-religion-003")]
     public void 困りごとが無いか_確率に外れたら_何も唱えない()
     {
         Assert.Null(Proclaim(Calm));
@@ -47,6 +50,7 @@ public class ProclamationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-religion-004")]
     public void 危機の地域は唱える確率が上がる()
     {
         var rules = Always with { Chance = 0.5, CrisisMultiplier = 0 }; // 倍率 0 で、危機の倍率が掛かったことを確かめる
@@ -57,6 +61,7 @@ public class ProclamationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-religion-005")]
     public void 唱えるのは_精神崩壊から戻った大人が先で_いなければIDの小さい大人()
     {
         var child = Person(1, birthYear: 95);
@@ -71,6 +76,7 @@ public class ProclamationTests
     }
 
     [Fact]
+    [Trait("TS", "TS-religion-006")]
     public void 進めると住人が教えを唱え_信者ができて一覧と年表に残る()
     {
         // 調和度はいつも 100 以下なので、どの地域にも必ず困りごとがある

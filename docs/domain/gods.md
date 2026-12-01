@@ -4,7 +4,7 @@ status: draft   # draft | approved | as-is
 
 # 仕様書: 神々（プレイヤーの神・ほかのプレイヤーの神・NPC の神）
 
-- テスト仕様書: まだ無い（未決を決めてから作る）
+- テスト仕様書: [docs/test/gods.md](../test/gods.md)
 - 関連ADR: 決まったら作る（神を 1 つから複数にするので、セーブの形と多くの仕組みが変わる）
 - 通信: 変わる（マルチのとき、神ごとの命令。[多人数プレイ](multiplayer.md)・[messages.md](../protocol/messages.md)）
 - 画面デザイン: まだ無い

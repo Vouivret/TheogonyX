@@ -13,6 +13,7 @@ public class NpcGodTests
         new FaithRules(3, 0.1f, 1, 3), new OverloadRules(10, 3, 0, 0));
 
     [Fact]
+    [Trait("TS", "TS-gods-001")]
     public void 最初の地域は_プレイヤーと別の大陸の_住める地域が多い方で_いちばん遠い所()
     {
         var grid = new PlanetGrid(8, 3);
@@ -27,6 +28,7 @@ public class NpcGodTests
     }
 
     [Fact]
+    [Trait("TS", "TS-gods-002")]
     public void 別の大陸が無ければ_プレイヤーからいちばん遠い陸の地域()
     {
         var grid = new PlanetGrid(8, 3);
@@ -44,6 +46,7 @@ public class NpcGodTests
     [InlineData(1.0, false, DogmaType.Worship)]
     [InlineData(0.0, true, DogmaType.Worship)]
     [InlineData(0.0, false, DogmaType.Taboo)]
+    [Trait("TS", "TS-gods-003")]
     public void 神託の種別は_気質に合う側と反対の側を割合で選ぶ(double mainShare, bool wrathful, DogmaType type)
     {
         var god = new NpcGodSeed(1, wrathful).Create();
@@ -55,6 +58,7 @@ public class NpcGodTests
     }
 
     [Fact]
+    [Trait("TS", "TS-gods-004")]
     public void 同じ記号と種別でも_神が違えば別の教えで_強い方だけが残る()
     {
         var person = new Resident(1, 3, 60, 0, 0, 0, 0, 0, 100, 100, null, 0, ResidentTask.Idle, new ResidentName("A", "B", "C", "D"), null);
@@ -68,6 +72,7 @@ public class NpcGodTests
     }
 
     [Fact]
+    [Trait("TS", "TS-gods-005")]
     public void CPUの神の予言者の地域に村ができ_神託が年表に残る()
     {
         var time = CreateTime(Talkative);
@@ -81,6 +86,7 @@ public class NpcGodTests
     }
 
     [Fact]
+    [Trait("TS", "TS-gods-006")]
     public void 同じシードで進めると_CPUの神の歩みと神託は2回とも同じ()
     {
         var first = CreateTime(Talkative);
@@ -96,6 +102,7 @@ public class NpcGodTests
     }
 
     [Fact]
+    [Trait("TS", "TS-gods-007")]
     public void 神の定義を渡さなければ_神はプレイヤーだけ()
     {
         Assert.Empty(CreateTime(null).Gods);

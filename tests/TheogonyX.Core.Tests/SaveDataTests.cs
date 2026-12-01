@@ -97,6 +97,7 @@ public class SaveDataTests
     }
 
     [Fact]
+    [Trait("TS", "TS-gods-008")]
     public void 書き出しと読み込み_CPUの神と_だれの教えかが戻り_版33以前はプレイヤーの神になる()
     {
         var game = CreateGame();
