@@ -71,9 +71,12 @@ public sealed class HistoryView
         owner.GetNode<Node>("Hud").AddChild(_panel);
         HudLayout.PlaceDrawer(_panel, right: false, DrawerWidth);
 
+        // 開いている間は、左下の出来事の行を隠す（引き出しの後ろに透けて、年表の文と重なって見えるため。同じ出来事は年表で読める）
+        var ticker = owner.GetNode<Control>("%Ticker");
         _button.Toggled += open =>
         {
             _panel.Visible = open;
+            ticker.Visible = !open;
             Refresh();
         };
         _button.Visible = timeControl.History is not null;
