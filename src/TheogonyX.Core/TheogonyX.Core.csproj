@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- 年の流れの中でしか呼ばれない処理（二次誤解など）を、テストから直接呼ぶ -->
+    <InternalsVisibleTo Include="TheogonyX.Core.Tests" />
+  </ItemGroup>
+
 </Project>

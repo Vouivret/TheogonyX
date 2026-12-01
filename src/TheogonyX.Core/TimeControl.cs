@@ -193,8 +193,8 @@ public sealed class TimeControl
         return count;
     }
 
-    // 二次誤解: 地域の大人のうち ID が一番小さい 1 人が信じる
-    private void AdoptRelicTeaching(Dogma dogma, int region, NeedsRules needs, double strength)
+    // 二次誤解: 地域の大人のうち ID が一番小さい 1 人が信じる。読み違えた教えは、どの神のものでもない
+    internal void AdoptRelicTeaching(Dogma dogma, int region, NeedsRules needs, double strength)
     {
         var first = Residents?.People
             .Where(person => person.Region == region && person.AgeIn(World.Year) >= needs.AdultAge)
@@ -202,7 +202,7 @@ public sealed class TimeControl
             .FirstOrDefault();
         if (first is not null)
         {
-            Teach(first, dogma, strength, HistoryEventType.RelicMisread);
+            Teach(first, dogma with { God = GodIds.None }, strength, HistoryEventType.RelicMisread);
         }
     }
 
@@ -519,7 +519,7 @@ public sealed class TimeControl
                                 var famine = PopulationSimulator.IsFamine(digging, relic.Region, diggingRules);
                                 if (MisreadingSimulator.Misread(relic, famine, World.ChaosLevel, World.Year, setup.Seed, diggingRules) is { } misread)
                                 {
-                                    AdoptRelicTeaching(misread with { God = GodIds.None }, relic.Region, setup.Needs, diggingRules.MisreadingBeliefStrength);
+                                    AdoptRelicTeaching(misread, relic.Region, setup.Needs, diggingRules.MisreadingBeliefStrength);
                                 }
                             }
                             if (recovered.Count > 0)
