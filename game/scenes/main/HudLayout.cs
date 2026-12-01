@@ -67,6 +67,18 @@ public sealed class HudLayout
     /// <summary>HUD の座標の入力を、地図（<c>SubViewport</c>）の座標に直す。</summary>
     public InputEvent ToMap(InputEvent inputEvent) => inputEvent.XformedBy(_map.GetTransform().AffineInverse());
 
+    /// <summary>HUD の部品を、地図の座標の点の上に置く（画面の外や上下の帯にははみ出させない）。</summary>
+    public void PlaceAbove(Control panel, Vector2 mapPoint)
+    {
+        var size = panel.GetCombinedMinimumSize();
+        panel.Size = size;
+        var point = _map.GetTransform() * _viewport.CanvasTransform * mapPoint;
+        var logical = _owner.GetViewport().GetVisibleRect().Size;
+        panel.Position = new Vector2(
+            Math.Clamp(point.X - (size.X / 2), SideMargin, Math.Max(SideMargin, logical.X - size.X - SideMargin)),
+            Math.Clamp(point.Y - size.Y - 2, TopBarHeight, Math.Max(TopBarHeight, logical.Y - BottomBarHeight - size.Y)));
+    }
+
     /// <summary>毎フレーム呼ぶ。予言者の吹き出しを頭の上に置く（画面の外や帯の上にははみ出させない）。</summary>
     public void Process()
     {

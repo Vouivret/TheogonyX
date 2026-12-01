@@ -131,6 +131,10 @@ public sealed class ResidentView
         }
     }
 
+    /// <summary>住人の頭の上の位置（地図の座標）。絵が無ければ null。</summary>
+    public Vector2? HeadOf(int id) =>
+        _walkers.TryGetValue(id, out var walker) ? walker.Node.GlobalPosition + new Vector2(0, -DollHeight * walker.Node.Scale.Y) : null;
+
     /// <summary>HUD が受け取らなかった入力。住人をクリックしたら欄を出して true を返す（カメラのドラッグに渡さない）。</summary>
     public bool HandleInput(InputEvent inputEvent)
     {

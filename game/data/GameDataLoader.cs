@@ -345,6 +345,28 @@ public static class GameDataLoader
         return gods;
     }
 
+    /// <summary>予言者の声の定義（rules.json の prophetVoice）。値が範囲外か、文の無い話題があれば読み込みを失敗させる。</summary>
+    public static ProphetVoiceRules ParseProphetVoice(string rulesJson)
+    {
+        var section = Parse<ProphetVoiceSection>(rulesJson, "rules.json").ProphetVoice
+            ?? throw new InvalidDataException("予言者の声の定義が無い: file=rules.json key=prophetVoice");
+        ProphetVoiceRules voice;
+        try
+        {
+            voice = section.Deserialize<ProphetVoiceRules>(StrictOptions)
+                ?? throw new InvalidDataException("予言者の声の定義が空: file=rules.json key=prophetVoice");
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("予言者の声の定義を読めない: file=rules.json key=prophetVoice", ex);
+        }
+        if (!voice.IsValid())
+        {
+            throw new InvalidDataException("予言者の声の定義の値が範囲外: file=rules.json key=prophetVoice");
+        }
+        return voice;
+    }
+
     public static JourneyRules ParseJourney(string rulesJson)
     {
         var section = Parse<JourneySection>(rulesJson, "rules.json").Journey
@@ -581,6 +603,8 @@ public static class GameDataLoader
     private sealed record JourneySection(JsonElement? Journey);
 
     private sealed record NpcGodSection(JsonElement? NpcGods);
+
+    private sealed record ProphetVoiceSection(JsonElement? ProphetVoice);
 
     private sealed record ScriptSection(JsonElement? Script);
 

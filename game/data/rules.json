@@ -195,6 +195,27 @@
     "intensity": 0.7,
     "symbols": ["SYM_TREE", "SYM_FIRE", "SYM_EARTH", "SYM_METAL", "SYM_WATER"]
   },
+  "prophetVoice": {
+    "silenceYears": 20, "lineSeconds": 4.0, "gapSeconds": 8.0, "maxNotes": 100,
+    "thirstWaterAtOrBelow": 30.0, "unrestHarmonyAtOrBelow": 20.0, "unrestChaosAtOrAbove": 60.0, "needAtOrAbove": 0.6,
+    "scripts": {
+      "Heard": ["P", "P", "P"],
+      "Forgotten": ["P", "P"],
+      "Moved": ["P", "P", "P"],
+      "Famine": ["P", "P"],
+      "Thirst": ["P", "P"],
+      "Unrest": ["P", "P"],
+      "OtherGod": ["P", "P"],
+      "Silence": ["P", "P", "P"],
+      "Calm": ["P", "P", "P"],
+      "TalkHungry": ["RPR", "RP"],
+      "TalkHomeless": ["RP", "RPR"],
+      "TalkBeliever": ["RP", "PRP"],
+      "TalkOtherGod": ["RP", "RP"],
+      "TalkPeople": ["RP"],
+      "TalkUnbeliever": ["RP", "RP"]
+    }
+  },
   "journey": {
     "wanderProbability": 0.1
   },

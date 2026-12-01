@@ -42,6 +42,9 @@ public sealed class CameraView
     /// <summary>視点の段（星・街・暮らし）が変わったとき。</summary>
     public event System.Action<CameraViewLevel>? LevelChanged;
 
+    /// <summary>プレイヤーが地図をドラッグするか、キーでカメラを動かした。</summary>
+    public event System.Action? MovedByPlayer;
+
     /// <summary>地球儀（いちばん引いた段）。つないだら、引いたときに出し、経度を合わせる。</summary>
     public GlobeView? Globe { get; set; }
 
@@ -73,6 +76,14 @@ public sealed class CameraView
         Apply();
     }
 
+    /// <summary>世界の点を画面の中央に合わせる（予言者を追いかける）。縦は動かせる範囲に収める。</summary>
+    public void Follow(Vector2 point)
+    {
+        _centerX = point.X;
+        _centerY = point.Y;
+        Apply();
+    }
+
     /// <summary>HUD が受け取らなかった入力。カメラの操作なら true を返す。</summary>
     public bool HandleInput(InputEvent inputEvent)
     {
@@ -92,6 +103,7 @@ public sealed class CameraView
             case InputEventMouseMotion motion when _dragging:
                 _centerX -= motion.Relative.X / _zoom;
                 _centerY -= motion.Relative.Y / _zoom;
+                MovedByPlayer?.Invoke();
                 Apply();
                 return true;
             default:
@@ -109,6 +121,7 @@ public sealed class CameraView
         {
             _centerX = CameraZoom.Pan(_centerX, x, _settings.PanSpeed, _zoom, delta);
             _centerY = CameraZoom.Pan(_centerY, y, _settings.PanSpeed, _zoom, delta);
+            MovedByPlayer?.Invoke();
             Apply();
         }
         ProcessFocus(delta);

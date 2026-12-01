@@ -247,3 +247,57 @@ REGION_INVENTIONS,知っている発明,Known inventions
 REGION_NO_INVENTION,まだ何も知らない,Nothing yet
 REGION_INVENTION_ROW,{0}（{1} 年）,{0} (year {1})
 EPITHET_INVENTOR,発明を見いだした者,Maker of New Things
+BUTTON_FOLLOW,予言者を見る,Follow prophet
+BUTTON_NOTES,手記,Journal
+NOTES_TITLE,予言者の手記,The prophet's journal
+NOTES_EMPTY,（まだ何も書かれていない）,(Nothing written yet)
+VOICE_PROPHET_NAME,わたし,I
+VOICE_BUBBLE_RESIDENT,{0}「{1}」,"{0}: ""{1}"""
+VOICE_NOTE_LINE,{0} 年　{1}「{2}」,"Year {0}  {1}: ""{2}"""
+VOICE_HEARD_1_1,神の文は読めた。けれど、読めたことと分かったことは違う気がする。,I could read the words. Reading them is not the same as understanding them.
+VOICE_HEARD_2_1,また字が降りてきた。あれは恵みか、それとも戒めか。,"The signs came down again. Was it a blessing, or a warning?"
+VOICE_HEARD_3_1,民にどう告げよう。わたしの読みが違っていたら。,How do I tell the people? What if I have read it wrong?
+VOICE_FORGOTTEN_1_1,「{0}」を覚えている者が、もういない。,"No one remembers ""{0}"" any more."
+VOICE_FORGOTTEN_2_1,わたしが告げた「{0}」は、どこへ消えたのだろう。,"Where did ""{0}"" go, the teaching I spoke myself?"
+VOICE_MOVED_1_1,知らない土地の匂いがする。,This land smells unfamiliar.
+VOICE_MOVED_2_1,足が重い。それでも、ここで話を聞こう。,"My feet are heavy. Still, I will listen to the people here."
+VOICE_MOVED_3_1,あの村の火は、今夜も燃えているだろうか。,I wonder if the fire still burns in the village I left.
+VOICE_FAMINE_1_1,腹を空かせた子が多い。祈りだけでは、倉は満たせない。,So many hungry children. Prayer alone will not fill the stores.
+VOICE_FAMINE_2_1,神よ、見えておられますか。皆、痩せていきます。,"Do you see this, my god? They grow thinner every day."
+VOICE_THIRST_1_1,井戸の底が見える。次の雨はいつだろう。,I can see the bottom of the well. When will it rain?
+VOICE_THIRST_2_1,いま欲しいのは、水の字だ。,The sign I long for now is the one for water.
+VOICE_UNREST_1_1,夜の広場で、怒鳴り声を聞いた。皆の心が荒れている。,I heard shouting in the square last night. Hearts are rough.
+VOICE_UNREST_2_1,今は何を告げても、争いの種になりそうだ。,Whatever I say now may only start another quarrel.
+VOICE_OTHER_GOD_1_1,ここには、別の神を呼ぶ声がある。,Here there are voices that call on another god.
+VOICE_OTHER_GOD_2_1,あの人たちの予言者も、わたしのように迷うのだろうか。,"Does their prophet doubt, as I do?"
+VOICE_SILENCE_1_1,長いこと、神の声を聞いていない。,It has been a long time since I heard my god.
+VOICE_SILENCE_2_1,忘れられたのは、わたしか、神か。,"Who has been forgotten: me, or my god?"
+VOICE_SILENCE_3_1,空を見上げる癖だけが残った。,Only the habit of looking up remains.
+VOICE_CALM_1_1,今日は静かだ。こういう日のことは、年表に残らない。,A quiet day. No chronicle will remember it.
+VOICE_CALM_2_1,子どもの笑い声が聞こえる。守りたいのは、こういうものだ。,I hear children laughing. This is what I want to keep safe.
+VOICE_CALM_3_1,わたしはただの人だ。たまたま、声が聞こえるだけの。,I am only a person. One who happens to hear a voice.
+VOICE_TALK_HUNGRY_1_1,腹が減って、眠れないんだ。,I am too hungry to sleep.
+VOICE_TALK_HUNGRY_1_2,……次の祈りで、神に伝えよう。,...I will tell my god in my next prayer.
+VOICE_TALK_HUNGRY_1_3,伝えるだけで、腹はふくれるのかい。,Will telling fill my belly?
+VOICE_TALK_HUNGRY_2_1,子どもに食べさせるものが無いんです。,I have nothing to feed my child.
+VOICE_TALK_HUNGRY_2_2,蓄えを分けられる家を、一緒に探そう。,Let us look for a house that can share its stores.
+VOICE_TALK_HOMELESS_1_1,屋根が無くて、夜が長いんです。,"With no roof, the nights are long."
+VOICE_TALK_HOMELESS_1_2,木を運べる者に、声をかけてみよう。,I will ask someone who can carry timber.
+VOICE_TALK_HOMELESS_2_1,家を建てたいが、手が足りない。,"I want to build a house, but I am short of hands."
+VOICE_TALK_HOMELESS_2_2,わたしの手でよければ貸そう。,"You can have mine, if they will do."
+VOICE_TALK_HOMELESS_2_3,予言者様に丸太が担げるのかね。,Can a prophet even carry a log?
+VOICE_TALK_BELIEVER_1_1,あなたの告げた教え、うちの子にも聞かせています。,I tell my child the teaching you spoke.
+VOICE_TALK_BELIEVER_1_2,ありがとう。……間違っていなければいいが。,Thank you. ...I hope I did not get it wrong.
+VOICE_TALK_BELIEVER_2_1,教えは守れているかい。,Are you keeping the teaching?
+VOICE_TALK_BELIEVER_2_2,ええ。ただ、意味はときどき分からなくなります。,Yes. Though sometimes I lose its meaning.
+VOICE_TALK_BELIEVER_2_3,わたしもだ。,So do I.
+VOICE_TALK_OTHER_GOD_1_1,わたしが拝むのは、あなたの神ではありません。,The god I worship is not yours.
+VOICE_TALK_OTHER_GOD_1_2,それでも、話を聞かせてくれるかい。,Will you still talk with me?
+VOICE_TALK_OTHER_GOD_2_1,向こうの予言者は、違うことを言っていましたよ。,The other prophet said something different.
+VOICE_TALK_OTHER_GOD_2_2,……どちらが正しいかは、わたしにも分からない。,...I do not know which of us is right.
+VOICE_TALK_PEOPLE_1_1,神様の声を聞かなくても、わたしたちには自分の教えがある。,We need no voice from a god. We have a teaching of our own.
+VOICE_TALK_PEOPLE_1_2,どうしてそう信じるようになったのか、聞かせてほしい。,Tell me how you came to believe it.
+VOICE_TALK_UNBELIEVER_1_1,神の声って、本当に聞こえるのかい。,Do you really hear a god?
+VOICE_TALK_UNBELIEVER_1_2,聞こえる。……読み違えることもあるがね。,I do. ...Though I sometimes read it wrong.
+VOICE_TALK_UNBELIEVER_2_1,今日はいい天気だな。,Fine weather today.
+VOICE_TALK_UNBELIEVER_2_2,ああ。空を見ると、つい字を探してしまう。,"It is. When I look up, I catch myself searching for signs."

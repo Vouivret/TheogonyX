@@ -134,6 +134,17 @@ public sealed class TimeControl
     /// <summary>直前の跳躍・1 年の進みで、信者がいなくなって忘れられた教え（ログに出す）。</summary>
     public IReadOnlyList<Dogma> ForgottenDogmas { get; private set; } = [];
 
+    /// <summary>住人が大人か。住人の計算をしないなら false。</summary>
+    public bool IsAdult(Resident person)
+    {
+        ArgumentNullException.ThrowIfNull(person);
+        return _civilizationSetup?.Needs is { } needs && person.AgeIn(World.Year) >= needs.AdultAge;
+    }
+
+    /// <summary>地域が飢饉か。人のまとまりの計算をしないなら false。</summary>
+    public bool IsFamine(int region) =>
+        Population is { } population && _civilizationSetup?.Population is { } rules && PopulationSimulator.IsFamine(population, region, rules);
+
     /// <summary>教えを信じている住人の数。信仰を使わないなら 0。</summary>
     public int BelieversOf(Dogma dogma) => _belief is null || Residents is null ? 0 : BeliefSimulator.BelieversOf(dogma, Residents);
 

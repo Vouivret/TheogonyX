@@ -69,6 +69,8 @@ public sealed class AmbienceView
         _idleTexture = LoadWithNormalMap(IdleTexturePath, CreatePlaceholderIdle);
         _fallenTexture = LoadWithNormalMap(FallenTexturePath, CreatePlaceholderFallen);
         _prophet.LightMask = 1 | SpriteLighting.LitMask;
+        // 予言者は見守る相手なので、森の木や建物の後ろに隠れないよう手前に描く
+        _prophet.ZIndex = 1;
         // 原点は 1 コマの左下なので、足元の中央はコマの幅の半分だけ右
         SpriteLighting.AddShadow(_prophet, WorldScreen.TileSize, new Vector2(WorldScreen.TileSize / 2, 0), lightingSettings);
 
@@ -159,6 +161,7 @@ public sealed class AmbienceView
                 Name = $"GodProphet{_godProphets.Count + 1}",
                 Centered = false,
                 TextureFilter = _prophet.TextureFilter,
+                ZIndex = _prophet.ZIndex,
                 LightMask = _prophet.LightMask,
                 SelfModulate = GamePalette.Of("magic"),
             };

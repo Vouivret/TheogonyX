@@ -77,6 +77,7 @@ public sealed class HistoryView
         {
             _panel.Visible = open;
             ticker.Visible = !open;
+            // 手記の引き出し（ProphetVoiceView）は、この後に自分の分を重ねて決める
             Refresh();
         };
         _button.Visible = timeControl.History is not null;

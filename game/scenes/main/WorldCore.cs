@@ -28,6 +28,7 @@ public partial class WorldCore : Node2D
     private StrataView? _strata;
     private ResidentView? _residents;
     private HistoryView? _history;
+    private ProphetVoiceView? _voice;
     private RegionView? _region;
     private CarvingView? _carvings;
     private NotebookView? _notebook;
@@ -219,6 +220,12 @@ public partial class WorldCore : Node2D
         _notebook.Changed += Save;
         _carvings!.Discovered += _composer.Redraw;
         _screen.TimeAdvanced += _composer.Redraw;
+        // 予言者の独り言と会話・手記・追いかけるボタン
+        _voice = new ProphetVoiceView(this, timeControl, GameDataLoader.ParseProphetVoice(rulesJson), seed, _layout!, _residents, _camera);
+        _oracle.Spoken += _voice.OnOracleSpoken;
+        _dreams.ComposeRequested += _voice.Close;
+        _screen.TimeAdvanced += _voice.OnTimeAdvanced;
+        _screen.WorldReset += _voice.OnWorldReset;
         _myth = new MythView(timeControl, oracleAiRules, _ollama);
         _myth.MythAttached += Save;
         _screen.Jumped += Save;
@@ -269,6 +276,7 @@ public partial class WorldCore : Node2D
         _ticker?.Process();
         _residents?.Process(delta);
         _history?.Process();
+        _voice?.Process(delta);
         _notebook?.Process();
         _oracle?.Process(delta);
         _myth?.Process(delta);
