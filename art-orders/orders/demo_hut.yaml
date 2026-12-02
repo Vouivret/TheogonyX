@@ -1,0 +1,9 @@
+id: demo_hut
+file: game/assets/iso_demo/b_hut.png
+style: sprite
+size: [64, 64]
+background: transparent
+baseline: bottom
+prompt: "a small primitive round hut with a conical thatched straw roof and a clay-colored wall with a small dark doorway facing the lower-right, seen from the isometric three-quarter top-down view"
+note: 見本（B）。小屋。
+candidates: 4

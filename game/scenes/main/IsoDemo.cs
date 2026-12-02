@@ -38,6 +38,7 @@ public sealed class IsoDemo
     private readonly Dictionary<int, int> _wheel = [];
     private readonly Dictionary<int, Vector2> _clicks = [];
     private readonly double _perfSeconds;
+    private IsoArtDemo? _art;
     private readonly List<double> _frames = [];
     private int _frame;
     private double _elapsed;
@@ -91,6 +92,10 @@ public sealed class IsoDemo
         var pan = Value("--iso-pan") is { } speed ? Numbers(speed) : [0, 0];
         var perf = Value("--iso-perf") is { } seconds ? Numbers(seconds)[0] : 0;
         var demo = new IsoDemo(owner, camera, iso, new Vector2((float)pan[0], (float)pan[1]), perf);
+        if (IsoArtDemo.PlaceOf(args) is var (artColumn, artRow))
+        {
+            demo._art = IsoArtDemo.Create(iso, artColumn, artRow);
+        }
         foreach (var step in (Value("--iso-wheel") ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = step.Split(':');
@@ -112,6 +117,7 @@ public sealed class IsoDemo
     public void Process(double delta)
     {
         _frame++;
+        _art?.Process();
         if (_wheel.TryGetValue(_frame, out var direction))
         {
             var wheel = new InputEventMouseButton

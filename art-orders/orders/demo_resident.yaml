@@ -1,0 +1,9 @@
+id: demo_resident
+file: game/assets/iso_demo/b_resident.png
+style: sprite
+size: [24, 40]
+background: transparent
+baseline: bottom
+prompt: "a single small prehistoric villager standing, wearing a simple brown cloth tunic, bare arms, dark hair, seen from the isometric three-quarter top-down view, facing the lower-right, full body"
+note: 見本（B）。住人 1 人。
+candidates: 4

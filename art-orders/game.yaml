@@ -1,0 +1,17 @@
+# 絵の発注書のゲーム設定（ai-pixel-orchestrator が読む）。
+# 斜め見下ろしの地図の段 3「絵の作り方の見本」用（plan/feat-iso-view.md）。本番の描き直しの発注書ではない。
+id: theogonyx
+engine: godot4
+work_scale: 8
+key_color: "#FF00FF"
+max_colors: 32
+palette:
+  outline: ["#2B2320", "#3D332B"]
+  thatch: ["#B89A52", "#8C7237"]
+  clay: ["#B98660", "#8E6444"]
+  leaf: ["#4F7D3D", "#2F5A2C"]
+  bark: ["#6B4A2C", "#45301D"]
+styles:
+  sprite:
+    prefix: "Pixel art game sprite for a 2D isometric (diamond, three-quarter top-down, camera looking down at about 30 degrees) game, drawn as chunky pixels (each game pixel shown as an 8x8 block), soft flat even lighting from directly above, NO cast shadow and no shadow on the ground, no directional light, mid-tone colors, 1-pixel dark outline, primitive prehistoric village mood, whole object fully inside the image. Solid magenta (#FF00FF) background, no text, no watermark."
+    negative: "text, letters, logo, side view, front view, flat orthographic side view, cast shadow, drop shadow, ground shadow, ground, grass patch, border, frame, blur, gradient, photo, realistic, anti-aliased edges, 3d render"

@@ -1,0 +1,9 @@
+id: demo_tree
+file: game/assets/iso_demo/b_tree.png
+style: sprite
+size: [48, 64]
+background: transparent
+baseline: bottom
+prompt: "a single broadleaf tree with a round leafy green canopy made of clustered leaf blobs and a short brown trunk, seen from the isometric three-quarter top-down view"
+note: 見本（B）。木。
+candidates: 4
