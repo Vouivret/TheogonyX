@@ -131,9 +131,19 @@ public sealed class ResidentView
         }
     }
 
-    /// <summary>住人の頭の上の位置（地図の座標）。絵が無ければ null。</summary>
-    public Vector2? HeadOf(int id) =>
-        _walkers.TryGetValue(id, out var walker) ? walker.Node.GlobalPosition + new Vector2(0, -DollHeight * walker.Node.Scale.Y) : null;
+    /// <summary>住人の足元（地図の座標）と、頭までの高さ（px）。絵が無ければ null。斜め見下ろしの地図の吹き出しが使う。</summary>
+    public (Vector2 Foot, float Height)? BodyOf(int id) =>
+        _walkers.TryGetValue(id, out var walker) ? (walker.Node.GlobalPosition, DollHeight * walker.Node.Scale.Y) : null;
+
+    /// <summary>いま選んでいる住人の ID。</summary>
+    public int? SelectedId => _selectedId;
+
+    /// <summary>住人を選ぶ（null なら選びを外す）。斜め見下ろしの地図のクリックが使う。</summary>
+    public void Select(int? id)
+    {
+        _selectedId = id;
+        ShowInfo();
+    }
 
     /// <summary>HUD が受け取らなかった入力。住人をクリックしたら欄を出して true を返す（カメラのドラッグに渡さない）。</summary>
     public bool HandleInput(InputEvent inputEvent)

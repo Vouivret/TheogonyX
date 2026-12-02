@@ -36,6 +36,7 @@ public partial class WorldCore : Node2D
     private CrowdView? _crowd;
     private DreamView? _dreams;
     private IsoMapView? _iso;
+    private IsoActorView? _isoActors;
     private IsoDemo? _isoDemo;
     private OracleView? _oracle;
     private MythView? _myth;
@@ -263,6 +264,8 @@ public partial class WorldCore : Node2D
             var elapsed = TimeProvider.System.GetElapsedTime(started).TotalMilliseconds;
             GD.Print(FormattableString.Invariant($"event=iso_map_built seed={seed} chunks={_iso.BuiltChunks} durationMs={elapsed:F0}"));
             _screen!.TerrainDrawn += _iso.Refresh;
+            _isoActors = new IsoActorView(this, _iso, _residents!, _carvings!, () => _voice?.SpeakerId);
+            _layout!.Iso = _isoActors;
             _isoDemo = IsoDemo.TryCreate(args, this, timeControl, _screen, _camera, _ambience!, _iso);
         }
         catch (Exception ex)
@@ -306,6 +309,7 @@ public partial class WorldCore : Node2D
         _camera?.SetUnderground(_strata?.IsUnderground == true);
         _camera?.Process(delta);
         _iso?.Process(delta, _camera is { IsoInput: false } camera ? camera.CenterTile() : null);
+        _isoActors?.Process(delta);
         _layout?.Process();
         _ticker?.Process();
         _residents?.Process(delta);
@@ -322,10 +326,15 @@ public partial class WorldCore : Node2D
     {
         // HUD が受け取らなかった入力は地図の上の入力なので、地図（SubViewport）の座標に直して渡す
         var onMap = _layout?.ToMap(@event) ?? @event;
-        // 斜め見下ろしの地図の間は、今の地図の座標の操作（碑・住人・地域のクリック）は使わない（plan の段 2）
-        if (_camera is { IsoInput: true })
+        // 斜め見下ろしの地図の間は、画面の点から地面と絵を求めて、碑・住人・地域のクリックを同じに扱う
+        if (_camera is { IsoInput: true } && _isoActors is not null)
         {
-            if (_camera.HandleInput(@event))
+            var clicked = @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } press && _isoActors.HandleClick(press.Position);
+            if (!clicked)
+            {
+                _region?.HandleIsoInput(@event, _isoActors.WorldAt);
+            }
+            if (clicked || _camera.HandleInput(@event))
             {
                 GetViewport().SetInputAsHandled();
             }

@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using System.Linq;
 using Godot;
@@ -75,13 +76,37 @@ public sealed class RegionView
         return false;
     }
 
-    private void Select(Vector2 mapPosition)
+    /// <summary>
+    /// 斜め見下ろしの地図のクリック。<paramref name="worldAt"/> は、HUD の座標の点に映る地面を、今の地図の座標（px）にして返す。
+    /// 押した所と離した所が近ければ、その地域を選ぶ（今の地図と同じ）。
+    /// </summary>
+    public void HandleIsoInput(InputEvent inputEvent, Func<Vector2, Vector2> worldAt)
+    {
+        if (inputEvent is not InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
+        {
+            return;
+        }
+        if (button.Pressed)
+        {
+            _pressedAt = button.Position;
+            return;
+        }
+        var pressed = _pressedAt;
+        _pressedAt = null;
+        if (pressed is { } start && start.DistanceTo(button.Position) <= ClickSlop)
+        {
+            SelectWorld(worldAt(button.Position));
+        }
+    }
+
+    private void Select(Vector2 mapPosition) => SelectWorld(_viewport.GetCanvasTransform().AffineInverse() * mapPosition);
+
+    private void SelectWorld(Vector2 world)
     {
         if (_timeControl.Planet is not { } planet)
         {
             return;
         }
-        var world = _viewport.GetCanvasTransform().AffineInverse() * mapPosition;
         var tile = ((world - _terrainOrigin) / WorldScreen.TileSize).Floor();
         var y = (int)tile.Y;
         if (y < 0 || y >= planet.Height)

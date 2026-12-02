@@ -137,6 +137,11 @@ public sealed class CameraView
         _centerX = point.X;
         _centerY = point.Y;
         Apply();
+        if (IsoInput)
+        {
+            // 斜め見下ろしの地図では、そのマスを画面の真ん中にする（整数がマスの中心）
+            _iso!.CenterOn(((point.X - _bounds.Position.X) / WorldScreen.TileSize) - 0.5, ((point.Y - _bounds.Position.Y) / WorldScreen.TileSize) - 0.5);
+        }
     }
 
     /// <summary>HUD が受け取らなかった入力。カメラの操作なら true を返す。</summary>

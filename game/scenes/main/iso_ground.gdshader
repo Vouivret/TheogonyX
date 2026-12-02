@@ -122,10 +122,12 @@ void fragment() {
 	// 星の南北の端に近づくと流氷が浮き、外では氷の海が霧に消える
 	float floe_amount = smoothstep(-5.0, 6.0, outside);
 	if (floe_amount > 0.0 && coast < 0.5) {
-		float floe = fbm(tile_pos, 0.875, vec2(131.0)) + floe_amount * 0.22;
+		// 流氷の縁が格子の向きに角張らないよう、読む場所をうねらせてから形を作る
+		vec2 floe_warp = vec2(fbm(tile_pos, 0.45, vec2(31.0)), fbm(tile_pos, 0.45, vec2(57.0))) - 0.5;
+		float floe = fbm(tile_pos + floe_warp * 5.0, 0.875, vec2(131.0)) + floe_amount * 0.22;
 		vec3 ice = vec3(0.80, 0.88, 0.93) * (0.92 + tile_noise(tile_pos, 4.0, vec2(3.0)) * 0.16);
-		color = mix(color, vec3(0.30, 0.48, 0.58), smoothstep(0.68, 0.72, floe));
-		color = mix(color, ice, smoothstep(0.72, 0.745, floe));
+		color = mix(color, vec3(0.30, 0.48, 0.58), smoothstep(0.66, 0.72, floe));
+		color = mix(color, ice, smoothstep(0.71, 0.75, floe));
 	}
 	color = color * light_color + glow;
 	COLOR = vec4(mix(color, fog_color, smoothstep(0.0, 20.0, outside)), 1.0);

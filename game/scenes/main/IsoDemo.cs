@@ -15,6 +15,7 @@ namespace TheogonyX.Scenes.Main;
 /// <item><c>--iso-clock=秒</c>: 昼夜の時計をその秒で止める。</item>
 /// <item><c>--iso-pan=x,y</c>: 画面の上で毎秒この長さだけ動き続ける。x が y の 2 倍なら、星の東西に沿う（真横に動かすと南北にもずれる）。</item>
 /// <item><c>--iso-wheel=フレーム:向き,…</c>: そのフレームで、ズームを 1 段大きく（1）か小さく（-1）する。</item>
+/// <item><c>--iso-click=フレーム:x:y,…</c>: そのフレームで、窓の画素の座標 (x, y) を左クリックする（動かす・押す・離すを別のフレームで送る）。</item>
 /// <item><c>--iso-anomaly=列,行</c>: 見た目を確かめるため、まわりの地域の値を書き換えて異変を起こす（このときの星は遊びに使わない）。</item>
 /// <item><c>--iso-perf=秒</c>: この秒数の 1 秒あたりの枚数といちばん長いフレームを記録して終わる。垂直同期は切る（<c>--iso-vsync</c> で切らない）。</item>
 /// </list>
@@ -27,11 +28,15 @@ public sealed class IsoDemo
     // これより長いフレームを数える（60fps の 1 枚は 16.7 ms なので、垂直同期の揺れを足した値）
     private const double SlowFrameMs = 18;
 
+    // これより長いフレームは、60fps の 1 枚を落としたとみなす
+    private const double MissedFrameMs = 25;
+
     private readonly Node _owner;
     private readonly CameraView _camera;
     private readonly IsoMapView _iso;
     private readonly Vector2 _pan;
     private readonly Dictionary<int, int> _wheel = [];
+    private readonly Dictionary<int, Vector2> _clicks = [];
     private readonly double _perfSeconds;
     private readonly List<double> _frames = [];
     private int _frame;
@@ -91,6 +96,12 @@ public sealed class IsoDemo
             var parts = step.Split(':');
             demo._wheel[int.Parse(parts[0], CultureInfo.InvariantCulture)] = int.Parse(parts[1], CultureInfo.InvariantCulture);
         }
+        foreach (var click in (Value("--iso-click") ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = click.Split(':');
+            demo._clicks[int.Parse(parts[0], CultureInfo.InvariantCulture)] = new Vector2(
+                float.Parse(parts[1], CultureInfo.InvariantCulture), float.Parse(parts[2], CultureInfo.InvariantCulture));
+        }
         if (perf > 0 && !args.Contains("--iso-vsync"))
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
@@ -110,6 +121,17 @@ public sealed class IsoDemo
                 Position = _owner.GetViewport().GetVisibleRect().Size / 2,
             };
             _camera.HandleInput(wheel);
+        }
+        // 動かす → 押す → 離す を、別のフレームで送る（HUD の部品が、押された後に離されたと受け取るように）
+        foreach (var (frame, point) in _clicks)
+        {
+            var step = _frame - frame;
+            if (step is 0 or 1 or 3)
+            {
+                Input.ParseInputEvent(step == 0
+                    ? new InputEventMouseMotion { Position = point, GlobalPosition = point }
+                    : new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = step == 1, Position = point, GlobalPosition = point });
+            }
         }
         if (_pan != Vector2.Zero && _camera.IsoInput)
         {
@@ -140,7 +162,7 @@ public sealed class IsoDemo
         var ordered = _frames.Order().ToList();
         var window = _owner.GetWindow().Size;
         GD.Print(FormattableString.Invariant(
-            $"event=iso_perf fps={_frames.Count / (_frames.Sum() / 1000):F0} frames={_frames.Count} p99FrameMs={ordered[(int)(ordered.Count * 0.99)]:F1} maxFrameMs={ordered[^1]:F1} slowFrames={ordered.Count(ms => ms > SlowFrameMs)} maxChunkMs={_iso.MaxChunkMs:F1} chunks={_iso.BuiltChunks} window={window.X}x{window.Y}"));
+            $"event=iso_perf fps={_frames.Count / (_frames.Sum() / 1000):F0} frames={_frames.Count} p99FrameMs={ordered[(int)(ordered.Count * 0.99)]:F1} maxFrameMs={ordered[^1]:F1} slowFrames={ordered.Count(ms => ms > SlowFrameMs)} missedFrames={ordered.Count(ms => ms > MissedFrameMs)} maxChunkMs={_iso.MaxChunkMs:F1} chunks={_iso.BuiltChunks} window={window.X}x{window.Y}"));
         _owner.GetTree().Quit();
     }
 

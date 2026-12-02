@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using TheogonyX.Core;
 using TheogonyX.Data;
@@ -34,7 +36,10 @@ public sealed class IsoTerrain
     private readonly FastNoiseLite _detail;
     private readonly FastNoiseLite _ridge;
     private readonly float[] _height;
+    private readonly float[] _baseHeight;
     private readonly float[] _land;
+    private readonly HashSet<(int Column, int Row)> _padTiles = [];
+    private List<(int Column, int Row)> _pads = [];
     private readonly IsoGround[] _kinds;
     private readonly float _blendTiles;
 
@@ -69,6 +74,7 @@ public sealed class IsoTerrain
                 _height[(j * Columns) + i] = ComputeHeight(x, y, land);
             }
         }
+        _baseHeight = (float[])_height.Clone();
     }
 
     public RegionalWorld World { get; }
@@ -82,6 +88,52 @@ public sealed class IsoTerrain
 
     /// <summary>南北の格子の区切りの数（点は 0 から Rows まで）。</summary>
     public int Rows { get; }
+
+    /// <summary>建物の下の平らな地面にしているマスか（木や岩を生やさない）。</summary>
+    public bool IsPad(float x, float y) => _padTiles.Contains((Mod((int)MathF.Floor(x), World.Width), (int)MathF.Floor(y)));
+
+    /// <summary>
+    /// 建物と廃墟の下を平らにする（docs/domain/camera-views.md の「建物・人・印の置き方」）。<paramref name="pads"/> は 2 × 2 マスの左上のマス。
+    /// 2 × 2 マスとそのまわり 1 マスの高さを、2 × 2 の中心の高さにそろえる。建てられる場所の計算は変えない。
+    /// </summary>
+    /// <returns>前と同じなら空。変わったなら、高さが変わったかもしれないマスの範囲（まわりの陰を含む）。</returns>
+    public IReadOnlyList<(int Column, int Row)> SetPads(IReadOnlyList<(int Column, int Row)> pads)
+    {
+        if (pads.SequenceEqual(_pads))
+        {
+            return [];
+        }
+        var changed = _pads.Except(pads).Concat(pads.Except(_pads)).ToList();
+        _pads = [.. pads];
+        Array.Copy(_baseHeight, _height, _height.Length);
+        _padTiles.Clear();
+        foreach (var (column, row) in pads)
+        {
+            var level = HeightAt(column + 1f, row + 1f);
+            if (level < 1f || !World.IsLandAt(Mod(column + 1, World.Width), Math.Clamp(row + 1, 0, World.Height - 1)))
+            {
+                continue;
+            }
+            for (var i = (column - 1) * Sub; i <= (column + 3) * Sub; i++)
+            {
+                for (var j = Math.Max(0, (row - 1) * Sub); j <= Math.Min(Rows, (row + 3) * Sub); j++)
+                {
+                    if (_land[(j * Columns) + Mod(i, Columns)] >= 0.5f)
+                    {
+                        _height[(j * Columns) + Mod(i, Columns)] = level;
+                    }
+                }
+            }
+            for (var tx = column - 1; tx < column + 3; tx++)
+            {
+                for (var ty = row - 1; ty < row + 3; ty++)
+                {
+                    _padTiles.Add((Mod(tx, World.Width), ty));
+                }
+            }
+        }
+        return changed;
+    }
 
     /// <summary>地域の地面の種類を差し替える（異変とその解消）。</summary>
     public void SetKind(int region, TileType? anomaly) => _kinds[region] = KindOf(region, anomaly);
@@ -133,9 +185,9 @@ public sealed class IsoTerrain
     /// </summary>
     public IsoGround GroundAt(float x, float y)
     {
-        var shift = _blendTiles * 0.8f;
-        var wx = x + (Noise(_warp, x, y, 4f) * shift);
-        var wy = y + (Noise(_warp, x + 61f, y + 97f, 4f) * shift);
+        // 地域の境目が定規で引いたような直線にならないよう、読む場所を大きなうねりと細かい揺れでずらす（境目は 3 マスほど蛇行する）
+        var wx = x + (Noise(_warp, x, y, 1.1f) * _blendTiles * 1.2f) + (Noise(_detail, x + 7f, y + 3f, 2.4f) * _blendTiles * 0.45f);
+        var wy = y + (Noise(_warp, x + 61f, y + 97f, 1.1f) * _blendTiles * 1.2f) + (Noise(_detail, x + 29f, y + 71f, 2.4f) * _blendTiles * 0.45f);
         // 点の間の比例のつなぎが 1 マス分あるので、残りの幅をまわりの点の間隔にする
         var radius = (_blendTiles - 1f) / 2f;
         float jungle = 0, desert = 0, glacier = 0, scorched = 0, total = 0;
@@ -219,7 +271,8 @@ public sealed class IsoTerrain
     private float ComputeLand(float x, float y)
     {
         // 星の南北の端は海にする（端の外は氷の海につながる）。端の陸が直線の崖にならないよう、海岸線を崩す
-        var ragged = (Noise(_detail, x + 17f, y, 0.9f) + 1f) * 1.3f;
+        // ノイズは ±0.5 ほどなので、振れ幅を大きく取る（平均は今までと同じ 1 マスほど）
+        var ragged = Math.Max(0f, 1.5f + (Noise(_detail, x + 17f, y, 0.9f) * 2f) + (Noise(_detail, x + 41f, y + 13f, 2.6f) * 1f) + (Noise(_warp, x + 9f, y + 5f, 0.8f) * 5f));
         var edge = Math.Clamp((Math.Min(y, World.Height - y) - ragged) / 1.5f, 0f, 1f);
         var coastX = x + (Noise(_detail, x, y, 1.7f) * 0.8f);
         return edge * Smooth(coastX, y, 0.8f, (tx, ty) => World.IsLandAt(Mod(tx, World.Width), Math.Clamp(ty, 0, World.Height - 1)) ? 1f : 0f);

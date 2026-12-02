@@ -54,6 +54,9 @@ public sealed class HudLayout
         _map.Position = offset / stretch;
     }
 
+    /// <summary>斜め見下ろしの地図の建物・人の層。出ている間は、吹き出しの位置をこちらの座標で求める。</summary>
+    public IsoActorView? Iso { get; set; }
+
     /// <summary>引き出しを、画面の左か右の端の、上の帯と下の帯の間に置く。</summary>
     public static void PlaceDrawer(Control panel, bool right, float width)
     {
@@ -67,12 +70,14 @@ public sealed class HudLayout
     /// <summary>HUD の座標の入力を、地図（<c>SubViewport</c>）の座標に直す。</summary>
     public InputEvent ToMap(InputEvent inputEvent) => inputEvent.XformedBy(_map.GetTransform().AffineInverse());
 
-    /// <summary>HUD の部品を、地図の座標の点の上に置く（画面の外や上下の帯にははみ出させない）。</summary>
-    public void PlaceAbove(Control panel, Vector2 mapPoint)
+    /// <summary>HUD の部品を、地図の座標の足元の点の、<paramref name="height"/> px 上に置く（画面の外や上下の帯にははみ出させない）。</summary>
+    public void PlaceAbove(Control panel, Vector2 foot, float height)
     {
         var size = panel.GetCombinedMinimumSize();
         panel.Size = size;
-        var point = _map.GetTransform() * _viewport.CanvasTransform * mapPoint;
+        var point = Iso is { Active: true }
+            ? Iso.HudPoint(foot, height)
+            : _map.GetTransform() * _viewport.CanvasTransform * (foot - new Vector2(0, height));
         var logical = _owner.GetViewport().GetVisibleRect().Size;
         panel.Position = new Vector2(
             Math.Clamp(point.X - (size.X / 2), SideMargin, Math.Max(SideMargin, logical.X - size.X - SideMargin)),
@@ -94,8 +99,10 @@ public sealed class HudLayout
         var height = sprite?.Texture?.GetHeight() ?? 0;
         // 足元（Position）から絵の高さの分だけ上が頭の上
         var toScreen = _map.GetTransform() * _viewport.CanvasTransform;
-        var head = toScreen * (_prophet.GlobalPosition + new Vector2(width / 2f, -height));
-        var foot = toScreen * (_prophet.GlobalPosition + new Vector2(width / 2f, 0));
+        var footPoint = _prophet.GlobalPosition + new Vector2(width / 2f, 0);
+        var iso = Iso is { Active: true };
+        var head = iso ? Iso!.HudPoint(footPoint, height) : toScreen * (footPoint + new Vector2(0, -height));
+        var foot = iso ? Iso!.HudPoint(footPoint, 0) : toScreen * footPoint;
         var logical = _owner.GetViewport().GetVisibleRect().Size;
         var x = Math.Clamp(head.X - (size.X / 2), SideMargin, Math.Max(SideMargin, logical.X - size.X - SideMargin));
         // 頭の上に収まらないとき（地表の上端に立っているときなど）は、予言者を隠さないよう足元の下に出す

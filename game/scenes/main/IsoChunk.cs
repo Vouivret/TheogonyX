@@ -213,7 +213,7 @@ public sealed class IsoChunk
                     var gi = (int)(x * IsoTerrain.Sub);
                     var gj = (int)(y * IsoTerrain.Sub);
                     var height = terrain.HeightAt(x, y);
-                    if (terrain.VertexLand(gi, gj) < 0.55f || height < 8f)
+                    if (terrain.VertexLand(gi, gj) < 0.55f || height < 8f || terrain.IsPad(x, y))
                     {
                         continue;
                     }

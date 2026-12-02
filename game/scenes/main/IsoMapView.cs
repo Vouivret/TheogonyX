@@ -46,8 +46,7 @@ public sealed class IsoMapView
     private readonly Camera2D _camera;
     private readonly ColorRect _backdrop;
     private readonly Node2D _chunkRoot;
-    private readonly PanelContainer _notice;
-    private readonly CanvasItem[] _mapBubbles;
+    private readonly Node2D _actorRoot;
     private readonly IsoMaterials _materials;
     private readonly Dictionary<(int Column, int Band), IsoChunk> _chunks = [];
 
@@ -66,6 +65,7 @@ public sealed class IsoMapView
     private bool _active;
     private float _alpha;
     private bool _shadowForward;
+    private IsoSun _sun;
 
     /// <param name="owner">ノードを探し、足すためのシーンの根。</param>
     public IsoMapView(
@@ -86,6 +86,8 @@ public sealed class IsoMapView
         var world = timeControl.Planet ?? throw new InvalidOperationException("斜め見下ろしの地図には、新しい星が要る");
         _anomalies = AnomaliesOf(world);
         _terrain = new IsoTerrain(world, seed, _settings, _anomalies);
+        _terrain.SetPads(PadsOf());
+        _sun = NewSun();
 
         _viewport = new SubViewport
         {
@@ -99,6 +101,8 @@ public sealed class IsoMapView
         _viewport.AddChild(_backdrop);
         _chunkRoot = new Node2D { Name = "IsoChunks" };
         _viewport.AddChild(_chunkRoot);
+        _actorRoot = new Node2D { Name = "IsoActors" };
+        _viewport.AddChild(_actorRoot);
         _modulate = new CanvasModulate { Name = "IsoAmbience" };
         _viewport.AddChild(_modulate);
         _camera = new Camera2D { Name = "IsoCamera" };
@@ -119,9 +123,6 @@ public sealed class IsoMapView
         owner.AddChild(_screen);
         owner.MoveChild(_screen, owner.GetNode("WorldView").GetIndex() + 1);
 
-        _notice = CreateNotice(owner, "ISO_NOTICE");
-        _mapBubbles = new[] { owner.GetNodeOrNull<CanvasItem>("%ProphetBubbles"), owner.GetNodeOrNull<CanvasItem>("Hud/ResidentVoiceBubble") }
-            .OfType<CanvasItem>().ToArray();
 
         _materials = new IsoMaterials(
             NewMaterial("res://scenes/main/iso_ground.gdshader"), NewMaterial("res://scenes/main/iso_prop.gdshader"),
@@ -133,6 +134,29 @@ public sealed class IsoMapView
 
     /// <summary>地図の作成で例外が起きた。起きた後は何もしない。</summary>
     public bool Failed { get; private set; }
+
+    /// <summary>建物・人・印の「写し」を置く層（地図の中の画面の座標）。<see cref="IsoActorView"/> が使う。</summary>
+    public Node2D ActorRoot => _actorRoot;
+
+    public IsoTerrain Terrain => _terrain;
+
+    /// <summary>地形（高さ）が変わるたびに増える。建物・人の位置を求め直すかを決めるのに使う。</summary>
+    public int TerrainVersion { get; private set; }
+
+    /// <summary>画面の真ん中と、画面の半分の大きさ（地図の中の画面の座標）。映っていない絵を省くのに使う。</summary>
+    public (Vector2 Center, Vector2 Half) View => (_center, ViewRect(_scale));
+
+    /// <summary>地図の中の長さ 1 が、HUD の座標でいくつか。</summary>
+    public float Scale => _scale;
+
+    /// <summary>今の環境光の色（地図の中の物に、全体にかかる）。</summary>
+    public Color Ambient => _modulate.Color;
+
+    /// <summary>太陽の今の位置と向き。</summary>
+    public IsoSun Sun => _sun;
+
+    /// <summary>画面に出ている（重ねている最中を含む）。</summary>
+    public bool Visible => _alpha > 0f;
 
     /// <summary>今の地図の上に、重ねきって出ている。</summary>
     public bool FullyShown => _active && _alpha >= 1f;
@@ -204,6 +228,49 @@ public sealed class IsoMapView
         Wrap();
     }
 
+    /// <summary>画面の真ん中を、そのマス（整数がマスの中心）にする。追いかけるときに毎フレーム呼ぶ。</summary>
+    public void CenterOn(double column, double row) => Guard(() =>
+    {
+        var wrapped = _terrain.Projection.WrapColumn(column);
+        var (x, y) = _terrain.Projection.ProjectUnwrapped(wrapped, row, _terrain.CellHeightAt(wrapped, row));
+        var moved = new Vector2((float)x, (float)y) - _center;
+        _center += moved;
+        _anchorWorld += moved;
+    });
+
+    /// <summary>
+    /// 地図の座標（マス (列 c, 行 r) が c から c + 1 を占める）の点の、HUD の座標。東西は、画面の真ん中にいちばん近い 1 周に置く。
+    /// </summary>
+    /// <param name="up">地面からの高さ（地図の中の長さ）。</param>
+    public Vector2 ToHud(float x, float y, float up = 0f)
+    {
+        return ViewToHud(TileToView(x, y, _terrain.HeightAt(x, y) + up));
+    }
+
+    /// <summary>地図の中の画面の座標の点の、HUD の座標。</summary>
+    public Vector2 ViewToHud(Vector2 view) => ((view - _center) * _scale) + (LogicalSize / 2f);
+
+    /// <summary>地図の座標の点の、地図の中の画面の座標。東西は画面の真ん中にいちばん近い 1 周に置く。</summary>
+    public Vector2 TileToView(float x, float y, float height) => TileToView(x, y, height, out _);
+
+    /// <param name="turns">何周ずらして置いたか。</param>
+    public Vector2 TileToView(float x, float y, float height, out int turns)
+    {
+        var circumference = _terrain.World.Width;
+        var column = ((_center.X / IsoTerrain.HalfWidth) + (_center.Y / IsoTerrain.HalfHeight)) / 2f;
+        turns = (int)MathF.Round((column - (x - 0.5f)) / circumference);
+        var shifted = x + (turns * circumference);
+        return new Vector2((shifted - y) * IsoTerrain.HalfWidth, ((shifted + y - 1f) * IsoTerrain.HalfHeight) - height);
+    }
+
+    /// <summary>HUD の座標の点に映っている地面のマスと、その地図の座標（列は 1 周の範囲）。</summary>
+    public (int Column, int Row, double X, double Y) PickTile(Vector2 hud)
+    {
+        var view = ((hud - (LogicalSize / 2f)) / _scale) + _center;
+        var (column, row) = _terrain.Projection.Pick(view.X, view.Y, IsoTerrain.MaxHeight, _terrain.CellHeightAt);
+        return (IsoProjection.CellOf(column), IsoProjection.CellOf(row), column + 0.5, row + 0.5);
+    }
+
     /// <summary>画面の真ん中に映っている位置（列は 1 周の範囲。整数がマスの中心）。</summary>
     public (double Column, double Row) CenterOnMap() =>
         _terrain.Projection.Pick(_center.X, _center.Y, IsoTerrain.MaxHeight, _terrain.CellHeightAt);
@@ -220,6 +287,9 @@ public sealed class IsoMapView
         {
             // 世界再創生: 地形から作り直す
             _terrain = new IsoTerrain(world, _seed, _settings, anomalies);
+            _terrain.SetPads(PadsOf());
+            _sun = NewSun();
+            TerrainVersion++;
             _anomalies = anomalies;
             ApplyTerrainToMaterials();
             foreach (var chunk in _chunks.Values)
@@ -228,6 +298,24 @@ public sealed class IsoMapView
             }
             _chunks.Clear();
             return;
+        }
+        var padded = _terrain.SetPads(PadsOf());
+        if (padded.Count > 0)
+        {
+            // 平らにした所のまわりも、高さと陰が変わる
+            TerrainVersion++;
+            ApplyTerrainToMaterials();
+            foreach (var (column, row) in padded)
+            {
+                for (var tx = column - 2; tx <= column + 3; tx += 5)
+                {
+                    for (var ty = row - 2; ty <= row + 3; ty += 5)
+                    {
+                        var region = world.RegionAt(((tx % world.Width) + world.Width) % world.Width, Math.Clamp(ty, 0, world.Height - 1));
+                        MarkDirty((world.Grid.ColumnOf(region), world.Grid.BandOf(region)));
+                    }
+                }
+            }
         }
         for (var region = 0; region < anomalies.Length; region++)
         {
@@ -308,7 +396,6 @@ public sealed class IsoMapView
             Name = "IsoNotice",
             ThemeTypeVariation = "Bubble",
             MouseFilter = Control.MouseFilterEnum.Ignore,
-            Visible = key != "ISO_NOTICE",
         };
         notice.AddChild(new Label { Name = "IsoNoticeText", Text = key });
         owner.GetNode("Hud").AddChild(notice);
@@ -329,10 +416,22 @@ public sealed class IsoMapView
         {
             Failed = true;
             _screen.Visible = false;
-            _notice.Visible = false;
             _viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
             ReportFailure(_owner, ex);
         }
+    }
+
+    private IsoSun NewSun() => new(_settings.Sun, _terrain.World.Height, _terrain.HeightAt);
+
+    // 建物と廃墟の 2 × 2 マスの左上（建物の下の地面を平らにする）
+    private List<(int Column, int Row)> PadsOf()
+    {
+        var civilization = _timeControl.Civilization;
+        return
+        [
+            .. (civilization?.Ruins ?? []).Select(ruin => (ruin.Column, ruin.Row)),
+            .. (civilization?.Buildings ?? []).Select(building => (building.Column, building.Row)),
+        ];
     }
 
     private TileType?[] AnomaliesOf(RegionalWorld world) =>
@@ -371,6 +470,9 @@ public sealed class IsoMapView
             // 午後は太陽が西なので、影は手前（画面の右下）へ倒れる
             _shadowForward = progress > 0.5f;
         }
+        _sun.Progress = progress;
+        _sun.Daylight = daylight;
+        _sun.Forward = _shadowForward;
         foreach (var material in new[] { _materials.Ground, _materials.Prop, _materials.Shadow })
         {
             material.SetShaderParameter("sun_progress", progress);
@@ -417,18 +519,7 @@ public sealed class IsoMapView
         _screen.Visible = visible;
         _screen.Modulate = new Color(1f, 1f, 1f, _alpha);
         _viewport.RenderTargetUpdateMode = visible ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
-        // 建物・人は段 2 まで出さないので、地図の上の人に付く吹き出しも隠す
-        foreach (var bubble in _mapBubbles)
-        {
-            bubble.Modulate = new Color(1f, 1f, 1f, _active ? 0f : 1f);
-        }
-        _notice.Visible = _active;
         var logical = LogicalSize;
-        if (_active)
-        {
-            var size = _notice.GetCombinedMinimumSize();
-            _notice.Position = new Vector2((logical.X - size.X) / 2f, HudLayout.TopBarHeight + 2);
-        }
         if (!visible)
         {
             return;

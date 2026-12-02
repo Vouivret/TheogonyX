@@ -112,17 +112,37 @@ public sealed class CarvingView
         }
         foreach (var carving in carvings)
         {
-            var mark = new GlyphView
-            {
-                Size = new Vector2(MarkSize * carving.Sentence.Words.Count, MarkSize),
-                Position = _terrainOrigin + new Vector2(carving.Column * WorldScreen.TileSize + 2, carving.Row * WorldScreen.TileSize - MarkSize),
-                MouseFilter = Control.MouseFilterEnum.Ignore,
-            };
-            mark.Show(script.Script, carving.Sentence, carving.Stage, Mason(script, carving));
+            var mark = CreateMark(carving)!;
+            mark.Position = _terrainOrigin + new Vector2(carving.Column * WorldScreen.TileSize + 2, carving.Row * WorldScreen.TileSize - MarkSize);
             _hits.Add((new Rect2(mark.Position, mark.Size), carving));
             _marks.AddChild(mark);
         }
     }
+
+    /// <summary>印を描いた字の絵を作る（位置は置く側が決める）。斜め見下ろしの地図も、これで同じ字を描く。</summary>
+    public GlyphView? CreateMark(CarvedGlyph carving)
+    {
+        if (_prophet.Script is not { } script)
+        {
+            return null;
+        }
+        var mark = new GlyphView
+        {
+            Size = new Vector2(MarkSize * carving.Sentence.Words.Count, MarkSize),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        mark.Show(script.Script, carving.Sentence, carving.Stage, Mason(script, carving));
+        return mark;
+    }
+
+    /// <summary>今の印の一覧の見分け（変わったら、斜め見下ろしの地図の印も作り直す）。</summary>
+    public string Signature => _shown;
+
+    /// <summary>今の印の一覧。</summary>
+    public IReadOnlyList<CarvedGlyph> Carvings => _prophet.Script?.Carvings ?? [];
+
+    /// <summary>印を押したときと同じに、拓本の欄を開く。</summary>
+    public void OpenCarving(CarvedGlyph carving) => Open(carving);
 
     // 拓本の欄に文を大きく出し、その字を手帳に載せる
     private void Open(CarvedGlyph carving)
