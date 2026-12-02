@@ -80,7 +80,9 @@ public sealed class IsoChunk
         var originX = column * world.RegionSize;
         var originY = band * world.RegionSize;
         // 星の外は平らな海なので、分割を 1 つにする
-        chunk.BuildGround(terrain, materials, originX, originY, world.RegionSize, inside ? IsoTerrain.Sub : 1);
+        // 星の外のまとまりも、星の端に隣り合う段は、張り出した陸の分を細かく作る
+        var nearEdge = inside || band == -1 || band == world.Grid.Bands;
+        chunk.BuildGround(terrain, materials, originX, originY, world.RegionSize, nearEdge ? IsoTerrain.Sub : 1);
         if (inside)
         {
             chunk.BuildProps(terrain, settings, materials, originX, originY, world.RegionSize);

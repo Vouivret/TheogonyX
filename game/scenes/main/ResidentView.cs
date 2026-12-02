@@ -24,6 +24,7 @@ public sealed class ResidentView
     private const float ArrivedDistance = 0.5f;
 
     private const int DollKinds = 7;
+    private const uint LandAttempts = 8; // 陸のマスの上の点を引き直す回数
     private const int IconSize = 12; // 欲求の印の大きさ（px）
     private const float ChildScale = 0.7f;
     private const float CoupleGap = 3f; // 並んで寝るつがいの、建物のそばの点からのずれ（px）
@@ -376,15 +377,30 @@ public sealed class ResidentView
     private int? FriendOf(Resident person) => _timeControl.Residents?.ClosestOf(person.Id, _needs.Affinity.FriendAtOrAbove);
 
     // 地域の中の点（足元）。列は地域の幅、行は地表の高さの中から、ハッシュで選ぶ
+    // 陸のマスの上の点が出るまで、ハッシュを替えて引き直す（海のマスに立たない。見た目だけ）。引き直しても出なければ、いちばん近い陸のマスの中心
     private Vector2 RandomPointIn(int region, uint index, uint step)
     {
         var size = WorldScreen.TileSize;
         var rect = _rules.Layout.TileRect(region, _rules.Rows);
         var left = rect.Column * size;
         var width = rect.Width * size;
-        var x = left + (2 + (CrowdHash.Next01(_seed, index, step * 2) * (width - 4)));
-        var y = (rect.Row * size) + DollHeight + (CrowdHash.Next01(_seed, index, (step * 2) + 1) * ((rect.Height * size) - DollHeight));
-        return _terrainOrigin + new Vector2(Mathf.Floor(x), Mathf.Floor(y));
+        var world = _timeControl.Planet;
+        var point = Vector2.Zero;
+        for (uint attempt = 0; attempt < LandAttempts; attempt++)
+        {
+            var channel = (step * 2) + (attempt * 0x10000);
+            var x = left + (2 + (CrowdHash.Next01(_seed, index, channel) * (width - 4)));
+            var y = (rect.Row * size) + DollHeight + (CrowdHash.Next01(_seed, index, channel + 1) * ((rect.Height * size) - DollHeight));
+            point = new Vector2(Mathf.Floor(x), Mathf.Floor(y));
+            var (column, row) = ((int)Mathf.Floor(point.X / size), (int)Mathf.Floor(point.Y / size));
+            // 最初のうちは海岸でない陸のマスだけ（海岸線の描き方のずれで海に見えない）、引き直しが続けば海岸の陸のマスも使う
+            if (world is null || (attempt < LandAttempts / 2 ? LandSpot.IsInland(world, column, row) : LandSpot.IsLand(world, column, row)))
+            {
+                return _terrainOrigin + point;
+            }
+        }
+        var nearest = LandSpot.Nearest(world, rect, point / size);
+        return _terrainOrigin + (nearest is { } center ? new Vector2(Mathf.Floor(center.X * size), Mathf.Floor(center.Y * size)) : point);
     }
 
     private Vector2 CenterOf(int region)

@@ -1,10 +1,13 @@
 // 高さのテクスチャを読んで、山や丘が落とす影を求める。iso_sun.gdshaderinc の後に取り込む。
 
+// 星の南北の端の外に張り出した陸の行数（IsoTerrain.PadRows と同じ）
+const float PAD_ROWS = 6.0;
+
 float height_at(sampler2D map, vec2 p) {
-	if (p.y < 0.0 || p.y > map_size.y) {
+	if (p.y < -PAD_ROWS || p.y > map_size.y + PAD_ROWS) {
 		return 0.0;
 	}
-	vec2 uv = (p * sub + 0.5) / vec2(map_size.x * sub, map_size.y * sub + 1.0);
+	vec2 uv = vec2(p.x * sub + 0.5, (p.y + PAD_ROWS) * sub + 0.5) / vec2(map_size.x * sub, (map_size.y + 2.0 * PAD_ROWS) * sub + 1.0);
 	return textureLod(map, uv, 0.0).r;
 }
 

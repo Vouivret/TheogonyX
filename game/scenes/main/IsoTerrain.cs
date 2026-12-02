@@ -32,11 +32,20 @@ public sealed class IsoTerrain
 
     private const float MaxHill = 112f;
 
+    /// <summary>星の南北の端の外に、陸を張り出して持つ行数（マス）。端の海岸線を揺らすための見た目だけの陸で、星の陸と海は変えない。</summary>
+    public const int PadRows = 6;
+
+    private const int PadSub = PadRows * Sub;
+
+    // 建物の下の地面の、いちばん低い高さ（海岸のすぐ上の浜の高さ）
+    private const float MinPadLevel = 5f;
+
     private readonly FastNoiseLite _warp;
     private readonly FastNoiseLite _detail;
     private readonly FastNoiseLite _ridge;
     private readonly float[] _height;
     private readonly float[] _baseHeight;
+    private readonly float[] _baseLand;
     private readonly float[] _land;
     private readonly HashSet<(int Column, int Row)> _padTiles = [];
     private List<(int Column, int Row)> _pads = [];
@@ -61,20 +70,21 @@ public sealed class IsoTerrain
 
         Columns = world.Width * Sub;
         Rows = world.Height * Sub;
-        _height = new float[Columns * (Rows + 1)];
-        _land = new float[Columns * (Rows + 1)];
-        for (var j = 0; j <= Rows; j++)
+        _height = new float[Columns * (Rows + 1 + (2 * PadSub))];
+        _land = new float[_height.Length];
+        for (var j = -PadSub; j <= Rows + PadSub; j++)
         {
             for (var i = 0; i < Columns; i++)
             {
                 var x = i / (float)Sub;
                 var y = j / (float)Sub;
                 var land = ComputeLand(x, y);
-                _land[(j * Columns) + i] = land;
-                _height[(j * Columns) + i] = ComputeHeight(x, y, land);
+                _land[IndexOf(i, j)] = land;
+                _height[IndexOf(i, j)] = ComputeHeight(x, y, land);
             }
         }
         _baseHeight = (float[])_height.Clone();
+        _baseLand = (float[])_land.Clone();
     }
 
     public RegionalWorld World { get; }
@@ -106,21 +116,30 @@ public sealed class IsoTerrain
         var changed = _pads.Except(pads).Concat(pads.Except(_pads)).ToList();
         _pads = [.. pads];
         Array.Copy(_baseHeight, _height, _height.Length);
+        Array.Copy(_baseLand, _land, _land.Length);
         _padTiles.Clear();
         foreach (var (column, row) in pads)
         {
-            var level = HeightAt(column + 1f, row + 1f);
-            if (level < 1f || !World.IsLandAt(Mod(column + 1, World.Width), Math.Clamp(row + 1, 0, World.Height - 1)))
+            // 星の陸のマスの上の建物は、海岸線のずれで海に沈まないよう、2 × 2 マスを陸にする（低い浜の高さを下限にする）
+            if (!World.IsLandAt(Mod(column + 1, World.Width), Math.Clamp(row + 1, 0, World.Height - 1)))
             {
                 continue;
             }
+            var level = MathF.Max(HeightAt(column + 1f, row + 1f), MinPadLevel);
+            for (var i = column * Sub; i <= (column + 2) * Sub; i++)
+            {
+                for (var j = Math.Max(-PadSub, row * Sub); j <= Math.Min(Rows + PadSub, (row + 2) * Sub); j++)
+                {
+                    _land[IndexOf(i, j)] = MathF.Max(_land[IndexOf(i, j)], 0.65f);
+                }
+            }
             for (var i = (column - 1) * Sub; i <= (column + 3) * Sub; i++)
             {
-                for (var j = Math.Max(0, (row - 1) * Sub); j <= Math.Min(Rows, (row + 3) * Sub); j++)
+                for (var j = Math.Max(-PadSub, (row - 1) * Sub); j <= Math.Min(Rows + PadSub, (row + 3) * Sub); j++)
                 {
-                    if (_land[(j * Columns) + Mod(i, Columns)] >= 0.5f)
+                    if (_land[IndexOf(i, j)] >= 0.5f)
                     {
-                        _height[(j * Columns) + Mod(i, Columns)] = level;
+                        _height[IndexOf(i, j)] = level;
                     }
                 }
             }
@@ -150,10 +169,13 @@ public sealed class IsoTerrain
         };
 
     /// <summary>星の画面の格子の高さ。星の外は 0。</summary>
-    public float VertexHeight(int i, int j) => j < 0 || j > Rows ? 0f : _height[(j * Columns) + Mod(i, Columns)];
+    public float VertexHeight(int i, int j) => j < -PadSub || j > Rows + PadSub ? 0f : _height[IndexOf(i, j)];
 
     /// <summary>格子の点の陸らしさ（0.5 が海岸線）。星の外は海。</summary>
-    public float VertexLand(int i, int j) => j < 0 || j > Rows ? 0f : _land[(j * Columns) + Mod(i, Columns)];
+    public float VertexLand(int i, int j) => j < -PadSub || j > Rows + PadSub ? 0f : _land[IndexOf(i, j)];
+
+    // 格子の点の、配列の中の位置（星の外に張り出した行を含む）
+    private int IndexOf(int i, int j) => ((j + PadSub) * Columns) + Mod(i, Columns);
 
     /// <summary>地図の座標の高さ（格子の間は比例でつなぐ）。</summary>
     public float HeightAt(float x, float y)
@@ -176,7 +198,7 @@ public sealed class IsoTerrain
     {
         var bytes = new byte[_height.Length * sizeof(float)];
         Buffer.BlockCopy(_height, 0, bytes, 0, bytes.Length);
-        return ImageTexture.CreateFromImage(Image.CreateFromData(Columns, Rows + 1, false, Image.Format.Rf, bytes));
+        return ImageTexture.CreateFromImage(Image.CreateFromData(Columns, Rows + 1 + (2 * PadSub), false, Image.Format.Rf, bytes));
     }
 
     /// <summary>
@@ -270,10 +292,10 @@ public sealed class IsoTerrain
 
     private float ComputeLand(float x, float y)
     {
-        // 星の南北の端は海にする（端の外は氷の海につながる）。端の陸が直線の崖にならないよう、海岸線を崩す
-        // ノイズは ±0.5 ほどなので、振れ幅を大きく取る（平均は今までと同じ 1 マスほど）
-        var ragged = Math.Max(0f, 1.5f + (Noise(_detail, x + 17f, y, 0.9f) * 2f) + (Noise(_detail, x + 41f, y + 13f, 2.6f) * 1f) + (Noise(_warp, x + 9f, y + 5f, 0.8f) * 5f));
-        var edge = Math.Clamp((Math.Min(y, World.Height - y) - ragged) / 1.5f, 0f, 1f);
+        // 星の南北の端の外に、陸を張り出して、その先を海岸線にする（星の陸と海は変えず、端の陸は削らない）。
+        // 張り出す長さをノイズで大きくうねらせて、定規で引いたような直線にしない。ノイズは ±0.5 ほどなので、振れ幅を大きく取る
+        var reach = Math.Clamp(3.4f + (Noise(_warp, x + 9f, y + 5f, 1.1f) * 5f) + (Noise(_detail, x + 17f, y, 1f) * 3f) + (Noise(_detail, x + 41f, y + 13f, 2.6f) * 1.4f), 1.6f, PadRows - 0.8f);
+        var edge = Math.Clamp((Math.Min(y, World.Height - y) + reach) / 1.5f, 0f, 1f);
         var coastX = x + (Noise(_detail, x, y, 1.7f) * 0.8f);
         return edge * Smooth(coastX, y, 0.8f, (tx, ty) => World.IsLandAt(Mod(tx, World.Width), Math.Clamp(ty, 0, World.Height - 1)) ? 1f : 0f);
     }

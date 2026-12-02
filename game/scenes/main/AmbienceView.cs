@@ -82,7 +82,10 @@ public sealed class AmbienceView
         var startOffset = new Vector2(start.Column + _columnInRegion - startColumn, start.Row) * WorldScreen.TileSize;
         _prophet.Position = terrain.Position + startOffset + new Vector2(startColumn * WorldScreen.TileSize, 0);
 
-        (_flame, _campfireLight) = CreateCampfire(_prophet.GetParent(), terrain.Position + startOffset, campfireSettings);
+        // 焚き火は、予言者が最初に立つ地域の、陸のマスに置く（海のマスなら、いちばん近い陸のマスへ）
+        var campfireColumn = start.Column + _columnInRegion - startColumn + campfireSettings.Column - 1;
+        var campfireFoot = terrain.Position + LandFoot(startRegion, campfireColumn, start.Row);
+        (_flame, _campfireLight) = CreateCampfire(_prophet.GetParent(), campfireFoot, campfireSettings);
 
         // 色は白にし、向きと強さだけを受け持つ（色は CanvasModulate がかける）。法線マップのある絵だけに当てる。
         _sunLight = new DirectionalLight2D
@@ -140,7 +143,7 @@ public sealed class AmbienceView
         if (_timeControl.Prophet is { } prophetState)
         {
             var rect = _civilizationRules.Layout.TileRect(prophetState.Region, _civilizationRules.Rows);
-            _prophet.Position = _terrainPosition + new Vector2((rect.Column + _columnInRegion) * WorldScreen.TileSize, rect.Row * WorldScreen.TileSize);
+            _prophet.Position = _terrainPosition + LandFoot(prophetState.Region, rect.Column + _columnInRegion, rect.Row);
         }
 
         if (world.IsDestroyed)
@@ -186,7 +189,7 @@ public sealed class AmbienceView
             }
             var rect = _civilizationRules.Layout.TileRect(gods[index].Prophet.Region, _civilizationRules.Rows);
             var column = rect.Column + _columnInRegion - (2 * gods[index].Id);
-            sprite.Position = _terrainPosition + new Vector2(column * WorldScreen.TileSize, rect.Row * WorldScreen.TileSize);
+            sprite.Position = _terrainPosition + LandFoot(gods[index].Prophet.Region, column, rect.Row);
             sprite.Texture = _prophet.Texture;
             sprite.Hframes = _prophet.Hframes;
             sprite.Offset = _prophet.Offset;
@@ -194,11 +197,25 @@ public sealed class AmbienceView
         }
     }
 
-    // 薪は昼も置いておき、炎と明かりは灯っている間だけ出す。足元は予言者と同じく地表の上端に合わせ、原点を足元にする。
-    private static (Sprite2D Flame, PointLight2D Light) CreateCampfire(Node parent, Vector2 terrainPosition, CampfireSettings settings)
+    // 予言者・神の予言者・焚き火の足元（地表の原点から見た px。絵の左端が x）。地表の上端に立つが、そのマスが海なら、地域の中のいちばん近い陸のマスの中心に立つ
+    private Vector2 LandFoot(int region, int column, int row)
     {
         var size = WorldScreen.TileSize;
-        var foot = terrainPosition + new Vector2((settings.Column - 1) * size, 0);
+        var original = new Vector2(column * size, row * size);
+        if (_timeControl.Planet is not { } world || LandSpot.IsInland(world, column, row))
+        {
+            return original;
+        }
+        var rect = _civilizationRules.Layout.TileRect(region, _civilizationRules.Rows);
+        return LandSpot.Nearest(world, rect, new Vector2(column + 0.5f, row + 0.5f)) is { } center
+            ? new Vector2((center.X - 0.5f) * size, center.Y * size)
+            : original;
+    }
+
+    // 薪は昼も置いておき、炎と明かりは灯っている間だけ出す。足元は予言者と同じく地表の上端に合わせ、原点を足元にする。
+    private static (Sprite2D Flame, PointLight2D Light) CreateCampfire(Node parent, Vector2 foot, CampfireSettings settings)
+    {
+        var size = WorldScreen.TileSize;
 
         var wood = new Sprite2D
         {
