@@ -1,0 +1,9 @@
+id: resident
+file: game/assets/iso/resident.png
+style: painted
+footprint: [1, 1]
+height: 1.6
+fit: height
+stand: center
+prompt: "one stone age villager standing, full body, simple brown cloth tunic, bare arms, facing the lower right"
+note: 住人 1 人。高さは今の絵（14 px × 2.5 倍 ≒ マス 1.6 個ぶん）に合わせた。

@@ -1,0 +1,9 @@
+id: tree
+file: game/assets/iso/tree.png
+style: painted
+footprint: [1, 1]
+height: 3
+fit: height
+stand: center
+prompt: "one broadleaf tree with a rounded clustered leafy crown and a short brown trunk"
+note: 広葉樹 1 本。高さは仮。

@@ -1,0 +1,15 @@
+# 斜め見下ろしの地図（--iso）の絵の発注。形式は ai-game-asset-orchestrator の docs/domain/asset-order-format.md。
+# ゲームのマスは 44 × 22（IsoTerrain.HalfWidth・HalfHeight の 2 倍）。暮らしの視点で潰れないよう 8 倍で作る。
+id: theogonyx
+engine: godot4
+iso:
+  tile: [352, 176]
+  height_unit: 176   # 高さ「マス 1 個ぶん」= マスの菱形の高さ
+styles:
+  painted:
+    prefix: "Hand-painted detailed game object for a 2D isometric strategy game, smooth painterly shading, thin dark outline, soft even overhead light, primitive stone age settlement, earthy colors of straw, clay, brown wood and muted green"
+    negative: "pixel art, photo, 3d render, cast shadow, ground shadow, dark ellipse under object, strong directional light, ground, grass base, text, frame"
+    # TODO(AI_UNSURE): 絵柄の見本。人間が手描きふうの見本を作るまでの仮置き（場所は art-orders/human-request.md）。
+    references: [game/assets/iso_demo/human/h_hut.png, game/assets/iso_demo/human/h_tree.png]
+preview:
+  ground: "#6E7F4A"
