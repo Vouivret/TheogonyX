@@ -25,8 +25,11 @@ public sealed class BuildingView
         [BuildingType.HouseBrick] = "res://assets/sprites/building_house_brick.png",
     };
 
-    private const string RuinTexturePath = "res://assets/sprites/building_ruin.png";
-    private const string OverbuiltHouseTexturePath = "res://assets/sprites/building_overbuild.png";
+    /// <summary>地上の廃墟の絵。</summary>
+    public const string RuinTexturePath = "res://assets/sprites/building_ruin.png";
+
+    /// <summary>廃墟の上に建て増しした家の絵。</summary>
+    public const string OverbuiltHouseTexturePath = "res://assets/sprites/building_overbuild.png";
 
     private const int MaxAnimated = 2;
     private const int SearchTiles = 10;

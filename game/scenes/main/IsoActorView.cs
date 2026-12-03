@@ -11,7 +11,7 @@ namespace TheogonyX.Scenes.Main;
 /// 位置と動きの計算は、今の地図の各 View が持つ絵（<c>Actors</c> の下のノード）のままで、ここはそれを毎フレーム写し取って、
 /// <see cref="IsoProjection"/> で画面の点にする。シミュレーションにも歩き方にも関わらない見た目だけの層。
 /// 前後は斜めの列の番号で決め（<see cref="IsoChunk"/> と同じ番号の体系）、予言者と印は手前に出す。
-/// 絵は今のドット絵を <see cref="ArtScale"/> 倍・最近傍で置く。わらぶき小屋と住人は、納品した手描きふうの絵（<see cref="IsoArt"/>）に替える（段 3）。
+/// 絵は今のドット絵を <see cref="ArtScale"/> 倍・最近傍で置く。建物・廃墟と住人は、納品した手描きふうの絵（<see cref="IsoArt"/>）に替える（段 3）。
 /// TODO(AI_UNSURE): 半透明の濃さ（<c>SeeThroughAlpha</c>）、焚き火の光の輪の大きさと強さ、影の濃さは、AI が画面を見て仮に決めた（人間が写真を見て決め直す）。
 /// </summary>
 public sealed class IsoActorView
@@ -78,6 +78,12 @@ public sealed class IsoActorView
         _actors = owner.GetNode<Sprite2D>("%Prophet").GetParent();
         _origin = owner.GetNode<TileMapLayer>("%Terrain").Position;
         _art[BuildingView.TexturePaths[BuildingType.HouseHut]] = IsoArt.Load("hut");
+        _art[BuildingView.TexturePaths[BuildingType.HouseTimber]] = IsoArt.Load("house_timber");
+        _art[BuildingView.TexturePaths[BuildingType.HouseBrick]] = IsoArt.Load("house_brick");
+        _art[BuildingView.TexturePaths[BuildingType.Workshop]] = IsoArt.Load("workshop");
+        _art[BuildingView.TexturePaths[BuildingType.Shrine]] = IsoArt.Load("shrine");
+        _art[BuildingView.RuinTexturePath] = IsoArt.Load("ruin");
+        _art[BuildingView.OverbuiltHouseTexturePath] = IsoArt.Load("house_overbuild");
         var resident = IsoArt.Load("resident");
         foreach (var path in ResidentView.DollPaths)
         {
@@ -284,7 +290,8 @@ public sealed class IsoActorView
             Casts = parent is null && source is Sprite2D && !name.Contains("Flame", StringComparison.Ordinal),
             IsFlame = parent is null && name == "CampfireFlame",
             Replaceable = parent is null
-                && (name.StartsWith("Building", StringComparison.Ordinal) || name.StartsWith("Resident", StringComparison.Ordinal)),
+                && (name.StartsWith("Building", StringComparison.Ordinal) || name.StartsWith("Ruin", StringComparison.Ordinal)
+                    || name.StartsWith("Resident", StringComparison.Ordinal)),
             Kind = name.StartsWith("Building", StringComparison.Ordinal) || name.StartsWith("Ruin", StringComparison.Ordinal) ? 1
                 : name.StartsWith("Mark", StringComparison.Ordinal) ? 2 : 0,
         };
@@ -809,7 +816,7 @@ public sealed class IsoActorView
 
         public bool IsBuilding { get; init; }
 
-        /// <summary>手描きふうの絵に替える対象（建物と住人）。</summary>
+        /// <summary>手描きふうの絵に替える対象（建物・廃墟と住人）。</summary>
         public bool Replaceable { get; init; }
 
         public IsoArt? Art { get; set; }
