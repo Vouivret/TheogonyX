@@ -1,0 +1,9 @@
+id: ruin
+file: game/assets/iso/ruin.png
+style: painted_town
+footprint: [2, 2]
+height: 1.2
+fit: footprint
+prompt: "the ruin of a small house, broken grey stone walls, fallen stones and rotten beams, no roof"
+negative: "intact roof, smoke, fire"
+note: 廃墟。高さは仮。

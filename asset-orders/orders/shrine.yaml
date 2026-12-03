@@ -1,0 +1,9 @@
+id: shrine
+file: game/assets/iso/shrine.png
+style: painted_town
+footprint: [2, 2]
+height: 2.0
+fit: footprint
+prompt: "a small sacred shrine on a low stone platform with steps, wooden pillars and a pitched roof, a carved totem inside"
+negative: "church, cross, temple of a real religion"
+note: 文化の閾値を越えて建つ祠。現実の宗教の印は入れない。高さは仮。

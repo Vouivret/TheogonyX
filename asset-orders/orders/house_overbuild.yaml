@@ -1,0 +1,8 @@
+id: house_overbuild
+file: game/assets/iso/house_overbuild.png
+style: painted_town
+footprint: [2, 2]
+height: 3.2
+fit: footprint
+prompt: "a two story half-timbered house built on top of an old grey stone ruin foundation, slate roof, door facing the lower right"
+note: 廃墟の上に建て直した家。今の building_overbuild.png の代わり。高さは仮。

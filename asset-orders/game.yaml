@@ -11,5 +11,10 @@ styles:
     negative: "pixel art, photo, 3d render, cast shadow, ground shadow, dark ellipse under object, strong directional light, ground, grass base, text, frame"
     # 絵柄の見本。2026-12-03 に人間が Gemini で作った絵（art-orders/human-request.md の文）から切り出した。
     references: [game/assets/iso_demo/human/h_hut.png, game/assets/iso_demo/human/h_tree.png, game/assets/iso_demo/human/h_resident.png]
+  # 石器時代より後の建物（木組み・れんが・石）用。前置きから「石器時代の集落」を外しただけで、見本は同じ。
+  painted_town:
+    prefix: "Hand-painted detailed game object for a 2D isometric strategy game, smooth painterly shading, thin dark outline, soft even overhead light, ancient to medieval village, earthy natural colors"
+    negative: "pixel art, photo, 3d render, cast shadow, ground shadow, dark ellipse under object, strong directional light, ground, grass base, text, frame"
+    references: [game/assets/iso_demo/human/h_hut.png, game/assets/iso_demo/human/h_tree.png]
 preview:
   ground: "#6E7F4A"

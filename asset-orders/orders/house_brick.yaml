@@ -1,0 +1,8 @@
+id: house_brick
+file: game/assets/iso/house_brick.png
+style: painted_town
+footprint: [2, 2]
+height: 2.3
+fit: footprint
+prompt: "a sturdy red brick village house with a dark slate tile pitched roof and small windows, door facing the lower right"
+note: れんがの家。高さは仮。
