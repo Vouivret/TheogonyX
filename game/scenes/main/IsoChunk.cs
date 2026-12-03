@@ -7,7 +7,7 @@ using TheogonyX.Data;
 namespace TheogonyX.Scenes.Main;
 
 /// <summary>まとまりを描くときに使う、全体で 1 つのシェーダーの素材と絵。</summary>
-public sealed record IsoMaterials(ShaderMaterial Ground, ShaderMaterial Prop, ShaderMaterial Shadow, Texture2D Atlas);
+public sealed record IsoMaterials(ShaderMaterial Ground, ShaderMaterial Prop, ShaderMaterial Shadow, Texture2D Atlas, IsoArt Tree);
 
 /// <summary>
 /// 斜め見下ろしの地図の、地域 1 つ分（12 × 12 マス）のまとまり。斜めの列（列 + 行）ごとの帯に分けて、地面・影・物を持つ。
@@ -198,7 +198,8 @@ public sealed class IsoChunk
 
     private void BuildProps(IsoTerrain terrain, IsoSettings settings, IsoMaterials materials, int originX, int originY, int size)
     {
-        var bands = new SortedDictionary<int, List<(float Depth, Vector2 Foot, Vector2 Map, Rect2 Uv, float Scale)>>();
+        var bands = new SortedDictionary<int, List<PropItem>>();
+        var atlasSize = materials.Atlas.GetSize();
         var world = terrain.World;
         var seed = unchecked((uint)terrain.Seed);
         for (var tx = originX; tx < originX + size; tx++)
@@ -233,8 +234,11 @@ public sealed class IsoChunk
                     {
                         bands[band] = list = [];
                     }
-                    var uv = IsoPropArt.UvOf(prop, (int)(Draw(5) * 60));
-                    list.Add((depth, Screen(x, y, height), new Vector2(x, y), uv, scale * (0.9f + (Draw(6) * 0.25f))));
+                    var hand = prop == IsoProp.Broadleaf;
+                    var region = hand ? IsoPropArt.TreeRegion(materials.Tree) : IsoPropArt.RegionOf(prop, (int)(Draw(5) * 60));
+                    var foot = hand ? materials.Tree.Anchor : IsoPropArt.Foot;
+                    var perPixel = (hand ? materials.Tree.MapPerPixel : scale) * (0.9f + (Draw(6) * 0.25f));
+                    list.Add(new PropItem(depth, Screen(x, y, height), new Vector2(x, y), region, foot, perPixel));
                 }
             }
         }
@@ -242,8 +246,8 @@ public sealed class IsoChunk
         foreach (var (band, list) in bands)
         {
             list.Sort((a, b) => a.Depth.CompareTo(b.Depth));
-            Add(materials.Shadow, materials.Atlas, PropMesh(list, shadow: true), originX + originY + band, ShadowOrder);
-            Add(materials.Prop, materials.Atlas, PropMesh(list, shadow: false), originX + originY + band, PropOrder);
+            Add(materials.Shadow, materials.Atlas, PropMesh(list, atlasSize, shadow: true), originX + originY + band, ShadowOrder);
+            Add(materials.Prop, materials.Atlas, PropMesh(list, atlasSize, shadow: false), originX + originY + band, PropOrder);
         }
     }
 
@@ -293,8 +297,11 @@ public sealed class IsoChunk
         return tree < 0.008f || (steep > 16f && tree < 0.06f) || (height < 14f && tree < 0.035f) ? (IsoProp.Rock, 0.36f) : null;
     }
 
+    // 帯に並べる物 1 つ。Region はまとめた絵の中の範囲（px）、FootInArt はその中の足元
+    private sealed record PropItem(float Depth, Vector2 Foot, Vector2 Map, Rect2 Region, Vector2 FootInArt, float Scale);
+
     // 影の面は、足元の位置と、足元からの横と高さを持ち、シェーダーが太陽と反対の向きに倒す
-    private static ArrayMesh PropMesh(List<(float Depth, Vector2 Foot, Vector2 Map, Rect2 Uv, float Scale)> list, bool shadow)
+    private static ArrayMesh PropMesh(List<PropItem> list, Vector2 atlasSize, bool shadow)
     {
         var vertices = new Vector2[list.Count * Corners.Length];
         var uvs = new Vector2[vertices.Length];
@@ -303,15 +310,15 @@ public sealed class IsoChunk
         foreach (var item in list)
         {
             // 影は足元より上だけを倒す
-            var bottom = shadow ? IsoPropArt.Foot.Y : IsoPropArt.CellHeight;
+            var bottom = shadow ? item.FootInArt.Y : item.Region.Size.Y;
             foreach (var (a, b) in Corners)
             {
-                var px = a * IsoPropArt.CellWidth;
+                var px = a * item.Region.Size.X;
                 var py = b * bottom;
-                var dx = (px - IsoPropArt.Foot.X) * item.Scale;
-                var above = (IsoPropArt.Foot.Y - py) * item.Scale;
+                var dx = (px - item.FootInArt.X) * item.Scale;
+                var above = (item.FootInArt.Y - py) * item.Scale;
                 vertices[n] = shadow ? item.Foot : item.Foot + new Vector2(dx, -above);
-                uvs[n] = item.Uv.Position + new Vector2(a * item.Uv.Size.X, py / IsoPropArt.CellHeight * item.Uv.Size.Y);
+                uvs[n] = (item.Region.Position + new Vector2(px, py)) / atlasSize;
                 var values = shadow ? new Vector4(dx, above, item.Map.Y, item.Map.X) : new Vector4(item.Map.X, item.Map.Y, 0, 0);
                 custom[n * 4] = values.X;
                 custom[(n * 4) + 1] = values.Y;

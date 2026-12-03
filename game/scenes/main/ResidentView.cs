@@ -24,6 +24,10 @@ public sealed class ResidentView
     private const float ArrivedDistance = 0.5f;
 
     private const int DollKinds = 7;
+
+    /// <summary>住人の絵。斜め見下ろしの地図は、この絵の住人を手描きふうの絵に替える。</summary>
+    public static readonly IReadOnlyList<string> DollPaths =
+        [.. Enumerable.Range(1, DollKinds).Select(kind => $"res://assets/sprites/resident_{kind}.png")];
     private const uint LandAttempts = 8; // 陸のマスの上の点を引き直す回数
     private const int IconSize = 12; // 欲求の印の大きさ（px）
     private const float ChildScale = 0.7f;
@@ -77,7 +81,7 @@ public sealed class ResidentView
         // 予言者・建物と同じ Y ソートのレイヤーに置く（地下の表示では、このレイヤーごと隠れる）
         _layer = new Node2D { Name = "Residents", YSortEnabled = true };
         owner.GetNode<Sprite2D>("%Prophet").GetParent().AddChild(_layer);
-        _dolls = [.. Enumerable.Range(1, DollKinds).Select(kind => GD.Load<Texture2D>($"res://assets/sprites/resident_{kind}.png"))];
+        _dolls = [.. DollPaths.Select(path => GD.Load<Texture2D>(path))];
         _graveTexture = CreateGrave();
         // 欲求の印（空腹・住居・SAN 値）。絵のファイルがあればそれを使い、無ければ仮の単色の絵
         _iconTextures =

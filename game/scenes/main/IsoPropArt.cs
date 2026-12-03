@@ -18,6 +18,7 @@ public enum IsoProp
 
 /// <summary>
 /// 斜め見下ろしの地図の、木・岩・枯れ草・焼けた切り株・氷の塊の絵（コードで描く仮の絵。描き直すのは plan の段 3）。
+/// 地図の広葉樹は、納品した手描きふうの絵（<see cref="IsoArt"/>）を使う（コードの広葉樹は <c>--iso-art</c> の見本に残る）。
 /// 全部を 1 枚の絵に並べて、まとめて描けるようにする。影は絵に描かず、太陽に合わせてシェーダーが倒して描く。
 /// </summary>
 public static class IsoPropArt
@@ -40,8 +41,14 @@ public static class IsoPropArt
 
     private static readonly int AtlasRows = (Kinds.Sum(kind => kind.Count) + AtlasColumns - 1) / AtlasColumns;
 
-    /// <summary>絵の番号の、まとめた絵の中の範囲（0〜1）。</summary>
-    public static Rect2 UvOf(IsoProp prop, int variant)
+    // コードの絵と、手描きふうの木の間の余白（px。縮小の絵で色がにじまないように）
+    private const int ArtGap = 32;
+
+    /// <summary>まとめた絵の中の、手描きふうの木の範囲（px）。</summary>
+    public static Rect2 TreeRegion(IsoArt tree) => new(new Vector2((CellWidth * AtlasColumns) + ArtGap, 0), tree.Texture.GetSize());
+
+    /// <summary>コードで描いた絵の番号の、まとめた絵の中の範囲（px）。</summary>
+    public static Rect2 RegionOf(IsoProp prop, int variant)
     {
         var index = 0;
         foreach (var (kind, count) in Kinds)
@@ -53,13 +60,17 @@ public static class IsoPropArt
             }
             index += count;
         }
-        return new Rect2(
-            (index % AtlasColumns) / (float)AtlasColumns, (index / AtlasColumns) / (float)AtlasRows, 1f / AtlasColumns, 1f / AtlasRows);
+        return new Rect2(index % AtlasColumns * CellWidth, index / AtlasColumns * CellHeight, CellWidth, CellHeight);
     }
 
-    public static Texture2D CreateAtlas()
+    public static Texture2D CreateAtlas(IsoArt tree)
     {
-        var atlas = Image.CreateEmpty(CellWidth * AtlasColumns, CellHeight * AtlasRows, false, Image.Format.Rgba8);
+        var region = TreeRegion(tree);
+        var atlas = Image.CreateEmpty((int)region.End.X, Math.Max(CellHeight * AtlasRows, (int)region.End.Y), false, Image.Format.Rgba8);
+        var art = tree.Texture.GetImage();
+        art.ClearMipmaps();
+        art.Convert(Image.Format.Rgba8);
+        atlas.BlitRect(art, new Rect2I(Vector2I.Zero, art.GetSize()), (Vector2I)region.Position);
         var index = 0;
         foreach (var (prop, count) in Kinds)
         {
@@ -92,6 +103,8 @@ public static class IsoPropArt
                 atlas.BlitRect(image, new Rect2I(0, 0, CellWidth, CellHeight), new Vector2I(index % AtlasColumns * CellWidth, index / AtlasColumns * CellHeight));
             }
         }
+        // 透明な所の色を縁の色にして、縮小したときに縁が黒ずまないようにする
+        atlas.FixAlphaEdges();
         atlas.GenerateMipmaps();
         return ImageTexture.CreateFromImage(atlas);
     }

@@ -11,7 +11,7 @@ namespace TheogonyX.Scenes.Main;
 /// 位置と動きの計算は、今の地図の各 View が持つ絵（<c>Actors</c> の下のノード）のままで、ここはそれを毎フレーム写し取って、
 /// <see cref="IsoProjection"/> で画面の点にする。シミュレーションにも歩き方にも関わらない見た目だけの層。
 /// 前後は斜めの列の番号で決め（<see cref="IsoChunk"/> と同じ番号の体系）、予言者と印は手前に出す。
-/// 絵は今のドット絵を <see cref="ArtScale"/> 倍・最近傍で置く（描き直しは段 3）。
+/// 絵は今のドット絵を <see cref="ArtScale"/> 倍・最近傍で置く。わらぶき小屋と住人は、納品した手描きふうの絵（<see cref="IsoArt"/>）に替える（段 3）。
 /// TODO(AI_UNSURE): 半透明の濃さ（<c>SeeThroughAlpha</c>）、焚き火の光の輪の大きさと強さ、影の濃さは、AI が画面を見て仮に決めた（人間が写真を見て決め直す）。
 /// </summary>
 public sealed class IsoActorView
@@ -53,6 +53,9 @@ public sealed class IsoActorView
     private readonly Node2D _root;
     private readonly Dictionary<ulong, Proxy> _proxies = [];
     private readonly List<Proxy> _roots = [];
+
+    // 今の地図の絵のファイル名から、替わりに置く手描きふうの絵を引く
+    private readonly Dictionary<string, IsoArt> _art = [];
     private readonly HashSet<ulong> _seen = [];
     private readonly HashSet<ulong> _ignored = [];
     private ulong _residentsLayer;
@@ -74,6 +77,12 @@ public sealed class IsoActorView
         _speaker = speaker;
         _actors = owner.GetNode<Sprite2D>("%Prophet").GetParent();
         _origin = owner.GetNode<TileMapLayer>("%Terrain").Position;
+        _art[BuildingView.TexturePaths[BuildingType.HouseHut]] = IsoArt.Load("hut");
+        var resident = IsoArt.Load("resident");
+        foreach (var path in ResidentView.DollPaths)
+        {
+            _art[path] = resident;
+        }
         _root = new Node2D { Name = "Actors", YSortEnabled = true, TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
         iso.ActorRoot.AddChild(_root);
         _glow = new Sprite2D
@@ -177,7 +186,7 @@ public sealed class IsoActorView
                 continue;
             }
             // 手前の、隠している不透明な建物に隠れている
-            if (_roots.Any(other => other.IsBuilding && other.Alpha > 0.85f && other.Depth > proxy.Depth + 0.3f && HudRect(other).HasPoint(hud)))
+            if (_roots.Any(other => other.IsBuilding && other.Alpha > 0.85f && (other.Depth > proxy.Depth + 0.3f || other.Band > proxy.Band) && HudRect(other).HasPoint(hud)))
             {
                 continue;
             }
@@ -274,6 +283,8 @@ public sealed class IsoActorView
                 && (name.StartsWith("Prophet", StringComparison.Ordinal) || name.StartsWith("GodProphet", StringComparison.Ordinal) || name == "NeedIcons"),
             Casts = parent is null && source is Sprite2D && !name.Contains("Flame", StringComparison.Ordinal),
             IsFlame = parent is null && name == "CampfireFlame",
+            Replaceable = parent is null
+                && (name.StartsWith("Building", StringComparison.Ordinal) || name.StartsWith("Resident", StringComparison.Ordinal)),
             Kind = name.StartsWith("Building", StringComparison.Ordinal) || name.StartsWith("Ruin", StringComparison.Ordinal) ? 1
                 : name.StartsWith("Mark", StringComparison.Ordinal) ? 2 : 0,
         };
@@ -383,7 +394,7 @@ public sealed class IsoActorView
     }
 
     // 絵・コマ・向きが変わったときだけ書く。足元（絵の下辺の中央）の、絵の原点からの位置も求め直す
-    private static void CopySprite(Proxy proxy, Sprite2D copy, Sprite2D source)
+    private void CopySprite(Proxy proxy, Sprite2D copy, Sprite2D source)
     {
         var texture = source.Texture;
         if (proxy.Texture != texture || proxy.Hframes != source.Hframes || proxy.Offset != source.Offset || proxy.Centered != source.Centered)
@@ -392,7 +403,8 @@ public sealed class IsoActorView
             proxy.Hframes = source.Hframes;
             proxy.Offset = source.Offset;
             proxy.Centered = source.Centered;
-            copy.Texture = texture;
+            proxy.Art = proxy.Replaceable ? ArtFor(texture) : null;
+            copy.Texture = proxy.Art is null ? texture : null;
             copy.Hframes = source.Hframes;
             copy.Vframes = source.Vframes;
             copy.Offset = source.Offset;
@@ -406,6 +418,7 @@ public sealed class IsoActorView
                 var topLeft = source.Centered ? source.Offset - (size / 2f) : source.Offset;
                 proxy.FootLocal = topLeft + new Vector2(size.X / 2f, size.Y);
             }
+            ShowArt(proxy, copy);
         }
         if (copy.Frame != source.Frame)
         {
@@ -414,8 +427,45 @@ public sealed class IsoActorView
         if (copy.FlipH != source.FlipH)
         {
             copy.FlipH = source.FlipH;
+            ShowArt(proxy, copy);
         }
     }
+
+    private IsoArt? ArtFor(Texture2D? texture)
+    {
+        var diffuse = texture is CanvasTexture lit ? lit.DiffuseTexture : texture;
+        return diffuse is not null && _art.TryGetValue(diffuse.ResourcePath, out var art) ? art : null;
+    }
+
+    // 手描きふうの絵は、写しの子の絵として置く。写しの大きさ（今のドット絵の座標）はそのままなので、仕事の印などの子は今の位置に出る
+    private static void ShowArt(Proxy proxy, Sprite2D copy)
+    {
+        if (proxy.Art is not { } art)
+        {
+            if (proxy.ArtSprite is not null)
+            {
+                proxy.ArtSprite.Visible = false;
+            }
+            return;
+        }
+        if (proxy.ArtSprite is null)
+        {
+            proxy.ArtSprite = new Sprite2D { Name = "Art", Centered = false, TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps };
+            copy.AddChild(proxy.ArtSprite);
+            copy.MoveChild(proxy.ArtSprite, 0);
+        }
+        var sprite = proxy.ArtSprite;
+        sprite.Visible = true;
+        sprite.Texture = art.Texture;
+        sprite.FlipH = copy.FlipH;
+        sprite.Offset = ArtOffset(art, copy.FlipH);
+        sprite.Position = proxy.FootLocal;
+        sprite.Scale = Vector2.One * (art.MapPerPixel / ArtScale);
+    }
+
+    // 絵の左上の、足元から見た位置（絵の px）。左右を反転すると、基準点も反対側になる
+    private static Vector2 ArtOffset(IsoArt art, bool flipped) =>
+        new(-(flipped ? art.Texture.GetWidth() - art.Anchor.X : art.Anchor.X), -art.Anchor.Y);
 
     // いちばん上の層の絵を、地面の点から画面の点にする。映る範囲の外なら false（何も写さない）
     private bool PlaceRoot(Proxy proxy, CanvasItem item, Color layerModulate)
@@ -467,16 +517,19 @@ public sealed class IsoActorView
 
         // どの周に置くかは、カメラの位置で変わる
         var turns = (int)MathF.Round((_camColumn - (proxy.BaseTile.X - 0.5f)) / circumference);
-        if (moved || turns != proxy.Turns)
+        var shifted = moved || turns != proxy.Turns;
+        if (shifted)
         {
             proxy.Turns = turns;
-            var shifted = proxy.BaseTile.X + (turns * circumference);
-            proxy.Tile = new Vector2(shifted, proxy.BaseTile.Y);
-            proxy.Depth = shifted + proxy.BaseTile.Y;
-            var view = new Vector2((shifted - proxy.BaseTile.Y) * IsoTerrain.HalfWidth, ((shifted + proxy.BaseTile.Y - 1f) * IsoTerrain.HalfHeight) - proxy.Height);
+            var column = proxy.BaseTile.X + (turns * circumference);
+            proxy.Tile = new Vector2(column, proxy.BaseTile.Y);
+            proxy.Depth = column + proxy.BaseTile.Y;
+            var view = new Vector2((column - proxy.BaseTile.Y) * IsoTerrain.HalfWidth, ((column + proxy.BaseTile.Y - 1f) * IsoTerrain.HalfHeight) - proxy.Height);
             proxy.ViewFoot = view;
             Set(node, view - (proxy.FootLocal * scale * ArtScale).Rotated(rotation), rotation, scale * ArtScale);
-            var band = (int)MathF.Ceiling(proxy.Depth - ((IsoTerrain.Sub + 1f) / IsoTerrain.Sub));
+            // 絵が足元より手前にはみ出すぶん（小屋の丸い床）は、手前の地面の帯に隠れないよう、帯を手前にする
+            var front = proxy.Art is { } art ? MathF.Max(0f, art.Used.End.Y - art.Anchor.Y) * art.MapPerPixel * scale.Y / IsoTerrain.HalfHeight : 0f;
+            var band = (int)MathF.Ceiling(proxy.Depth + front - ((IsoTerrain.Sub + 1f) / IsoTerrain.Sub));
             proxy.Band = band;
             node.ZAsRelative = false;
             var z = proxy.Front ? FrontZ : (band * 3) + 2;
@@ -484,7 +537,6 @@ public sealed class IsoActorView
             {
                 node.ZIndex = z;
             }
-            proxy.LightStamp = int.MinValue;
         }
 
         // 映る範囲の外は、写さない（絵の大きさの分の余白を見る）
@@ -518,6 +570,10 @@ public sealed class IsoActorView
         {
             proxy.LightStamp = _frame + (int)(item.GetInstanceId() % LightEveryFrames);
             proxy.Light = _iso.Sun.LightAt(proxy.Tile.X, proxy.Tile.Y);
+            PlaceShadow(proxy, item as Sprite2D, scale, rotation);
+        }
+        else if (shifted)
+        {
             PlaceShadow(proxy, item as Sprite2D, scale, rotation);
         }
         var final = new Color(
@@ -557,6 +613,11 @@ public sealed class IsoActorView
             return;
         }
         var copy = (Sprite2D)proxy.Node;
+        if (proxy.Art is { } art)
+        {
+            PlaceArtShadow(proxy, shadow, art, copy.FlipH, scale);
+            return;
+        }
         if (shadow.Texture != copy.Texture)
         {
             shadow.Texture = copy.Texture;
@@ -571,9 +632,39 @@ public sealed class IsoActorView
         shadow.ZIndex = ((proxy.Band + (sun.Forward ? 3 : 0)) * 3) + 1;
     }
 
+    // 手描きふうの絵の影。足元より上だけを倒す
+    private void PlaceArtShadow(Proxy proxy, Sprite2D shadow, IsoArt art, bool flipped, Vector2 scale)
+    {
+        if (shadow.Texture != art.Texture)
+        {
+            shadow.Texture = art.Texture;
+            shadow.Hframes = 1;
+            shadow.RegionEnabled = true;
+            shadow.RegionRect = new Rect2(0f, 0f, art.Texture.GetWidth(), art.Anchor.Y);
+            shadow.TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps;
+        }
+        shadow.Centered = false;
+        shadow.Offset = ArtOffset(art, flipped);
+        shadow.FlipH = flipped;
+        var size = scale * art.MapPerPixel;
+        var k = _iso.Sun.ShadowVector(proxy.Tile.Y) * size.Y;
+        shadow.Transform = new Transform2D(new Vector2(size.X, 0f), -k, proxy.ViewFoot);
+        shadow.ZIndex = ((proxy.Band + (_iso.Sun.Forward ? 3 : 0)) * 3) + 1;
+    }
+
     // 絵の外枠（地図の中の画面の座標）
     private static Rect2 ViewRect(Proxy proxy)
     {
+        if (proxy.Art is { } art)
+        {
+            var perPixel = proxy.Node.Scale / ArtScale * art.MapPerPixel;
+            var left = art.Used.Position.X - art.Anchor.X;
+            if (((Sprite2D)proxy.Node).FlipH)
+            {
+                left = -left - art.Used.Size.X;
+            }
+            return new Rect2(proxy.ViewFoot + (new Vector2(left, art.Used.Position.Y - art.Anchor.Y) * perPixel), art.Used.Size * perPixel).Abs();
+        }
         if (proxy.Node is not Sprite2D { Texture: { } texture } sprite)
         {
             return new Rect2(proxy.Node.Position, Vector2.Zero);
@@ -612,7 +703,7 @@ public sealed class IsoActorView
             var hides = false;
             foreach (var target in _targets)
             {
-                if (target.Depth + 0.01f < building.Depth && rect.Intersects(ViewRect(target)))
+                if ((target.Depth + 0.01f < building.Depth || (!target.Front && target.Band < building.Band)) && rect.Intersects(ViewRect(target)))
                 {
                     hides = true;
                     break;
@@ -718,6 +809,13 @@ public sealed class IsoActorView
 
         public bool IsBuilding { get; init; }
 
+        /// <summary>手描きふうの絵に替える対象（建物と住人）。</summary>
+        public bool Replaceable { get; init; }
+
+        public IsoArt? Art { get; set; }
+
+        public Sprite2D? ArtSprite { get; set; }
+
         public bool Front { get; init; }
 
         public bool Casts { get; init; }
@@ -751,7 +849,8 @@ public sealed class IsoActorView
 
         public Color Light { get; set; } = Colors.White;
 
-        public int LightStamp { get; set; } = int.MinValue;
+        // まだ求めていない。引き算があふれないよう、int の下限の半分にする
+        public int LightStamp { get; set; } = int.MinValue / 2;
 
         public Vector2 LastGlobal { get; set; } = new(float.NaN, float.NaN);
 
