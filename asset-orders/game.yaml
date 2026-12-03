@@ -9,7 +9,7 @@ styles:
   painted:
     prefix: "Hand-painted detailed game object for a 2D isometric strategy game, smooth painterly shading, thin dark outline, soft even overhead light, primitive stone age settlement, earthy colors of straw, clay, brown wood and muted green"
     negative: "pixel art, photo, 3d render, cast shadow, ground shadow, dark ellipse under object, strong directional light, ground, grass base, text, frame"
-    # TODO(AI_UNSURE): 絵柄の見本。人間が手描きふうの見本を作るまでの仮置き（場所は art-orders/human-request.md）。
-    references: [game/assets/iso_demo/human/h_hut.png, game/assets/iso_demo/human/h_tree.png]
+    # 絵柄の見本。2026-12-03 に人間が Gemini で作った絵（art-orders/human-request.md の文）から切り出した。
+    references: [game/assets/iso_demo/human/h_hut.png, game/assets/iso_demo/human/h_tree.png, game/assets/iso_demo/human/h_resident.png]
 preview:
   ground: "#6E7F4A"

@@ -5,5 +5,6 @@ footprint: [1, 1]
 height: 3
 fit: height
 stand: center
-prompt: "one broadleaf tree with a rounded clustered leafy crown and a short brown trunk"
-note: 広葉樹 1 本。高さは仮。
+prompt: "a single isolated broadleaf tree standing alone, rounded clustered leafy crown and a short brown trunk, nothing else in the image"
+negative: "ground tile, diorama, base platform, soil block, houses, huts, fence, buildings, people, multiple trees, blocky voxel leaves"
+note: 広葉樹 1 本。高さは仮。1 回目は木のある集落の台座が描かれたので、1 本だけを頼む語を足した。
