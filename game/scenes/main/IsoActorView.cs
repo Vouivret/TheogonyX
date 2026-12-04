@@ -13,6 +13,7 @@ namespace TheogonyX.Scenes.Main;
 /// 前後は斜めの列の番号で決め（<see cref="IsoChunk"/> と同じ番号の体系）、予言者と印は手前に出す。
 /// 絵は今のドット絵を <see cref="ArtScale"/> 倍・最近傍で置く。建物・廃墟・住人・予言者は、納品した手描きふうの絵（<see cref="IsoArt"/>）に替える（段 3）。
 /// 手描きふうの予言者は 1 枚の絵なので、コマ送りはせず、静止させる。
+/// 住人の頭の上の印は、ドット絵の代わりに <see cref="IsoIconBadge"/> を描く。
 /// TODO(AI_UNSURE): 半透明の濃さ（<c>SeeThroughAlpha</c>）、焚き火の光の輪の大きさと強さ、影の濃さは、AI が画面を見て仮に決めた（人間が写真を見て決め直す）。
 /// </summary>
 public sealed class IsoActorView
@@ -292,6 +293,7 @@ public sealed class IsoActorView
                 && (name.StartsWith("Prophet", StringComparison.Ordinal) || name.StartsWith("GodProphet", StringComparison.Ordinal) || name == "NeedIcons"),
             Casts = parent is null && source is Sprite2D && !name.Contains("Flame", StringComparison.Ordinal),
             IsFlame = parent is null && name == "CampfireFlame",
+            IsNeedRow = parent is null && name == "NeedIcons",
             Replaceable = parent is null
                 && (name.StartsWith("Building", StringComparison.Ordinal) || name.StartsWith("Ruin", StringComparison.Ordinal)
                     || name.StartsWith("Resident", StringComparison.Ordinal)
@@ -415,7 +417,9 @@ public sealed class IsoActorView
             proxy.Offset = source.Offset;
             proxy.Centered = source.Centered;
             proxy.Art = proxy.Replaceable ? ArtFor(texture) : null;
-            copy.Texture = proxy.Art is null ? texture : null;
+            var badge = IsoIconBadge.NameOf(texture);
+            copy.Texture = proxy.Art is null && badge is null ? texture : null;
+            ShowBadge(proxy, copy, badge);
             copy.Hframes = source.Hframes;
             copy.Vframes = source.Vframes;
             copy.Offset = source.Offset;
@@ -440,6 +444,26 @@ public sealed class IsoActorView
             copy.FlipH = source.FlipH;
             ShowArt(proxy, copy);
         }
+    }
+
+    // 頭の上の印は、写しの子の札として描く（写しの位置と大きさは今の印のまま）
+    private static void ShowBadge(Proxy proxy, Sprite2D copy, string? name)
+    {
+        if (name is null)
+        {
+            if (proxy.Badge is not null)
+            {
+                proxy.Badge.Visible = false;
+            }
+            return;
+        }
+        if (proxy.Badge is null)
+        {
+            proxy.Badge = new IsoIconBadge { Name = "Badge" };
+            copy.AddChild(proxy.Badge);
+        }
+        proxy.Badge.Visible = true;
+        proxy.Badge.SetIcon(name);
     }
 
     private IsoArt? ArtFor(Texture2D? texture)
@@ -519,7 +543,11 @@ public sealed class IsoActorView
                 // 足元の位置を先に求めるため、絵の大きさを写しておく
                 CopySprite(proxy, (Sprite2D)node, source);
             }
-            var tile = (global + (proxy.FootLocal * scale).Rotated(rotation) - _origin) / Tile;
+            // 欲求の印の列は、今の地図では住人の頭の上の点にある。地面の点として読むと斜めの地図では横へずれるので、
+            // 住人の足元を地面の点にして、そこから画面の上へ持ち上げる
+            var body = proxy.IsNeedRow && _residents.SelectedId is { } selected ? _residents.BodyOf(selected) : null;
+            proxy.Lift = body is { } resident ? (resident.Height + 1f) * ArtScale : 0f;
+            var tile = ((body?.Foot ?? global + (proxy.FootLocal * scale).Rotated(rotation)) - _origin) / Tile;
             // 建物は 2 × 2 マスの中心に足元を置く。今の地図の足元は 2 × 2 の下の辺の中央なので、1 マス奥にする。印は 1 マスの中心（今は下の辺の中央）
             tile.Y -= proxy.Kind == 1 ? 1f : proxy.Kind == 2 ? 0.5f : 0f;
             proxy.BaseTile = tile;
@@ -535,7 +563,7 @@ public sealed class IsoActorView
             var column = proxy.BaseTile.X + (turns * circumference);
             proxy.Tile = new Vector2(column, proxy.BaseTile.Y);
             proxy.Depth = column + proxy.BaseTile.Y;
-            var view = new Vector2((column - proxy.BaseTile.Y) * IsoTerrain.HalfWidth, ((column + proxy.BaseTile.Y - 1f) * IsoTerrain.HalfHeight) - proxy.Height);
+            var view = new Vector2((column - proxy.BaseTile.Y) * IsoTerrain.HalfWidth, ((column + proxy.BaseTile.Y - 1f) * IsoTerrain.HalfHeight) - proxy.Height - proxy.Lift);
             proxy.ViewFoot = view;
             Set(node, view - (proxy.FootLocal * scale * ArtScale).Rotated(rotation), rotation, scale * ArtScale);
             // 絵が足元より手前にはみ出すぶん（小屋の丸い床）は、手前の地面の帯に隠れないよう、帯を手前にする
@@ -837,6 +865,14 @@ public sealed class IsoActorView
         public bool Casts { get; init; }
 
         public bool IsFlame { get; init; }
+
+        /// <summary>選んだ住人の欲求の印の列。</summary>
+        public bool IsNeedRow { get; init; }
+
+        /// <summary>地面の点から、画面の上へ持ち上げる長さ（欲求の印の列だけ）。</summary>
+        public float Lift { get; set; }
+
+        public IsoIconBadge? Badge { get; set; }
 
         public int? ResidentId { get; init; }
 
