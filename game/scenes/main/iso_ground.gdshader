@@ -9,9 +9,14 @@ shader_type canvas_item;
 
 uniform vec3 fog_color : source_color = vec3(0.68, 0.76, 0.83);
 
+// 地面の 1 マスの長さを、高さの単位（画面の px）で表した値
+const float TILE_HEIGHT = 24.2;
+
 varying vec2 tile_pos;
 varying vec4 ground;
 varying vec3 light_color;
+varying vec3 face;        // 面の向き（地図の座標の法線）
+varying float elevation;  // 高さ（マスの単位）
 
 void vertex() {
 	tile_pos = UV;
@@ -23,6 +28,8 @@ void vertex() {
 	float dx = (height_at(height_map, UV + vec2(step_tiles, 0.0)) - height_at(height_map, UV - vec2(step_tiles, 0.0))) / run;
 	float dy = (height_at(height_map, UV + vec2(0.0, step_tiles)) - height_at(height_map, UV - vec2(0.0, step_tiles))) / run;
 	vec3 normal = normalize(vec3(-dx, -dy, 1.0));
+	face = normal;
+	elevation = height / TILE_HEIGHT;
 	vec3 sun = sun_direction(UV.y);
 	// 平らな地面の明るさは太陽の高さによらず同じにして、斜面の向きの差を出す
 	float light = 0.98 + daylight * 0.95 * (max(dot(normal, sun), 0.0) - sun.z);
@@ -61,30 +68,49 @@ float fbm(vec2 p, float frequency, vec2 offset) {
 	return tile_noise(p, frequency, offset) * 0.5 + tile_noise(p, frequency * 2.0, offset) * 0.3 + tile_noise(p, frequency * 4.0, offset) * 0.2;
 }
 
-vec3 ground_color(vec3 base, float rock, float coast) {
-	float desert = smoothstep(0.35, 0.65, ground.y + (fbm(tile_pos, 2.0, vec2(5.0)) - 0.5) * 0.5);
-	float glacier = smoothstep(0.35, 0.65, ground.z + (fbm(tile_pos, 2.0, vec2(11.0)) - 0.5) * 0.5);
-	float scorched = smoothstep(0.35, 0.65, ground.w + (fbm(tile_pos, 2.0, vec2(23.0)) - 0.5) * 0.5);
+// p は模様を読む場所。平らな所は地図の座標、急な面は（面に沿った横の位置, 高さ）
+vec3 ground_color(vec2 p, vec3 base, float rock) {
+	float desert = smoothstep(0.35, 0.65, ground.y + (fbm(p, 2.0, vec2(5.0)) - 0.5) * 0.5);
+	float glacier = smoothstep(0.35, 0.65, ground.z + (fbm(p, 2.0, vec2(11.0)) - 0.5) * 0.5);
+	float scorched = smoothstep(0.35, 0.65, ground.w + (fbm(p, 2.0, vec2(23.0)) - 0.5) * 0.5);
 	float flat_ground = 1.0 - rock;
 	// 大きなむら + 草や土の細かい粒。岩は横すじを強くする
-	float patches = fbm(tile_pos, 0.875, vec2(0.0)) - 0.5;
-	float grain = tile_noise(tile_pos, 14.0, vec2(0.0)) - 0.5;
-	float speck = step(0.82, tile_noise(tile_pos, 9.0, vec2(17.0))) * 0.10 * (1.0 - max(max(desert, glacier), scorched));
-	float strata = (fbm(vec2(tile_pos.x * 1.625 + tile_pos.y * 0.7, tile_pos.y * 4.4), 1.0, vec2(0.0)) - 0.5) * rock;
+	float patches = fbm(p, 0.875, vec2(0.0)) - 0.5;
+	float grain = tile_noise(p, 14.0, vec2(0.0)) - 0.5;
+	float speck = step(0.82, tile_noise(p, 9.0, vec2(17.0))) * 0.10 * (1.0 - max(max(desert, glacier), scorched));
+	float strata = (fbm(vec2(p.x * 1.625 + p.y * 0.7, p.y * 4.4), 1.0, vec2(0.0)) - 0.5) * rock;
 	vec3 color = base * (1.0 + patches * 0.22 + grain * 0.16 * (1.0 - glacier * 0.7) + strata * 0.55);
 	color += vec3(speck * 0.5, speck * 0.55, speck * 0.15) * flat_ground;
 
 	// 砂漠: 砂丘の縞。片側を明るく、反対側を暗くする
-	float dune = sin((tile_pos.x * 0.625 + tile_pos.y * 1.1) * 6.2831853 + fbm(tile_pos, 0.875, vec2(41.0)) * 9.0);
+	float dune = sin((p.x * 0.625 + p.y * 1.1) * 6.2831853 + fbm(p, 0.875, vec2(41.0)) * 9.0);
 	color *= 1.0 + (smoothstep(0.35, 1.0, dune) * 0.16 - smoothstep(0.55, 1.0, -dune) * 0.12) * desert * flat_ground;
 
 	// 氷河: 青い割れ目と、白いつや
-	float crack = 1.0 - smoothstep(0.006, 0.022, abs(fbm(tile_pos, 1.0, vec2(71.0)) - 0.5));
+	float crack = 1.0 - smoothstep(0.006, 0.022, abs(fbm(p, 1.0, vec2(71.0)) - 0.5));
 	color = mix(color, vec3(0.35, 0.60, 0.76), crack * glacier * 0.8 * (1.0 - rock * 0.5));
-	color += vec3(0.07) * smoothstep(0.62, 0.8, fbm(tile_pos, 2.0, vec2(83.0))) * glacier;
+	color += vec3(0.07) * smoothstep(0.62, 0.8, fbm(p, 2.0, vec2(83.0))) * glacier;
 
 	// 焦土: 灰の斑と、赤い割れ目
-	color = mix(color, vec3(0.45, 0.43, 0.41), smoothstep(0.62, 0.78, fbm(tile_pos, 2.625, vec2(97.0))) * scorched * 0.6);
+	color = mix(color, vec3(0.45, 0.43, 0.41), smoothstep(0.62, 0.78, fbm(p, 2.625, vec2(97.0))) * scorched * 0.6);
+	return color;
+}
+
+// 模様を三方向から貼り、面の傾きで混ぜる。上からだけ貼ると、急な面で模様が縦に伸びて縦じまになるので、
+// 急な面は横から（東西を向く面は南北の位置と高さ、南北を向く面は東西の位置と高さで）読む
+vec3 surface_color(vec3 base, float rock) {
+	vec3 weight = pow(abs(normalize(face)), vec3(4.0));
+	weight /= weight.x + weight.y + weight.z;
+	// ほぼ平らな地面は、上からの 1 回だけ読む
+	float side = smoothstep(0.03, 0.12, weight.x + weight.y);
+	if (side <= 0.0) {
+		return ground_color(tile_pos, base, rock);
+	}
+	weight.xy *= side;
+	weight.z = 1.0 - weight.x - weight.y;
+	vec3 color = ground_color(tile_pos, base, rock) * weight.z;
+	color += ground_color(vec2(tile_pos.y, elevation + 37.0), base, rock) * weight.x;
+	color += ground_color(vec2(tile_pos.x, elevation + 91.0), base, rock) * weight.y;
 	return color;
 }
 
@@ -97,7 +123,7 @@ void fragment() {
 	vec3 color;
 	vec3 glow = vec3(0.0);
 	if (coast >= 0.5) {
-		color = ground_color(base.rgb, rock, coast);
+		color = surface_color(base.rgb, rock);
 		// 波打ち際の砂と、濡れた砂
 		float beach = 1.0 - smoothstep(0.55, 0.68, coast);
 		vec3 sand = mix(vec3(0.77, 0.69, 0.48), vec3(0.85, 0.92, 0.95), ground.z);
