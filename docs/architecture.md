@@ -59,7 +59,7 @@ sequenceDiagram
 | UIの共通シーン | `game/ui/common/` | （まだ無い） |
 | 斜め見下ろしの地図の投影 | `src/TheogonyX.Core/IsoProjection.cs` | マスの位置と高さ → 画面の点、画面の点 → マス（手前を優先し、東西は輪）。斜め見下ろしの地図に置くもの（地形・建物・人・クリック）は、すべてこれを通す。地形のメッシュとシェーダーは、同じ式で頂点を作る |
 | 斜め見下ろしの地図の建物・人・印の層 | `game/scenes/main/IsoActorView.cs` | 今の地図の各 View（`Actors` の下）が持つ絵を、毎フレーム斜め見下ろしの地図に写して置く（位置は `IsoProjection`、高さは `IsoTerrain`、光と影は `IsoSun`）。クリック（住人・碑）と、吹き出しの位置（`HudLayout.Iso`）もここを通す。位置と動きの計算は今の View のまま |
-| 斜め見下ろしの地図の手描きふうの絵 | `game/scenes/main/IsoArt.cs` | `assets/iso/<名前>.png` と `.asset.json`（足元の基準点とマスの大きさ）を読む。建物・住人は `IsoActorView` が、木は `IsoPropArt` の 1 枚にまとめた絵が使う |
+| 斜め見下ろしの地図の手描きふうの絵 | `game/scenes/main/IsoArt.cs` | `assets/iso/<名前>.png` と `.asset.json`（足元の基準点とマスの大きさ）を読む。建物・住人・予言者は `IsoActorView` が、木・岩・切り株・氷の塊は `IsoPropArt` の 1 枚にまとめた絵が使う |
 
 ## ディレクトリと責務
 | ディレクトリ | 責務 |

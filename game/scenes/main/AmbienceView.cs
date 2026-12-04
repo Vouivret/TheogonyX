@@ -9,8 +9,11 @@ namespace TheogonyX.Scenes.Main;
 /// <summary>昼夜の環境光と予言者（docs/domain/ambience.md）、焚き火と予言者の陰影・落ち影（docs/domain/visual-effects.md）を描く。</summary>
 public sealed class AmbienceView
 {
-    private const string IdleTexturePath = "res://assets/sprites/prophet_idle.png";
-    private const string FallenTexturePath = "res://assets/sprites/prophet_fallen.png";
+    /// <summary>立っている予言者の絵（横一列のコマ）。</summary>
+    public const string IdleTexturePath = "res://assets/sprites/prophet_idle.png";
+
+    /// <summary>倒れた予言者の絵。</summary>
+    public const string FallenTexturePath = "res://assets/sprites/prophet_fallen.png";
 
     // 仮の予言者の色（DB16 から選ぶ。docs/art-guide.md）。本番の絵が来たら使わなくなる。
     private static readonly Color PlaceholderRobe = GamePalette.Of("water");

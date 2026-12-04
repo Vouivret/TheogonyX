@@ -11,7 +11,8 @@ namespace TheogonyX.Scenes.Main;
 /// 位置と動きの計算は、今の地図の各 View が持つ絵（<c>Actors</c> の下のノード）のままで、ここはそれを毎フレーム写し取って、
 /// <see cref="IsoProjection"/> で画面の点にする。シミュレーションにも歩き方にも関わらない見た目だけの層。
 /// 前後は斜めの列の番号で決め（<see cref="IsoChunk"/> と同じ番号の体系）、予言者と印は手前に出す。
-/// 絵は今のドット絵を <see cref="ArtScale"/> 倍・最近傍で置く。建物・廃墟と住人は、納品した手描きふうの絵（<see cref="IsoArt"/>）に替える（段 3）。
+/// 絵は今のドット絵を <see cref="ArtScale"/> 倍・最近傍で置く。建物・廃墟・住人・予言者は、納品した手描きふうの絵（<see cref="IsoArt"/>）に替える（段 3）。
+/// 手描きふうの予言者は 1 枚の絵なので、コマ送りはせず、静止させる。
 /// TODO(AI_UNSURE): 半透明の濃さ（<c>SeeThroughAlpha</c>）、焚き火の光の輪の大きさと強さ、影の濃さは、AI が画面を見て仮に決めた（人間が写真を見て決め直す）。
 /// </summary>
 public sealed class IsoActorView
@@ -84,11 +85,13 @@ public sealed class IsoActorView
         _art[BuildingView.TexturePaths[BuildingType.Shrine]] = IsoArt.Load("shrine");
         _art[BuildingView.RuinTexturePath] = IsoArt.Load("ruin");
         _art[BuildingView.OverbuiltHouseTexturePath] = IsoArt.Load("house_overbuild");
-        var resident = IsoArt.Load("resident");
-        foreach (var path in ResidentView.DollPaths)
+        // 住人の絵は、今のドット絵の番号と 1 対 1（1 番目は resident、ほかは resident_番号）
+        for (var index = 0; index < ResidentView.DollPaths.Count; index++)
         {
-            _art[path] = resident;
+            _art[ResidentView.DollPaths[index]] = IsoArt.Load(index == 0 ? "resident" : $"resident_{index + 1}");
         }
+        _art[AmbienceView.IdleTexturePath] = IsoArt.Load("prophet");
+        _art[AmbienceView.FallenTexturePath] = IsoArt.Load("prophet_fallen");
         _root = new Node2D { Name = "Actors", YSortEnabled = true, TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
         iso.ActorRoot.AddChild(_root);
         _glow = new Sprite2D
@@ -291,7 +294,8 @@ public sealed class IsoActorView
             IsFlame = parent is null && name == "CampfireFlame",
             Replaceable = parent is null
                 && (name.StartsWith("Building", StringComparison.Ordinal) || name.StartsWith("Ruin", StringComparison.Ordinal)
-                    || name.StartsWith("Resident", StringComparison.Ordinal)),
+                    || name.StartsWith("Resident", StringComparison.Ordinal)
+                    || name.StartsWith("Prophet", StringComparison.Ordinal) || name.StartsWith("GodProphet", StringComparison.Ordinal)),
             Kind = name.StartsWith("Building", StringComparison.Ordinal) || name.StartsWith("Ruin", StringComparison.Ordinal) ? 1
                 : name.StartsWith("Mark", StringComparison.Ordinal) ? 2 : 0,
         };
@@ -594,6 +598,11 @@ public sealed class IsoActorView
         {
             node.SelfModulate = item.SelfModulate;
         }
+        // 絵そのものにだけ掛かる色（CPU の神の予言者の見分け）は、子の手描きふうの絵にも掛ける
+        if (proxy.ArtSprite is { } handArt && handArt.SelfModulate != item.SelfModulate)
+        {
+            handArt.SelfModulate = item.SelfModulate;
+        }
         if (proxy.Shadow is { Visible: true } shadow)
         {
             var alpha = 0.36f * _iso.Sun.Daylight * local.A;
@@ -816,7 +825,7 @@ public sealed class IsoActorView
 
         public bool IsBuilding { get; init; }
 
-        /// <summary>手描きふうの絵に替える対象（建物・廃墟と住人）。</summary>
+        /// <summary>手描きふうの絵に替える対象（建物・廃墟・住人・予言者）。</summary>
         public bool Replaceable { get; init; }
 
         public IsoArt? Art { get; set; }

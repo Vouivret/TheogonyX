@@ -44,7 +44,7 @@ public sealed class IsoArtDemo
         demo._height = iso.Terrain.HeightAt((float)column, (float)row);
         var root = new Node2D { Name = "IsoArtDemo", TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
         iso.ActorRoot.AddChild(root);
-        var atlas = IsoPropArt.CreateAtlas(IsoArt.Load("tree"));
+        var atlas = IsoPropArt.CreateAtlas(IsoPropArt.LoadHandArt());
         // 地面は丘で見本が隠れるので、平らな台を敷く（高さは 1 つに固定し、その上に絵を置く）
         var stage = new Polygon2D { ZAsRelative = false, ZIndex = StageZ, Color = new Color(0.58f, 0.68f, 0.42f), Name = "Stage" };
         var corners = new[] { (-2.5f, -4.6f), (Columns.Length * ColumnStep, -4.6f), (Columns.Length * ColumnStep, (Rows.Length * RowStep) - 0.5f), (-2.5f, (Rows.Length * RowStep) - 0.5f) };

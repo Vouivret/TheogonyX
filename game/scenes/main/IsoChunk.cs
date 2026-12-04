@@ -7,7 +7,7 @@ using TheogonyX.Data;
 namespace TheogonyX.Scenes.Main;
 
 /// <summary>まとまりを描くときに使う、全体で 1 つのシェーダーの素材と絵。</summary>
-public sealed record IsoMaterials(ShaderMaterial Ground, ShaderMaterial Prop, ShaderMaterial Shadow, Texture2D Atlas, IsoArt Tree);
+public sealed record IsoMaterials(ShaderMaterial Ground, ShaderMaterial Prop, ShaderMaterial Shadow, Texture2D Atlas, IReadOnlyDictionary<IsoProp, IsoArt> Hand);
 
 /// <summary>
 /// 斜め見下ろしの地図の、地域 1 つ分（12 × 12 マス）のまとまり。斜めの列（列 + 行）ごとの帯に分けて、地面・影・物を持つ。
@@ -234,11 +234,13 @@ public sealed class IsoChunk
                     {
                         bands[band] = list = [];
                     }
-                    var hand = prop == IsoProp.Broadleaf;
-                    var region = hand ? IsoPropArt.TreeRegion(materials.Tree) : IsoPropArt.RegionOf(prop, (int)(Draw(5) * 60));
-                    var foot = hand ? materials.Tree.Anchor : IsoPropArt.Foot;
-                    var perPixel = (hand ? materials.Tree.MapPerPixel : scale) * (0.9f + (Draw(6) * 0.25f));
-                    list.Add(new PropItem(depth, Screen(x, y, height), new Vector2(x, y), region, foot, perPixel));
+                    var art = materials.Hand.GetValueOrDefault(prop);
+                    var region = art is not null ? IsoPropArt.HandRegion(materials.Hand, prop) : IsoPropArt.RegionOf(prop, (int)(Draw(5) * 60));
+                    var foot = art?.Anchor ?? IsoPropArt.Foot;
+                    var perPixel = (art?.MapPerPixel ?? scale) * (0.9f + (Draw(6) * 0.25f));
+                    // 針葉樹・岩・切り株・氷の塊は絵が 1 枚ずつなので、半分を左右反転して変化を付ける
+                    var flipped = art is not null && prop != IsoProp.Broadleaf && Draw(7) < 0.5f;
+                    list.Add(new PropItem(depth, Screen(x, y, height), new Vector2(x, y), region, foot, perPixel, flipped));
                 }
             }
         }
@@ -298,7 +300,7 @@ public sealed class IsoChunk
     }
 
     // 帯に並べる物 1 つ。Region はまとめた絵の中の範囲（px）、FootInArt はその中の足元
-    private sealed record PropItem(float Depth, Vector2 Foot, Vector2 Map, Rect2 Region, Vector2 FootInArt, float Scale);
+    private sealed record PropItem(float Depth, Vector2 Foot, Vector2 Map, Rect2 Region, Vector2 FootInArt, float Scale, bool Flipped);
 
     // 影の面は、足元の位置と、足元からの横と高さを持ち、シェーダーが太陽と反対の向きに倒す
     private static ArrayMesh PropMesh(List<PropItem> list, Vector2 atlasSize, bool shadow)
@@ -315,7 +317,8 @@ public sealed class IsoChunk
             {
                 var px = a * item.Region.Size.X;
                 var py = b * bottom;
-                var dx = (px - item.FootInArt.X) * item.Scale;
+                // 左右反転は、絵の中の読む位置はそのままで、置く側を足元の反対にする
+                var dx = (px - item.FootInArt.X) * item.Scale * (item.Flipped ? -1f : 1f);
                 var above = (item.FootInArt.Y - py) * item.Scale;
                 vertices[n] = shadow ? item.Foot : item.Foot + new Vector2(dx, -above);
                 uvs[n] = (item.Region.Position + new Vector2(px, py)) / atlasSize;

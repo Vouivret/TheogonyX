@@ -124,10 +124,10 @@ public sealed class IsoMapView
         owner.MoveChild(_screen, owner.GetNode("WorldView").GetIndex() + 1);
 
 
-        var tree = IsoArt.Load("tree");
+        var hand = IsoPropArt.LoadHandArt();
         _materials = new IsoMaterials(
             NewMaterial("res://scenes/main/iso_ground.gdshader"), NewMaterial("res://scenes/main/iso_prop.gdshader"),
-            NewMaterial("res://scenes/main/iso_shadow.gdshader"), IsoPropArt.CreateAtlas(tree), tree);
+            NewMaterial("res://scenes/main/iso_shadow.gdshader"), IsoPropArt.CreateAtlas(hand), hand);
         ApplyTerrainToMaterials();
         ApplySun();
         SetupMs = ElapsedMs(started);
