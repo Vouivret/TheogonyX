@@ -303,19 +303,13 @@ public sealed class IsoMapView
         var padded = _terrain.SetPads(PadsOf());
         if (padded.Count > 0)
         {
-            // 平らにした所のまわりも、高さと陰が変わる
+            // 平らにした所と斜面は、高さと陰が変わる
             TerrainVersion++;
             ApplyTerrainToMaterials();
-            foreach (var (column, row) in padded)
+            // 星の南北の外のまとまり（張り出した陸）も描き直す
+            foreach (var key in padded.Select(tile => (tile.Column / world.RegionSize, (int)Math.Floor(tile.Row / (double)world.RegionSize))).Distinct())
             {
-                for (var tx = column - 2; tx <= column + 3; tx += 5)
-                {
-                    for (var ty = row - 2; ty <= row + 3; ty += 5)
-                    {
-                        var region = world.RegionAt(((tx % world.Width) + world.Width) % world.Width, Math.Clamp(ty, 0, world.Height - 1));
-                        MarkDirty((world.Grid.ColumnOf(region), world.Grid.BandOf(region)));
-                    }
-                }
+                MarkDirty(key);
             }
         }
         for (var region = 0; region < anomalies.Length; region++)
