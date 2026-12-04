@@ -4,6 +4,6 @@ style: painted_town
 footprint: [2, 2]
 height: 2.0
 fit: footprint
-prompt: "a small sacred shrine on a low stone platform with steps, wooden pillars and a pitched roof, a carved totem inside"
-negative: "church, cross, temple of a real religion"
-note: 文化の閾値を越えて建つ祠。現実の宗教の印は入れない。高さは仮。
+prompt: "a small sacred shrine standing directly on the ground, wooden pillars and a pitched roof, a carved totem inside, a few stone steps at the entrance only"
+negative: "church, cross, temple of a real religion, ground plate, dirt base, stone base platform, soil block, square tile under the building"
+note: 文化の閾値を越えて建つ祠。現実の宗教の印は入れない。高さは仮。 1 回目は土や石の台座が描かれ、地図の上で板のように浮いたので、台座を否定する語を足し、40 ステップで作り直す（2026-12-04）。

@@ -5,4 +5,5 @@ footprint: [2, 2]
 height: 1.8
 fit: footprint
 prompt: "a small craftsman workshop with a slanted wooden plank roof on posts, open front with a stone workbench, tools and a clay kiln"
-note: 技術の閾値を越えて建つ工房。今の building_workshop.png の代わり。高さは仮。
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+note: 技術の閾値を越えて建つ工房。今の building_workshop.png の代わり。高さは仮。 1 回目は土や石の台座が描かれ、地図の上で板のように浮いたので、台座を否定する語を足し、40 ステップで作り直す（2026-12-04）。

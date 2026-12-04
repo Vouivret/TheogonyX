@@ -5,5 +5,5 @@ footprint: [2, 2]
 height: 1.2
 fit: footprint
 prompt: "the ruin of a small house, broken grey stone walls, fallen stones and rotten beams, no roof"
-negative: "intact roof, smoke, fire"
-note: 廃墟。高さは仮。
+negative: "intact roof, smoke, fire, ground plate, dirt base, stone base platform, soil block, square tile under the building"
+note: 廃墟。高さは仮。 1 回目は土や石の台座が描かれ、地図の上で板のように浮いたので、台座を否定する語を足し、40 ステップで作り直す（2026-12-04）。
