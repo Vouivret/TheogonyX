@@ -1,0 +1,11 @@
+id: resident_6
+file: game/assets/iso/resident_6.png
+style: painted
+footprint: [1, 1]
+height: 1.6
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one strong bearded stone age villager standing, full body, fur cape over the shoulders, holding a stone axe, facing the lower right"
+note: 住人の顔ぶれ（ResidentView の resident_6 に当たる）。見本は住人 1 の絵。高さは住人 1 にそろえた仮の値。

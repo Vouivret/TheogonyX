@@ -1,0 +1,11 @@
+id: prophet
+file: game/assets/iso/prophet.png
+style: painted
+footprint: [1, 1]
+height: 1.1
+fit: height
+stand: center
+aspect: 0.8
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one old prophet sitting cross-legged on the ground, full body, long white beard, green hooded cloak, a wooden staff lying beside him, facing the lower right"
+note: 座っている予言者（今は prophet_idle.png の 4 コマ）。1 枚の絵で置き換える。高さは仮。人間の見本（h_prophet.png）が届いたら、見本を差し替えて作り直す。

@@ -1,0 +1,11 @@
+id: ice_shard
+file: game/assets/iso/ice_shard.png
+style: painted
+footprint: [1, 1]
+height: 1.2
+fit: height
+stand: center
+whole_reference: game/assets/iso_demo/human/h_tree.png
+prompt: "a single cluster of sharp pale blue ice crystals jutting up, nothing else in the image"
+negative: "ground tile, snow base, diorama, glowing magic, people, village, houses, huts, tree"
+note: 地面に立つ物（今は IsoPropArt がコードで描く）。高さは仮。 1 回目（4 ステップ・見本帳）は小さな箱庭やアニメふうになったので、木の見本を丸ごと渡し、40 ステップで作る。

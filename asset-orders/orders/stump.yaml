@@ -1,0 +1,11 @@
+id: stump
+file: game/assets/iso/stump.png
+style: painted
+footprint: [1, 1]
+height: 0.6
+fit: height
+stand: center
+whole_reference: game/assets/iso_demo/human/h_tree.png
+prompt: "a single burnt tree stump, charred black wood with cracked bark, nothing else in the image"
+negative: "ground tile, diorama, fire, flames, smoke, living tree, village, houses, huts, tree"
+note: 地面に立つ物（今は IsoPropArt がコードで描く）。高さは仮。 1 回目（4 ステップ・見本帳）は小さな箱庭やアニメふうになったので、木の見本を丸ごと渡し、40 ステップで作る。

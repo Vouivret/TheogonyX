@@ -1,0 +1,12 @@
+id: resident_7
+file: game/assets/iso/resident_7.png
+style: painted
+footprint: [1, 1]
+height: 1.6
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one stone age woman standing, female villager with a feminine face and no beard, long braided hair with a cloth headband, carrying a woven basket at the hip, full body, facing the lower right"
+negative: "man, male, beard, mustache, muscular chest"
+note: 住人の顔ぶれ（ResidentView の resident_7 に当たる）。見本は住人 1 の絵。高さは住人 1 にそろえた仮の値。 1 回目は男の人になったので、女の人の語と、男・ひげの否定を足した。

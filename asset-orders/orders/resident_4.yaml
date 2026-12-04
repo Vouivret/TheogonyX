@@ -1,0 +1,11 @@
+id: resident_4
+file: game/assets/iso/resident_4.png
+style: painted
+footprint: [1, 1]
+height: 1.6
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one young stone age villager standing, full body, short hair, bare chest and leather loincloth, holding a simple wooden spear upright, facing the lower right"
+note: 住人の顔ぶれ（ResidentView の resident_4 に当たる）。見本は住人 1 の絵。高さは住人 1 にそろえた仮の値。

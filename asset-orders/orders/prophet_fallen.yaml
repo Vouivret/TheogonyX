@@ -1,0 +1,12 @@
+id: prophet_fallen
+file: game/assets/iso/prophet_fallen.png
+style: painted
+footprint: [1, 1]
+height: 0.5
+fit: height
+stand: center
+aspect: 2
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one old prophet with a long white beard and a green hooded cloak lying collapsed on his side, full body, exhausted, wooden staff beside him"
+negative: "standing, sitting, blood"
+note: 力尽きた予言者（今は prophet_fallen.png）。高さは仮。
