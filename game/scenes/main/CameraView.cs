@@ -7,7 +7,7 @@ namespace TheogonyX.Scenes.Main;
 /// <summary>
 /// 星の地表を映すカメラ。マウスホイールでズームの段を切り替え（切り替えの一瞬だけ、地図がモザイクから合焦する）、ドラッグか WASD キーで動かす（docs/domain/camera-views.md）。
 /// カメラは地表を描く <c>SubViewport</c> の中に置くので、HUD は動かない。計算はコアの <see cref="CameraZoom"/> が行う。
-/// 起動の引数 <c>--iso</c> では、街と暮らしの段の入力で斜め見下ろしの地図（<see cref="IsoMapView"/>）を動かし、今の地図のカメラは同じ場所に合わせておく。
+/// 斜め見下ろしの地図がある（起動の引数 <c>--old-map</c> が無い）ときは、街と暮らしの段の入力で斜め見下ろしの地図（<see cref="IsoMapView"/>）を動かし、今の地図のカメラは同じ場所に合わせておく。
 /// </summary>
 public sealed class CameraView
 {
@@ -37,7 +37,7 @@ public sealed class CameraView
 
     private bool _dragging;
 
-    // 斜め見下ろしの地図（--iso のときだけ）
+    // 斜め見下ろしの地図（--old-map のときは無い）
     private IsoMapView? _iso;
 
     // 星の段から斜め見下ろしの地図へ重ねて移っている間は、下の星の地図を変えない

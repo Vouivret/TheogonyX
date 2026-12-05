@@ -31,6 +31,7 @@ public sealed class CompanionHost : IDisposable
 
     private readonly CompanionSettings _settings;
     private readonly SubViewport _worldViewport;
+    private readonly IsoMapView? _iso;
     private readonly TextureRect _pairingQr;
     private readonly Button _hostAddressButton;
     private readonly Button _resetSessionsButton;
@@ -51,8 +52,10 @@ public sealed class CompanionHost : IDisposable
     // 最後に送った ORACLE_STATE。同じ内容は送らない。ペアリングした接続が無ければ null。
     private string? _lastDreamState;
 
-    public CompanionHost(Node owner, CompanionSettings settings, string companionDirectory, DreamView dreams)
+    /// <param name="iso">斜め見下ろしの地図。今の地図で遊ぶ（<c>--old-map</c>）ときは null。</param>
+    public CompanionHost(Node owner, CompanionSettings settings, string companionDirectory, DreamView dreams, IsoMapView? iso)
     {
+        _iso = iso;
         _settings = settings;
         _dreams = dreams;
         _worldViewport = owner.GetNode<SubViewport>("%WorldViewport");
@@ -329,7 +332,10 @@ public sealed class CompanionHost : IDisposable
 
     private void StreamFrame(double delta)
     {
-        if (_sessions.StreamingClients.Count == 0)
+        var streaming = _sessions.StreamingClients.Count > 0;
+        // 斜め見下ろしの地図が出ていれば、それを今の地図と同じ大きさに縮めて配る
+        var iso = _iso?.StreamPicture(streaming, _worldViewport.Size);
+        if (!streaming)
         {
             _pacer.Reset();
             return;
@@ -339,7 +345,8 @@ public sealed class CompanionHost : IDisposable
             return;
         }
 
-        var jpeg = _worldViewport.GetTexture()?.GetImage()?.SaveJpgToBuffer(_settings.JpegQualityPercent / 100f);
+        var picture = iso ?? _worldViewport.GetTexture();
+        var jpeg = picture?.GetImage()?.SaveJpgToBuffer(_settings.JpegQualityPercent / 100f);
         if (jpeg is null || jpeg.Length == 0)
         {
             if (!_captureFailureLogged)

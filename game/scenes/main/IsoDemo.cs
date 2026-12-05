@@ -8,9 +8,9 @@ using TheogonyX.Core;
 namespace TheogonyX.Scenes.Main;
 
 /// <summary>
-/// 斜め見下ろしの地図を画面で確かめるための起動引数（<c>--iso</c> と一緒に使う。Godot の --write-movie で写真を撮る）。
+/// 斜め見下ろしの地図を画面で確かめるための起動引数（Godot の --write-movie で写真を撮る。<c>--old-map</c> では <c>--iso-seed</c> のほかは効かない）。
 /// <list type="bullet">
-/// <item><c>--iso-seed=N</c>: そのシードの星で始める（<c>--iso</c> が無くても効く）。</item>
+/// <item><c>--iso-seed=N</c>: そのシードの星で始める（<c>--old-map</c> でも効く）。</item>
 /// <item><c>--iso-at=列,行</c>: そのマスを画面の真ん中にする。<c>--iso-zoom=倍率</c>: ズームの段。</item>
 /// <item><c>--iso-clock=秒</c>: 昼夜の時計をその秒で止める。</item>
 /// <item><c>--iso-pan=x,y</c>: 画面の上で毎秒この長さだけ動き続ける。x が y の 2 倍なら、星の東西に沿う（真横に動かすと南北にもずれる）。</item>

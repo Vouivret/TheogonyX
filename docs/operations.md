@@ -52,6 +52,10 @@
 
 - `--demo-jumps=N`: 起動後に 100 年跳躍を N 回行う。
 - `--demo-region=R`: 地域 R の情報の引き出しを開く。
+- `--old-map`: 斜め見下ろしの地図を作らず、今までの地図で起動する。
+- `--iso-*`（`--iso-seed`・`--iso-at`・`--iso-zoom`・`--iso-clock` など）: 斜め見下ろしの地図の確認用（一覧は `game/scenes/main/IsoDemo.cs`）。以前の `--iso` は付けても無くても同じ。
+
+書き出しの設定を作るときは、斜め見下ろしの地図の絵と基準点（`game/assets/iso/` の `.asset.json`）が書き出しに含まれ、書き出した版で地図が出ることを確かめる（未確認。書き出しの設定はまだ無い）。
 
 ```bash
 "/c/Tools/Godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe" --path game --write-movie out/f.png --fixed-fps 10 --quit-after 20 -- --demo-jumps=8 --demo-region=40

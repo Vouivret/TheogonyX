@@ -125,7 +125,7 @@ public partial class WorldCore : Node2D
         }
 
         // シードはセーブのもの、無ければ起動時の時刻から作り、記録する（同じシードで同じデッキの並びを再現できる）
-        // --iso の画面の確認では、--iso-seed=N で同じ星を何度でも出せる
+        // 画面の確認では、--iso-seed=N で同じ星を何度でも出せる
         var seed = saved?.Seed ?? IsoDemo.SeedOf(args) ?? (int)(TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds() & int.MaxValue);
         var timeControl = new TimeControl(
             worldRules, timeSettings.JumpYears, new CivilizationSetup(civilizationRules, terrainRules, seed, needsRules, populationRules), historyRules, beliefRules, journeyRules,
@@ -242,18 +242,19 @@ public partial class WorldCore : Node2D
             ShowSaveNotice(outdated ? "SAVE_OUTDATED" : "SAVE_LOAD_FAILED");
         }
 
-        if (Array.IndexOf(args, IsoMapView.CommandLineArg) >= 0)
+        // 地図は斜め見下ろし。--old-map を付けると今までの地図になる
+        if (Array.IndexOf(args, IsoMapView.OldMapArg) < 0)
         {
             var prophetColumn = startRect.Column + (startRect.Width / 2f) - 0.5f;
             StartIso(args, timeControl, ambienceRules, terrainRules, cameraSettings, seed, prophetColumn, startRect.Row);
         }
 
         var companionSettings = GameDataLoader.ParseCompanion(ReadText("res://data/companion.json"));
-        _companion = new CompanionHost(this, companionSettings, CompanionDirectory(), _dreams);
+        _companion = new CompanionHost(this, companionSettings, CompanionDirectory(), _dreams, _iso);
         ApplyDemoArgs(args, timeControl);
     }
 
-    // 斜め見下ろしの地図（--iso）。作れなければ記録して画面で知らせる（黙って今の地図に戻さない）
+    // 斜め見下ろしの地図。作れなければ記録して画面で知らせる（黙って今の地図に戻さない）
     private void StartIso(
         string[] args, TimeControl timeControl, AmbienceRules ambienceRules, TerrainRules terrainRules, CameraSettings cameraSettings,
         int seed, double startColumn, double startRow)

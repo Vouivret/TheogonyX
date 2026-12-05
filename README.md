@@ -23,6 +23,12 @@ dotnet restore TheogonyX.sln
 ## 起動
 Godot エディタ（`C:\Tools\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe`）で `game/project.godot` を開き、F5 で実行する。
 
+地図は斜め見下ろしで出る。今までの真上からの地図に戻すときは、起動の引数 `--old-map` を付ける（今の地図を消すまでの切り替え）。
+
+```bash
+"/c/Tools/Godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe" --path game -- --old-map
+```
+
 Godot が作る `.csproj` は既定で `net8.0` になるので、`net10.0` に変える。C# 14 の新しい構文は、Godot のビルドで動くことを確かめるまで使わない。
 
 ## 確認

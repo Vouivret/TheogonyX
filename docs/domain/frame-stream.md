@@ -17,7 +17,7 @@ status: draft   # draft | approved | as-is
 
 用語は [用語集](glossary.md) に合わせる。
 
-- ホストは、世界の描画（HUD・ボタンを含まない 480×270px）を JPEG（品質 75%）にして、配信中のコンパニオンに 8 fps で送る。
+- ホストは、世界の描画（HUD・ボタンを含まない 480×270px）を JPEG（品質 75%）にして、配信中のコンパニオンに 8 fps で送る。斜め見下ろしの地図の街と暮らしの段では、画面の地図を 480×270px に縮めて作る（[カメラの視点](camera-views.md)の「斜め見下ろしの地図」）。
 - 配信は接続ごとに、コンパニオンからの `START_STREAM` で始まり、`STOP_STREAM` か切断で終わる。
 - 同時に配信する接続は 2 つまで。上限を超えた `START_STREAM` には `ERROR`（`MAX_CONNECTIONS_REACHED`）を返し、その接続を閉じる。
 - ペアリング（[companion-pairing.md](companion-pairing.md)）を済ませていない接続の `START_STREAM` は受け付けない。

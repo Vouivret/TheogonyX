@@ -8,14 +8,15 @@ using TheogonyX.Data;
 namespace TheogonyX.Scenes.Main;
 
 /// <summary>
-/// 斜め見下ろしの地図（docs/domain/camera-views.md の「斜め見下ろしの地図」。plan/feat-iso-view.md 段 1）。起動の引数 <c>--iso</c> のときだけ作り、
+/// 斜め見下ろしの地図（docs/domain/camera-views.md の「斜め見下ろしの地図」。plan/feat-iso-view.md）。起動の引数 <c>--old-map</c> が無ければ作り、
 /// 街と暮らしの段で今の地図の上に、窓の解像度で描く。地域ごとのまとまりは、画面に映る分と周りだけを作って覚え、地面の種類が変わった地域と、
 /// 森林量が刻みの分だけ変わった地域を作り直す。カメラの入力は <see cref="CameraView"/> が受けて、ここを動かす。見た目だけで、シミュレーションには関わらない。
 /// 地下の層を見ている間は、高さの無い平らな地面と遺物（<see cref="IsoUndergroundView"/>）を出し、地上のまとまりと人の層は隠す。
 /// </summary>
 public sealed class IsoMapView
 {
-    public const string CommandLineArg = "--iso";
+    /// <summary>斜め見下ろしの地図を作らず、今までの地図で遊ぶ起動の引数。今の地図を消す段（plan の段 4 の後半）まで残す。</summary>
+    public const string OldMapArg = "--old-map";
 
     // ズームの広さの基準にする画面の横の長さ（HUD の座標）。窓が横に広ければ、その分だけ広く映る
     private const float ReferenceWidth = 960f;
@@ -52,6 +53,10 @@ public sealed class IsoMapView
     private readonly Dictionary<(int Column, int Band), IsoChunk> _chunks = [];
     private readonly IsoUndergroundView _underground;
     private int _layer;
+
+    // スマホへ配る絵（StreamPicture）。最初に配るときに作る
+    private SubViewport? _stream;
+    private Sprite2D? _streamPicture;
 
     private IsoTerrain _terrain;
     private TileType?[] _anomalies;
@@ -170,6 +175,47 @@ public sealed class IsoMapView
 
     /// <summary>今の地図の上に、重ねきって出ている。</summary>
     public bool FullyShown => _active && _alpha >= 1f;
+
+    /// <summary>
+    /// スマホへ配る絵（docs/domain/frame-stream.md）。地図の真ん中の 16:9 を <paramref name="size"/> に縮める。毎フレーム呼ぶ。
+    /// 配っていないときは描かない。星の地図を見ている間（地図が半分より薄い間）は null で、今の地図を配る。
+    /// </summary>
+    public Texture2D? StreamPicture(bool streaming, Vector2I size)
+    {
+        var drawing = streaming && Visible && !Failed;
+        if (_stream is null)
+        {
+            if (!drawing)
+            {
+                return null;
+            }
+            _stream = new SubViewport { Name = "IsoStream", Size = size, HandleInputLocally = false };
+            _streamPicture = new Sprite2D
+            {
+                Texture = _viewport.GetTexture(),
+                Centered = false,
+                RegionEnabled = true,
+                TextureFilter = CanvasItem.TextureFilterEnum.Linear,
+                Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/main/iso_stream.gdshader") },
+            };
+            _stream.AddChild(_streamPicture);
+            _owner.AddChild(_stream);
+        }
+        _stream.RenderTargetUpdateMode = drawing ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
+        if (!drawing)
+        {
+            return null;
+        }
+        var source = (Vector2)_viewport.Size;
+        var width = Math.Min(source.X, source.Y * size.X / size.Y);
+        var crop = new Vector2(width, width * size.Y / size.X);
+        _streamPicture!.RegionRect = new Rect2((source - crop) / 2f, crop);
+        _streamPicture.Scale = (Vector2)size / crop;
+        // 縮める 1 画素の中を 4 か所で読み、細い線がちらつかないようにする
+        ((ShaderMaterial)_streamPicture.Material).SetShaderParameter("spread", crop / size / 4f / source);
+        // 描き始めは重なりが薄いので、半分を超える頃には中身がある
+        return _alpha >= 0.5f ? _stream.GetTexture() : null;
+    }
 
     /// <summary>地形と絵を用意するのにかかった時間（ミリ秒）。</summary>
     public double SetupMs { get; }
@@ -333,6 +379,11 @@ public sealed class IsoMapView
                 chunk.Root.QueueFree();
             }
             _chunks.Clear();
+            if (Visible && !IsUnderground)
+            {
+                // 映るまとまりをここで作り直す（1 フレームに 1 つずつだと、地面の無い霧の色が見える）
+                BuildMissing();
+            }
             return;
         }
         var padded = _terrain.SetPads(PadsOf());
