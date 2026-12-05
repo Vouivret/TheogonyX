@@ -1,0 +1,10 @@
+id: house_timber_06
+file: game/assets/iso/house_timber_06.png
+style: painted_town
+footprint: [2, 2]
+height: 2.3
+fit: footprint
+prompt: "a timber house with dark weathered board walls, a steep shingle roof and an open front porch on posts"
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 2
+note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目。高さは仮。

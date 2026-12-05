@@ -1,0 +1,11 @@
+id: prop_hide_rack
+file: game/assets/iso/prop_hide_rack.png
+style: painted
+footprint: [1, 1]
+height: 0.7
+fit: height
+stand: center
+prompt: "a simple wooden drying rack made of poles with two animal hides stretched on it"
+negative: "trees, house, hut, people, tent, ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 3
+note: 村の地図の家のまわりの小物（plan/feat-real-scale.md の決定 O）。高さは仮。

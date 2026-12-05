@@ -1,0 +1,10 @@
+id: hut_01
+file: game/assets/iso/hut_01.png
+style: painted
+footprint: [2, 2]
+height: 2.1
+fit: footprint
+prompt: "a small round hut with a conical thatched straw roof and clay walls, dark doorway facing the lower right"
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 2
+note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目。高さは仮。

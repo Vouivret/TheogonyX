@@ -1,0 +1,11 @@
+id: prop_fence
+file: game/assets/iso/prop_fence.png
+style: painted
+footprint: [1, 1]
+height: 0.5
+fit: height
+stand: center
+prompt: "a short section of primitive wooden fence made of crooked stakes tied with rope, three posts long"
+negative: "trees, house, hut, people, ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 3
+note: 村の地図の家のまわりの小物（plan/feat-real-scale.md の決定 O）。高さは仮。

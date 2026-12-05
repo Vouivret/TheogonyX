@@ -1,0 +1,10 @@
+id: hut_06
+file: game/assets/iso/hut_06.png
+style: painted
+footprint: [2, 2]
+height: 2.1
+fit: footprint
+prompt: "a small rectangular hut with wattle and daub walls and a ragged thatched gable roof, door facing the lower right"
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 2
+note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目。高さは仮。

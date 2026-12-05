@@ -1,0 +1,11 @@
+id: prop_firewood
+file: game/assets/iso/prop_firewood.png
+style: painted
+footprint: [1, 1]
+height: 0.4
+fit: height
+stand: center
+prompt: "a small neat pile of split firewood logs stacked on the ground"
+negative: "trees, house, hut, people, campfire, flames, ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 3
+note: 村の地図の家のまわりの小物（plan/feat-real-scale.md の決定 O）。高さは仮。

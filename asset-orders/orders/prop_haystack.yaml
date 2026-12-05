@@ -1,0 +1,11 @@
+id: prop_haystack
+file: game/assets/iso/prop_haystack.png
+style: painted
+footprint: [1, 1]
+height: 0.6
+fit: height
+stand: center
+prompt: "a single round haystack of dried golden hay"
+negative: "trees, house, hut, people, field, ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 3
+note: 村の地図の家のまわりの小物（plan/feat-real-scale.md の決定 O）。高さは仮。

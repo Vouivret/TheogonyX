@@ -1,0 +1,10 @@
+id: hut_05
+file: game/assets/iso/hut_05.png
+style: painted
+footprint: [2, 2]
+height: 2.1
+fit: footprint
+prompt: "a half sunken pit house with a low conical roof of turf and earth, short ladder entrance facing the lower right"
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 2
+note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目。高さは仮。

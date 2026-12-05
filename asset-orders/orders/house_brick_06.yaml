@@ -1,0 +1,10 @@
+id: house_brick_06
+file: game/assets/iso/house_brick_06.png
+style: painted_town
+footprint: [2, 2]
+height: 2.3
+fit: footprint
+prompt: "an old dark brick house with patched walls, a sagging tile roof and ivy on one corner"
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 2
+note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目。高さは仮。

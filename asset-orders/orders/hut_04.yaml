@@ -1,0 +1,10 @@
+id: hut_04
+file: game/assets/iso/hut_04.png
+style: painted
+footprint: [2, 2]
+height: 2.1
+fit: footprint
+prompt: "a hut made of wooden poles covered with animal hides and patches of bark, entrance flap facing the lower right"
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 2
+note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目。高さは仮。

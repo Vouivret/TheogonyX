@@ -1,0 +1,10 @@
+id: house_timber_04
+file: game/assets/iso/house_timber_04.png
+style: painted_town
+footprint: [2, 2]
+height: 2.3
+fit: footprint
+prompt: "a log cabin of stacked round logs with a mossy wooden shingle roof and a stone chimney"
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 2
+note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目。高さは仮。

@@ -1,0 +1,10 @@
+id: hut_02
+file: game/assets/iso/hut_02.png
+style: painted
+footprint: [2, 2]
+height: 2.1
+fit: footprint
+prompt: "an oval hut with a low domed roof of reeds and bundled grass, small dark doorway facing the lower right"
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 2
+note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目。高さは仮。

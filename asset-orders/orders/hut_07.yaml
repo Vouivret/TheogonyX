@@ -1,0 +1,10 @@
+id: hut_07
+file: game/assets/iso/hut_07.png
+style: painted
+footprint: [2, 2]
+height: 2.1
+fit: footprint
+prompt: "a round clay hut with a thatched roof that sags on one side and a woven reed mat hanging at the doorway"
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 2
+note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目。高さは仮。

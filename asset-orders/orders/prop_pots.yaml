@@ -1,0 +1,11 @@
+id: prop_pots
+file: game/assets/iso/prop_pots.png
+style: painted
+footprint: [1, 1]
+height: 0.3
+fit: height
+stand: center
+prompt: "a group of three handmade clay pots and jars of different sizes standing together"
+negative: "trees, house, hut, people, table, ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 3
+note: 村の地図の家のまわりの小物（plan/feat-real-scale.md の決定 O）。高さは仮。
