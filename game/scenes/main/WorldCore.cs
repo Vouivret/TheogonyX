@@ -243,38 +243,55 @@ public partial class WorldCore : Node2D
             ShowSaveNotice(outdated ? "SAVE_OUTDATED" : "SAVE_LOAD_FAILED");
         }
 
-        // 地図は斜め見下ろし。--old-map を付けると今までの地図になる。--village=地域 なら、その地域の村の地図だけを出す
+        // 地図は斜め見下ろし（その先に村の地図）。--old-map を付けると今までの地図になる。--village=地域 なら、その地域の村の地図で始める
         var village = VillageView.RegionOf(args, timeControl.Planet!);
-        if (village is { } villageRegion)
-        {
-            StartVillage(args, timeControl, ambienceRules, terrainRules, cameraSettings, seed, villageRegion);
-        }
-        else if (Array.IndexOf(args, IsoMapView.OldMapArg) < 0)
+        if (Array.IndexOf(args, IsoMapView.OldMapArg) < 0)
         {
             var prophetColumn = startRect.Column + (startRect.Width / 2f) - 0.5f;
             StartIso(args, timeControl, ambienceRules, terrainRules, cameraSettings, seed, prophetColumn, startRect.Row);
+            if (_iso is { Failed: false })
+            {
+                StartVillage(args, timeControl, ambienceRules, terrainRules, cameraSettings, seed, village);
+            }
+        }
+        else if (village is not null)
+        {
+            GD.PushWarning("event=village_map_failed reason=old_map");
         }
 
         var companionSettings = GameDataLoader.ParseCompanion(ReadText("res://data/companion.json"));
-        _companion = new CompanionHost(this, companionSettings, CompanionDirectory(), _dreams, _iso);
+        _companion = new CompanionHost(this, companionSettings, CompanionDirectory(), _dreams, _iso is null ? null : MapPicture);
         ApplyDemoArgs(args, timeControl);
     }
 
-    // 本物の縮尺の村の地図。作れなければ記録して画面で知らせる
+    // 本物の縮尺の村の地図。斜め見下ろしの地図のいちばん寄った段の先に出す。引数の地域があれば、そこから始める
     private void StartVillage(
         string[] args, TimeControl timeControl, AmbienceRules ambienceRules, TerrainRules terrainRules, CameraSettings cameraSettings,
-        int seed, int region)
+        int seed, int? region)
     {
         try
         {
-            _village = VillageView.Create(args, this, timeControl, _ambience!, ambienceRules, terrainRules, cameraSettings, seed, region);
+            _village = new VillageView(this, timeControl, _ambience!, ambienceRules, terrainRules, cameraSettings, seed, _residents!, _carvings!);
             _screen!.TerrainDrawn += _village.Refresh;
-            _layout!.Iso = _village;
+            _camera!.AttachVillage(_village);
+            if (region is { } start)
+            {
+                _camera.EnterVillage(start);
+                _village.ApplyDemoArgs(args);
+            }
         }
         catch (Exception ex)
         {
             IsoMapView.ReportFailure(this, ex);
         }
+    }
+
+    // スマホへ配る、地図の絵。村の地図が出ていれば村、そうでなければ斜め見下ろしの地図（出ていなければ null で今の地図）
+    private Texture2D? MapPicture(bool streaming, Vector2I size)
+    {
+        var village = _village?.StreamPicture(streaming, size);
+        var iso = _iso?.StreamPicture(streaming && village is null, size);
+        return village ?? iso;
     }
 
     // 斜め見下ろしの地図。作れなければ記録して画面で知らせる（黙って今の地図に戻さない）
@@ -333,10 +350,19 @@ public partial class WorldCore : Node2D
         _sky?.Process(delta);
         _isoDemo?.Process(delta);
         _iso?.SetLayer(_layer?.Current ?? 0);
+        _village?.SetLayer(_layer?.Current ?? 0);
         _camera?.Process(delta);
-        _iso?.Process(delta, _camera is { IsoInput: false } camera ? camera.CenterTile() : null);
+        if (_iso is not null)
+        {
+            _iso.Covered = _village is { Covering: true };
+        }
+        _iso?.Process(delta, _camera is { IsoInput: false, VillageInput: false } camera ? camera.CenterTile() : null);
         _isoActors?.Process(delta);
         _village?.Process(delta);
+        if (_isoActors is not null)
+        {
+            _layout!.Iso = _village is { Active: true } ? _village : _isoActors;
+        }
         _layout?.Process();
         _ticker?.Process();
         _residents?.Process(delta);
@@ -353,10 +379,15 @@ public partial class WorldCore : Node2D
     {
         // HUD が受け取らなかった入力は地図の上の入力なので、地図（SubViewport）の座標に直して渡す
         var onMap = _layout?.ToMap(@event) ?? @event;
-        // 村の地図の間は、地図の入力はカメラだけに使う（ほかの地図の住人や地域は押せない）
-        if (_village is not null)
+        // 村の地図の間は、村の座標で、碑・住人・地域のクリックを同じに扱う
+        if (_camera is { VillageInput: true } && _village is not null)
         {
-            if (_village.HandleInput(@event))
+            var pressed = @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } left && _village.HandleClick(left.Position);
+            if (!pressed)
+            {
+                _region?.HandleIsoInput(@event, _village.WorldAt);
+            }
+            if (pressed || _camera.HandleInput(@event))
             {
                 GetViewport().SetInputAsHandled();
             }

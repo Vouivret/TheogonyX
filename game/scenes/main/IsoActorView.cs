@@ -114,7 +114,7 @@ public sealed class IsoActorView : IMapAnchor
     }
 
     /// <summary>斜め見下ろしの地図が出ていて、建物・人の位置をこちらの座標で求めるか。</summary>
-    public bool Active => _iso is { Failed: false, Visible: true };
+    public bool Active => _iso is { Failed: false, Visible: true, Covered: false };
 
     /// <summary>今の地図の座標の足元から <paramref name="height"/> px（今の地図の絵の高さ）上の点の、HUD の座標。吹き出しの起点に使う。</summary>
     public Vector2 HudPoint(Vector2 foot, float height)

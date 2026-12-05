@@ -40,6 +40,9 @@ public sealed class CameraView
     // 斜め見下ろしの地図（--old-map のときは無い）
     private IsoMapView? _iso;
 
+    // 本物の縮尺の村の地図（斜め見下ろしの地図のいちばん寄った段の先）
+    private VillageView? _village;
+
     // 星の段から斜め見下ろしの地図へ重ねて移っている間は、下の星の地図を変えない
     private bool _waitingForIso;
 
@@ -84,10 +87,57 @@ public sealed class CameraView
     }
 
     /// <summary>
-    /// 斜め見下ろしの地図に入力を渡しているか。このときの <see cref="HandleInput"/> には、HUD の座標の入力をそのまま渡す
-    /// （建物・人などのクリックは plan の段 2 まで無い）。
+    /// 斜め見下ろしの地図に入力を渡しているか。このときの <see cref="HandleInput"/> には、HUD の座標の入力をそのまま渡す。
     /// </summary>
-    public bool IsoInput => UsesIso && _zoom >= CameraZoom.TownFromZoom;
+    public bool IsoInput => UsesIso && _zoom >= CameraZoom.TownFromZoom && !VillageInput;
+
+    /// <summary>村の地図に入力を渡しているか。このときの <see cref="HandleInput"/> にも、HUD の座標の入力をそのまま渡す。</summary>
+    public bool VillageInput => _village is { Active: true };
+
+    /// <summary>村の地図をつなぐ。斜め見下ろしの地図のいちばん寄った段から、さらに寄ると移る。</summary>
+    public void AttachVillage(VillageView village) => _village = village;
+
+    /// <summary>起動の引数 <c>--village=地域</c>: その地域の村の地図で始める。引くと、その地域を真ん中にした地域の地図に戻る。</summary>
+    public void EnterVillage(int region)
+    {
+        if (!UsesIso || _village is null)
+        {
+            return;
+        }
+        _zoom = _settings.ZoomSteps[^1];
+        _waitingForIso = false;
+        var (column, row) = _village.CentreOf(region);
+        _iso!.Enter(column, row, _zoom, immediate: true);
+        SyncFromIso();
+        Apply();
+        Globe?.SetActive(false);
+        LevelChanged?.Invoke(Level);
+        _village.Enter(region, immediate: true);
+    }
+
+    // いちばん寄った段からさらに寄ると、画面の真ん中の地域の村へ重ねて移る。星の南北の外が真ん中なら移らない
+    private bool TryEnterVillage()
+    {
+        if (_village is null || !IsoInput || _waitingForIso || _zoom < _settings.ZoomSteps[^1])
+        {
+            return false;
+        }
+        SyncFromIso();
+        Apply();
+        var (column, row) = _iso!.CenterOnMap();
+        return _village.TryEnterAt(column, row);
+    }
+
+    // 村の地図から引くと、その地域を真ん中にした斜め見下ろしの地図（いちばん寄った段）へ重ねて戻る
+    private void LeaveVillage()
+    {
+        var (column, row) = _village!.CentreOf(_village.Region);
+        _village.Leave();
+        _iso!.Covered = false;
+        _iso.Enter(column, row, _zoom, immediate: true);
+        SyncFromIso();
+        Apply();
+    }
 
     private bool UsesIso => _iso is { Failed: false };
 
@@ -113,6 +163,11 @@ public sealed class CameraView
     /// <summary>世界の点を画面の中央に合わせる（予言者を追いかける）。縦は動かせる範囲に収める。</summary>
     public void Follow(Vector2 point)
     {
+        if (VillageInput)
+        {
+            _village!.Follow(point);
+            return;
+        }
         _centerX = point.X;
         _centerY = point.Y;
         Apply();
@@ -132,6 +187,18 @@ public sealed class CameraView
                 var direction = wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1;
                 // 斜め見下ろしの地図の入力は HUD の座標のまま届くので、画面の中心も HUD の座標で引く
                 var isoCenter = _camera.GetTree().Root.GetVisibleRect().Size / 2;
+                if (VillageInput)
+                {
+                    if (!_village!.Zoom(direction, wheel.Position - isoCenter))
+                    {
+                        LeaveVillage();
+                    }
+                    return true;
+                }
+                if (direction > 0 && TryEnterVillage())
+                {
+                    return true;
+                }
                 ChangeZoom(CameraZoom.NextStep(_settings.ZoomSteps, _zoom, direction), wheel.Position - _viewSize / 2, wheel.Position - isoCenter);
                 return true;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Middle } button:
@@ -141,6 +208,10 @@ public sealed class CameraView
             case InputEventMouseMotion motion when _dragging && (motion.ButtonMask & (MouseButtonMask.Left | MouseButtonMask.Middle)) == 0:
                 _dragging = false;
                 return false;
+            case InputEventMouseMotion motion when _dragging && VillageInput:
+                _village!.MoveBy(-motion.Relative);
+                MovedByPlayer?.Invoke();
+                return true;
             case InputEventMouseMotion motion when _dragging && IsoInput:
                 _iso!.MoveBy(-motion.Relative);
                 MovedByPlayer?.Invoke();
@@ -162,7 +233,12 @@ public sealed class CameraView
         // 物理的なキーの位置で見るので、キーボードの配列によらず同じ場所のキーで動く
         var x = KeyAxis(Key.A, Key.D);
         var y = KeyAxis(Key.W, Key.S);
-        if ((x != 0 || y != 0) && IsoInput)
+        if ((x != 0 || y != 0) && VillageInput)
+        {
+            _village!.MoveBy(new Vector2(x, y) * (float)(_settings.PanSpeed * (960 / _viewSize.X) * delta));
+            MovedByPlayer?.Invoke();
+        }
+        else if ((x != 0 || y != 0) && IsoInput)
         {
             // 速さは今の地図と同じく、画面の上で決まった px / 秒（480 × 270 の画面の px を、HUD の 960 の座標にする）
             _iso!.MoveBy(new Vector2(x, y) * (float)(_settings.PanSpeed * (960 / _viewSize.X) * delta));

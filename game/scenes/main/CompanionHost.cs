@@ -31,7 +31,7 @@ public sealed class CompanionHost : IDisposable
 
     private readonly CompanionSettings _settings;
     private readonly SubViewport _worldViewport;
-    private readonly IsoMapView? _iso;
+    private readonly Func<bool, Vector2I, Texture2D?>? _mapPicture;
     private readonly TextureRect _pairingQr;
     private readonly Button _hostAddressButton;
     private readonly Button _resetSessionsButton;
@@ -52,10 +52,10 @@ public sealed class CompanionHost : IDisposable
     // 最後に送った ORACLE_STATE。同じ内容は送らない。ペアリングした接続が無ければ null。
     private string? _lastDreamState;
 
-    /// <param name="iso">斜め見下ろしの地図。今の地図で遊ぶ（<c>--old-map</c>）ときは null。</param>
-    public CompanionHost(Node owner, CompanionSettings settings, string companionDirectory, DreamView dreams, IsoMapView? iso)
+    /// <param name="mapPicture">斜め見下ろしの地図か村の地図の、配る絵（配信中かと大きさを渡す。出ていなければ null）。今の地図で遊ぶ（<c>--old-map</c>）ときは null。</param>
+    public CompanionHost(Node owner, CompanionSettings settings, string companionDirectory, DreamView dreams, Func<bool, Vector2I, Texture2D?>? mapPicture)
     {
-        _iso = iso;
+        _mapPicture = mapPicture;
         _settings = settings;
         _dreams = dreams;
         _worldViewport = owner.GetNode<SubViewport>("%WorldViewport");
@@ -333,8 +333,8 @@ public sealed class CompanionHost : IDisposable
     private void StreamFrame(double delta)
     {
         var streaming = _sessions.StreamingClients.Count > 0;
-        // 斜め見下ろしの地図が出ていれば、それを今の地図と同じ大きさに縮めて配る
-        var iso = _iso?.StreamPicture(streaming, _worldViewport.Size);
+        // 斜め見下ろしの地図か村の地図が出ていれば、それを今の地図と同じ大きさに縮めて配る
+        var iso = _mapPicture?.Invoke(streaming, _worldViewport.Size);
         if (!streaming)
         {
             _pacer.Reset();

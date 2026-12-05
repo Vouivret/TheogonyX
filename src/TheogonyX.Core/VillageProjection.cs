@@ -46,6 +46,19 @@ public sealed record VillageProjection(double TileMeters, int OriginColumn, int 
         return (column < 0 ? column + Circumference : column, OriginRow + (y / TileMeters));
     }
 
+    /// <summary>地域の真ん中の、星のマスの座標（整数がマスの中心）。村の地図から引いたときに、斜め見下ろしの地図の真ん中にする。</summary>
+    public (double Column, double Row) Centre => (OriginColumn + (RegionSize / 2.0) - 0.5, OriginRow + (RegionSize / 2.0) - 0.5);
+
+    /// <summary>
+    /// 村の中の位置の、星の地図の座標（<see cref="ToTile"/>）。村の外の位置は村の端に寄せるので、必ずこの地域のマスになる（村の地図の地域のクリック）。
+    /// </summary>
+    public (double Column, double Row) ToTileInside(double x, double y)
+    {
+        // 端ちょうどは隣の地域のマスになるので、少し内側に寄せる
+        const double Inset = 0.01;
+        return ToTile(Math.Clamp(x, Inset, Size - Inset), Math.Clamp(y, Inset, Size - Inset));
+    }
+
     /// <summary>村の中の位置と地面の高さ（m）を、画面の点にする。</summary>
     public static (double X, double Y) Project(double x, double y, double height) =>
         ((x - y) * Across, ((x + y) * Down) - (height * Up));

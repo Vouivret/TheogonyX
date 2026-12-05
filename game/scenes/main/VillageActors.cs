@@ -9,15 +9,22 @@ namespace TheogonyX.Scenes.Main;
 /// <summary>
 /// 村の地図の建物・廃墟・住人・予言者（CPU の神の予言者も）・墓・読みの跡。建物は文明の値のマスの位置に、本物の大きさで置き、建った・崩れた物だけを足し引きする。
 /// 人と印は、今の地図の絵（<c>Actors</c> の下のノード）の位置・向き・見え方を毎フレーム写し取る（位置は今も見た目だけで、歩き方は変えない）。
-/// この地域の外にいるものは出さない。
+/// この地域の外にいるものは出さない。予言者は木や建物に隠れないよう手前に出し、選んだ住人の欲求の印を頭の上に出す。
 /// TODO(AI_UNSURE): 建物の幅（小屋 6〜8 m、木の家 7 m、れんがの家・建て増し 8 m、工房 8.5 m、祠 6.5 m、廃墟 7 m）、座った予言者の高さ 1.2 m、
-/// 墓と読みの跡の今のドット絵の 1 px を 0.1 m にすることは、AI が試しの写真に合わせて仮に決めた。
+/// 墓と読みの跡の今のドット絵の 1 px を 0.1 m にすること、欲求の印の画面の大きさ、住人のクリックを受ける最小の広さは、AI が写真に合わせて仮に決めた。
 /// </summary>
 public sealed class VillageActors
 {
     private const float PersonMetres = 1.7f;
     private const float ProphetMetres = 1.2f;
     private const float MetresPerDot = 0.1f;
+
+    // 欲求の印 1 つの画面の大きさと、住人のクリックを受ける最小の広さ（HUD の座標）
+    private const float BadgeHud = 18f;
+    private static readonly Vector2 MinHit = new(10f, 16f);
+
+    // 住人の足元より、この長さ（x + y の m）だけ手前の地面が映る点では、住人は地面に隠れている
+    private const double GroundHides = 3;
 
     // 建物の下の辺の中央（今の地図の足元）から、2 × 2 マスの中心までのマス数
     private const float BuildingCentre = 1f;
@@ -28,9 +35,18 @@ public sealed class VillageActors
     private readonly int _region;
     private readonly Node _actors;
     private readonly Vector2 _origin;
-    private readonly Dictionary<(bool Ruin, int Id, bool Overbuilt, BuildingType Type), (Sprite2D Sprite, Sprite2D Shadow, float Scale)> _buildings = [];
+    private readonly Dictionary<(bool Ruin, int Id, bool Overbuilt, BuildingType Type), (Sprite2D Sprite, Sprite2D Shadow, float Scale, IsoArt Art)> _buildings = [];
     private readonly Dictionary<ulong, (Sprite2D Sprite, Sprite2D Shadow)> _people = [];
+
+    // 今映っている住人の、絵と、足元の村の座標
+    private readonly Dictionary<int, (Sprite2D Sprite, IsoArt Art, double X, double Y)> _residents = [];
     private readonly HashSet<ulong> _seen = [];
+    private readonly Node2D _front;
+    private readonly Node2D _icons;
+    private Node2D? _needRow;
+
+    /// <summary>予言者の足元の村の座標。この地域に予言者が映っていなければ null。</summary>
+    public (double X, double Y)? ProphetFoot { get; private set; }
 
     // 今の地図の絵のファイル名から、替わりに置く手描きふうの絵と、絵の 1 px の長さ（m）
     private readonly Dictionary<string, (IsoArt Art, float Scale)> _art = [];
@@ -45,6 +61,11 @@ public sealed class VillageActors
         _region = region;
         _actors = owner.GetNode<Sprite2D>("%Prophet").GetParent();
         _origin = owner.GetNode<TileMapLayer>("%Terrain").Position;
+        // 予言者と印は、建物や木より手前に出す（斜め見下ろしの地図と同じ）
+        _front = new Node2D { Name = "VillageFront", ZAsRelative = false, ZIndex = VillageGround.ActorZ + 1 };
+        ground.Root.AddChild(_front);
+        _icons = new Node2D { Name = "VillageNeedIcons", ZAsRelative = false, ZIndex = VillageGround.ActorZ + 1 };
+        ground.Root.AddChild(_icons);
 
         // 住人の絵はすべて同じ縮尺にして、絵の中の背の高さの違いを残す
         var person = IsoArt.Load("resident");
@@ -69,6 +90,23 @@ public sealed class VillageActors
             .. (civilization?.Buildings ?? []).Where(building => building.Region == region)
                 .Select(building => projection.ToMeters(building.Column + BuildingCentre, building.Row + BuildingCentre)),
         ];
+    }
+
+    /// <summary>建物の絵と、本物の幅に合わせる倍率（絵の 1 px の長さ。m）。地下の遺物にも使う。</summary>
+    /// <param name="id">建物の番号。小屋の幅の違いを決める。</param>
+    public static (IsoArt Art, float Scale) ArtOf(BuildingType type, int id) => type switch
+    {
+        BuildingType.HouseHut => ArtOf("hut", 6f + (2f * CrowdHash.Next01(0x4855_5453u, unchecked((uint)id), 0))),
+        BuildingType.HouseTimber => ArtOf("house_timber", 7f),
+        BuildingType.HouseBrick => ArtOf("house_brick", 8f),
+        BuildingType.Workshop => ArtOf("workshop", 8.5f),
+        _ => ArtOf("shrine", 6.5f),
+    };
+
+    private static (IsoArt Art, float Scale) ArtOf(string name, float metres)
+    {
+        var art = IsoArt.Load(name);
+        return (art, metres / art.Used.Size.X);
     }
 
     /// <summary>建った物を足し、無くなった物を消す。地面を平らにした後に呼ぶ。</summary>
@@ -105,18 +143,12 @@ public sealed class VillageActors
             }
             var id = key.Ruin ? -1 - key.Id : key.Id;
             var look = BuildingLook.For(id);
-            var (name, metres) = key switch
+            var (art, scale) = key switch
             {
-                { Ruin: true } => ("ruin", 7f),
-                { Overbuilt: true } => ("house_overbuild", 8f),
-                { Type: BuildingType.HouseHut } => ("hut", 6f + (2f * CrowdHash.Next01(0x4855_5453u, unchecked((uint)id), 0))),
-                { Type: BuildingType.HouseTimber } => ("house_timber", 7f),
-                { Type: BuildingType.HouseBrick } => ("house_brick", 8f),
-                { Type: BuildingType.Workshop } => ("workshop", 8.5f),
-                _ => ("shrine", 6.5f),
+                { Ruin: true } => ArtOf("ruin", 7f),
+                { Overbuilt: true } => ArtOf("house_overbuild", 8f),
+                _ => ArtOf(key.Type, id),
             };
-            var art = IsoArt.Load(name);
-            var scale = metres / art.Used.Size.X;
             // 同じ点に建つ廃墟は、上の建物より先に足して後ろにする（Y ソートで同じ高さなら木の順）
             var (sprite, shadow) = NewPicture(key.Ruin ? "VillageRuin" : "VillageBuilding", scale);
             ShowArt(sprite, art, look.FlipH);
@@ -128,7 +160,7 @@ public sealed class VillageActors
             {
                 sprite.Position += new Vector2(0f, -0.01f);
             }
-            _buildings[key] = (sprite, shadow, scale);
+            _buildings[key] = (sprite, shadow, scale, art);
         }
     }
 
@@ -137,7 +169,7 @@ public sealed class VillageActors
     {
         _shadow = shadow;
         _daylight = daylight;
-        foreach (var (sprite, drawn, scale) in _buildings.Values)
+        foreach (var (sprite, drawn, scale, _) in _buildings.Values)
         {
             drawn.Position = sprite.Position;
             VillageGround.CastShadow(drawn, shadow, scale, ShadowAlpha());
@@ -151,10 +183,57 @@ public sealed class VillageActors
         return _projection.ToMeters(tile.X, tile.Y);
     }
 
-    /// <summary>毎フレーム呼ぶ。今の地図の住人・予言者・墓・読みの跡を写す。</summary>
-    public void Process()
+    /// <summary>星のマスの座標の点の、今の地図の座標（px）。</summary>
+    public Vector2 ToWorld(double column, double row) => _origin + (new Vector2((float)column, (float)row) * WorldScreen.TileSize);
+
+    /// <summary>
+    /// 村の地図の画面の点にいる住人。重なるときは、いちばん手前。手前の丘や建物に隠れた住人は選べない。
+    /// </summary>
+    /// <param name="scale">画面の長さ 1 が、HUD の座標でいくつか。</param>
+    public int? ResidentAt(Vector2 view, float scale)
+    {
+        int? hit = null;
+        var front = float.NegativeInfinity;
+        foreach (var (id, (sprite, art, x, y)) in _residents)
+        {
+            var foot = sprite.Position;
+            var rect = RectOf(sprite, art);
+            var grow = new Vector2(MathF.Max(0f, (MinHit.X / scale) - rect.Size.X), MathF.Max(0f, (MinHit.Y / scale) - rect.Size.Y));
+            if (!rect.GrowIndividual(grow.X / 2f, grow.Y / 2f, grow.X / 2f, grow.Y / 2f).HasPoint(view) || foot.Y <= front)
+            {
+                continue;
+            }
+            // 足元より下の点は、足元の高さで地面を調べる（手前の地面が映るのは当たり前なので）
+            var ground = VillageProjection.Pick(view.X, Math.Min(view.Y, foot.Y - 0.3f), VillageTerrain.MaxHeight, (a, b) => _ground.HeightAt(a, b));
+            if (ground.X + ground.Y > x + y + GroundHides
+                || _buildings.Values.Any(building => building.Sprite.Position.Y > foot.Y && RectOf(building.Sprite, building.Art).HasPoint(view)))
+            {
+                continue;
+            }
+            (hit, front) = (id, foot.Y);
+        }
+        return hit;
+    }
+
+    // 絵の外枠（村の地図の画面の座標）
+    private static Rect2 RectOf(Sprite2D sprite, IsoArt art)
+    {
+        var left = art.Used.Position.X - art.Anchor.X;
+        if (sprite.FlipH)
+        {
+            left = -left - art.Used.Size.X;
+        }
+        return new Rect2(sprite.Position + (new Vector2(left, art.Used.Position.Y - art.Anchor.Y) * sprite.Scale), art.Used.Size * sprite.Scale).Abs();
+    }
+
+    /// <summary>毎フレーム呼ぶ。今の地図の住人・予言者・墓・読みの跡を写し、選んだ住人の欲求の印を出す。</summary>
+    /// <param name="scale">画面の長さ 1 が、HUD の座標でいくつか。</param>
+    public void Process(float scale, int? selected)
     {
         _seen.Clear();
+        _residents.Clear();
+        _needRow = null;
+        ProphetFoot = null;
         Mirror(_actors, shown: true);
         if (_people.Count != _seen.Count)
         {
@@ -164,6 +243,37 @@ public sealed class VillageActors
                 _people[id].Shadow.QueueFree();
                 _people.Remove(id);
             }
+        }
+        ShowNeedIcons(scale, selected);
+    }
+
+    // 選んだ住人の欲求の印（今の地図の印の列）を、頭の上に、画面で決まった大きさの札にして並べる
+    private void ShowNeedIcons(float scale, int? selected)
+    {
+        List<string> names = [];
+        if (_needRow is { } row && selected is { } id && _residents.ContainsKey(id))
+        {
+            names = [.. row.GetChildren().OfType<Sprite2D>().Select(icon => IsoIconBadge.NameOf(icon.Texture)).OfType<string>()];
+        }
+        while (_icons.GetChildCount() < names.Count)
+        {
+            _icons.AddChild(new IsoIconBadge());
+        }
+        for (var index = 0; index < _icons.GetChildCount(); index++)
+        {
+            var badge = _icons.GetChild<IsoIconBadge>(index);
+            badge.Visible = index < names.Count;
+            if (!badge.Visible)
+            {
+                continue;
+            }
+            var (sprite, art, _, _) = _residents[selected!.Value];
+            var rect = RectOf(sprite, art);
+            var size = BadgeHud / scale;
+            badge.SetIcon(names[index]);
+            // 札の絵は 12 × 12 の座標
+            badge.Scale = Vector2.One * (size / 12f);
+            badge.Position = new Vector2(sprite.Position.X + ((index - (names.Count / 2f)) * size), rect.Position.Y - size);
         }
     }
 
@@ -177,6 +287,11 @@ public sealed class VillageActors
             if (child is Node2D layer && child is not Sprite2D && child.Name == "Residents")
             {
                 Mirror(layer, shown && layer.Visible);
+                continue;
+            }
+            if (child is Node2D row && child.Name == "NeedIcons")
+            {
+                _needRow = shown && row.Visible ? row : null;
                 continue;
             }
             if (child is Sprite2D sprite && IsMirrored(sprite.Name.ToString()))
@@ -214,6 +329,10 @@ public sealed class VillageActors
         if (!_people.TryGetValue(id, out var proxy))
         {
             proxy = NewPicture("VillagePerson", 1f);
+            if (source.Name.ToString() is var mirrored && (mirrored.StartsWith("Prophet", StringComparison.Ordinal) || mirrored.StartsWith("GodProphet", StringComparison.Ordinal)))
+            {
+                proxy.Sprite.Reparent(_front);
+            }
             _people[id] = proxy;
         }
         _seen.Add(id);
@@ -247,6 +366,16 @@ public sealed class VillageActors
         shadow.Position = position;
         VillageGround.CastShadow(shadow, _shadow, scale, ShadowAlpha());
         shadow.Visible &= MathF.Abs(source.GlobalRotation) < 0.01f;
+        var name = source.Name.ToString();
+        if (name == "Prophet")
+        {
+            ProphetFoot = (x, y);
+        }
+        if (hand.Art is not null && name.StartsWith("Resident", StringComparison.Ordinal)
+            && int.TryParse(name.AsSpan("Resident".Length), out var resident))
+        {
+            _residents[resident] = (sprite, hand.Art, x, y);
+        }
     }
 
     private Color ShadowAlpha() => new(0f, 0f, 0f, 0.34f * _daylight);

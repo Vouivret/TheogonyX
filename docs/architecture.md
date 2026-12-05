@@ -58,7 +58,8 @@ sequenceDiagram
 | 翻訳ファイル | `game/locales/ui.csv` | 画面の文言（`ja`・`en`） |
 | UIの共通シーン | `game/ui/common/` | （まだ無い） |
 | 斜め見下ろしの地図の投影 | `src/TheogonyX.Core/IsoProjection.cs` | マスの位置と高さ → 画面の点、画面の点 → マス（手前を優先し、東西は輪）。斜め見下ろしの地図に置くもの（地形・建物・人・クリック）は、すべてこれを通す。地形のメッシュとシェーダーは、同じ式で頂点を作る |
-| 村の地図の座標と地形 | `src/TheogonyX.Core/VillageProjection.cs`・`VillageTerrain.cs` | 本物の縮尺の村の地図の、マス ↔ 村の座標（m）↔ 画面の点と、シードから作る見た目だけの地形・水・草木。描画は `game/scenes/main/VillageView.cs`（地面は `VillageGround`、建物と人は `VillageActors`） |
+| 村の地図の座標と地形 | `src/TheogonyX.Core/VillageProjection.cs`・`VillageTerrain.cs` | 本物の縮尺の村の地図の、マス ↔ 村の座標（m）↔ 画面の点と、シードから作る見た目だけの地形・水・草木。描画は `game/scenes/main/VillageView.cs`（地面は `VillageGround`、建物と人は `VillageActors`。入力は `CameraView` が受ける） |
+| 窓の解像度の地図の配信 | `game/scenes/main/MapStream.cs` | 斜め見下ろしの地図と村の地図の真ん中の 16:9 を、スマホへ配る大きさに縮める |
 | 斜め見下ろしの地図の建物・人・印の層 | `game/scenes/main/IsoActorView.cs` | 今の地図の各 View（`Actors` の下）が持つ絵を、毎フレーム斜め見下ろしの地図に写して置く（位置は `IsoProjection`、高さは `IsoTerrain`、光と影は `IsoSun`）。クリック（住人・碑）と、吹き出しの位置（`HudLayout.Iso`。村の地図と同じ `IMapAnchor`）もここを通す。位置と動きの計算は今の View のまま |
 | 斜め見下ろしの地図の手描きふうの絵 | `game/scenes/main/IsoArt.cs` | `assets/iso/<名前>.png` と `.asset.json`（足元の基準点とマスの大きさ）を読む。建物・住人・予言者は `IsoActorView` が、木・岩・切り株・氷の塊は `IsoPropArt` の 1 枚にまとめた絵が使う |
 

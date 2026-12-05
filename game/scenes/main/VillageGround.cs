@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using TheogonyX.Core;
 using TheogonyX.Data;
@@ -132,13 +133,14 @@ public sealed class VillageGround
         var moved = pads.Except(_pads).Concat(_pads.Except(pads)).ToList();
         _pads = [.. pads];
         var dirty = new HashSet<int>();
+        var samples = new List<(int I, int J)>();
         for (var i = 0; i < _axis.Length; i++)
         {
             for (var j = 0; j < _axis.Length; j++)
             {
                 if (first || moved.Any(pad => Math.Abs(pad.X - _axis[i]) < PadReach && Math.Abs(pad.Y - _axis[j]) < PadReach))
                 {
-                    Sample(i, j);
+                    samples.Add((i, j));
                     var depth = _axis[i] + _axis[j];
                     // 点のまわりの格子が入る帯
                     for (var band = BandOf(depth - (2 * CoarseStep)); band <= BandOf(depth + (2 * CoarseStep)); band++)
@@ -148,6 +150,8 @@ public sealed class VillageGround
                 }
             }
         }
+        // 点ごとの値は互いに寄らないので、分けて求める（地域に入るときの待ち時間を短くする）
+        Parallel.ForEach(samples, point => Sample(point.I, point.J));
         // 傾きは隣の点の高さを使うので、高さをすべて読んでから、メッシュを作る
         var plants = _terrain.Plants().Where(plant => !IsNear(plant)).ToLookup(plant => BandOf(plant.X + plant.Y + 3));
         foreach (var band in dirty.Where(_cells.ContainsKey).Order())

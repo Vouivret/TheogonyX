@@ -54,9 +54,7 @@ public sealed class IsoMapView
     private readonly IsoUndergroundView _underground;
     private int _layer;
 
-    // スマホへ配る絵（StreamPicture）。最初に配るときに作る
-    private SubViewport? _stream;
-    private Sprite2D? _streamPicture;
+    private readonly MapStream _stream;
 
     private IsoTerrain _terrain;
     private TileType?[] _anomalies;
@@ -106,6 +104,7 @@ public sealed class IsoMapView
         owner.AddChild(_viewport);
         _backdrop = new ColorRect { Name = "IsoFog", Color = FogColor, ZIndex = (int)RenderingServer.CanvasItemZMin, MouseFilter = Control.MouseFilterEnum.Ignore };
         _viewport.AddChild(_backdrop);
+        _stream = new MapStream(owner, _viewport, "IsoStream");
         _chunkRoot = new Node2D { Name = "IsoChunks" };
         _viewport.AddChild(_chunkRoot);
         _actorRoot = new Node2D { Name = "IsoActors" };
@@ -182,40 +181,13 @@ public sealed class IsoMapView
     /// </summary>
     public Texture2D? StreamPicture(bool streaming, Vector2I size)
     {
-        var drawing = streaming && Visible && !Failed;
-        if (_stream is null)
-        {
-            if (!drawing)
-            {
-                return null;
-            }
-            _stream = new SubViewport { Name = "IsoStream", Size = size, HandleInputLocally = false };
-            _streamPicture = new Sprite2D
-            {
-                Texture = _viewport.GetTexture(),
-                Centered = false,
-                RegionEnabled = true,
-                TextureFilter = CanvasItem.TextureFilterEnum.Linear,
-                Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://scenes/main/iso_stream.gdshader") },
-            };
-            _stream.AddChild(_streamPicture);
-            _owner.AddChild(_stream);
-        }
-        _stream.RenderTargetUpdateMode = drawing ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
-        if (!drawing)
-        {
-            return null;
-        }
-        var source = (Vector2)_viewport.Size;
-        var width = Math.Min(source.X, source.Y * size.X / size.Y);
-        var crop = new Vector2(width, width * size.Y / size.X);
-        _streamPicture!.RegionRect = new Rect2((source - crop) / 2f, crop);
-        _streamPicture.Scale = (Vector2)size / crop;
-        // 縮める 1 画素の中を 4 か所で読み、細い線がちらつかないようにする
-        ((ShaderMaterial)_streamPicture.Material).SetShaderParameter("spread", crop / size / 4f / source);
+        var picture = _stream.Update(streaming && Visible && !Failed && !Covered, size);
         // 描き始めは重なりが薄いので、半分を超える頃には中身がある
-        return _alpha >= 0.5f ? _stream.GetTexture() : null;
+        return _alpha >= 0.5f ? picture : null;
     }
+
+    /// <summary>村の地図が上に重ねきって出ている間は true。この間は描かず、まとまりも作らない。</summary>
+    public bool Covered { get; set; }
 
     /// <summary>地形と絵を用意するのにかかった時間（ミリ秒）。</summary>
     public double SetupMs { get; }
@@ -441,6 +413,10 @@ public sealed class IsoMapView
         Show();
 
         // まとまりは 1 フレームに 1 つまで作る
+        if (Covered)
+        {
+            return;
+        }
         if (_active || _alpha > 0f)
         {
             BuildOne(_center);
@@ -601,7 +577,7 @@ public sealed class IsoMapView
 
     private void Show()
     {
-        var visible = _alpha > 0f;
+        var visible = _alpha > 0f && !Covered;
         _screen.Visible = visible;
         _screen.Modulate = new Color(1f, 1f, 1f, _alpha);
         _viewport.RenderTargetUpdateMode = visible ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;

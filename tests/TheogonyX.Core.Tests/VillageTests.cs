@@ -46,6 +46,27 @@ public class VillageTests
     }
 
     [Theory]
+    [Trait("TS", "TS-camera-views-025")]
+    [InlineData(150, 150, 18, 30)]
+    [InlineData(-400, 150, 12, 30)]
+    [InlineData(900, 900, 23.9996, 35.9996)]
+    public void ToTileInside_村の外の点も_その地域のマスになる(double x, double y, double column, double row)
+    {
+        var tile = Projection.ToTileInside(x, y);
+
+        Assert.Equal(column, tile.Column, Tolerance);
+        Assert.Equal(row, tile.Row, Tolerance);
+    }
+
+    [Fact]
+    [Trait("TS", "TS-camera-views-025")]
+    public void Centre_地域の真ん中のマスの座標になる()
+    {
+        Assert.Equal(17.5, Projection.Centre.Column, Tolerance);
+        Assert.Equal(29.5, Projection.Centre.Row, Tolerance);
+    }
+
+    [Theory]
     [Trait("TS", "TS-camera-views-020")]
     [InlineData(50, 25, 0)]
     [InlineData(-120, 340, 0)]
