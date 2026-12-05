@@ -19,6 +19,16 @@ public sealed class IsoSun(IsoSunSettings settings, float mapHeight, Func<float,
     /// <summary>太陽の強さ。夜は 0。</summary>
     public float Daylight { get; set; } = 1f;
 
+    /// <summary>昼夜の周期の中の秒（周期の長さは <paramref name="cycle"/>）から、太陽の位置と強さを決める。</summary>
+    public void SetTime(double second, double cycle)
+    {
+        var dayLength = (settings.SunsetSecond - settings.SunriseSecond + cycle) % cycle;
+        var sinceSunrise = ((second - settings.SunriseSecond) % cycle + cycle) % cycle;
+        var isDay = sinceSunrise < dayLength;
+        Progress = isDay ? (float)(sinceSunrise / dayLength) : 0f;
+        Daylight = isDay ? Mathf.SmoothStep(0f, 0.14f, Progress) * Mathf.SmoothStep(0f, 0.14f, 1f - Progress) : 0f;
+    }
+
     /// <summary>その緯度（地図の y）の太陽の向き（x が東、y が南、z が上。長さ 1）。</summary>
     public Vector3 Direction(float y)
     {

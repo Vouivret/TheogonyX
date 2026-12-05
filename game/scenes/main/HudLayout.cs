@@ -55,7 +55,7 @@ public sealed class HudLayout
     }
 
     /// <summary>斜め見下ろしの地図の建物・人の層。出ている間は、吹き出しの位置をこちらの座標で求める。</summary>
-    public IsoActorView? Iso { get; set; }
+    public IMapAnchor? Iso { get; set; }
 
     /// <summary>引き出しを、画面の左か右の端の、上の帯と下の帯の間に置く。</summary>
     public static void PlaceDrawer(Control panel, bool right, float width)

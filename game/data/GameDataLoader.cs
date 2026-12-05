@@ -181,7 +181,22 @@ public static class GameDataLoader
             throw new InvalidDataException(
                 $"カメラの定義の値が範囲外: file=rules.json zoomSteps={string.Join(',', steps)} startZoom={camera.StartZoom} panSpeed={camera.PanSpeed}");
         }
-        return new CameraSettings(steps, camera.StartZoom, camera.PanSpeed, icons, CheckIso(camera.Iso, steps.Count(step => step >= 1)));
+        return new CameraSettings(
+            steps, camera.StartZoom, camera.PanSpeed, icons, CheckIso(camera.Iso, steps.Count(step => step >= 1)), CheckVillage(camera.Village));
+    }
+
+    private static VillageSettings CheckVillage(VillageSettings? village)
+    {
+        if (village is null || village.ViewMeters is null)
+        {
+            throw new InvalidDataException("村の地図の定義が無い: file=rules.json key=camera.village");
+        }
+        var views = village.ViewMeters;
+        var valid = double.IsFinite(village.TileMeters) && village.TileMeters > 0
+            && double.IsFinite(village.SurroundMeters) && village.SurroundMeters > 0 && views.Count > 0
+            && views.All(meters => double.IsFinite(meters) && meters > 0)
+            && views.Zip(views.Skip(1)).All(pair => pair.First > pair.Second);
+        return valid ? village : throw new InvalidDataException($"村の地図の定義の値が範囲外: file=rules.json value={village}");
     }
 
     private static IsoSettings CheckIso(IsoSettings? iso, int nearSteps)
@@ -596,7 +611,8 @@ public static class GameDataLoader
     private sealed record CampfireFile(int Column, string Color, float Energy, float RadiusTiles, float FlickerAmount, float FlickerSpeed);
 
     private sealed record CameraFile(
-        IReadOnlyList<double>? ZoomSteps, double StartZoom, double PanSpeed, ResidentIconSettings? ResidentIcons, IsoSettings? Iso);
+        IReadOnlyList<double>? ZoomSteps, double StartZoom, double PanSpeed, ResidentIconSettings? ResidentIcons, IsoSettings? Iso,
+        VillageSettings? Village);
 
     private sealed record CivilizationFile(
         int ColumnsPerRegion,

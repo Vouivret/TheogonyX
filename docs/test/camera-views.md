@@ -20,6 +20,12 @@
 | TS-camera-views-014 | AC-camera-views-014 | 高さのあるマスと画面の点の行き来 | 受け入れ条件のとおり | 同上 | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/IsoProjectionTests.cs` |
 | TS-camera-views-015 | AC-camera-views-015 | 手前の丘に隠れた奥のマスは選ばれない | 受け入れ条件のとおり | 画面の点からマスを求める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/IsoProjectionTests.cs` |
 | TS-camera-views-016 | AC-camera-views-016 | 東西のつなぎ目（1 周を越えた列、戻した列の範囲） | 受け入れ条件のとおり | 同上 | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/IsoProjectionTests.cs` |
+| TS-camera-views-019 | AC-camera-views-017 | 村の座標とマス・画面の点の行き来、東西のつなぎ目 | 受け入れ条件のとおり | マスから村の座標と画面の点を求め、戻す | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/VillageTests.cs` |
+| TS-camera-views-020 | AC-camera-views-018 | 画面の点から村の座標（村の外の負の座標、高さのある地面） | 受け入れ条件のとおり | 画面の点にして戻す | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/VillageTests.cs` |
+| TS-camera-views-021 | AC-camera-views-019 | 同じ入力から同じ高さと草木の位置 | 受け入れ条件のとおり | 村の地形を 2 回作る | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/VillageTests.cs` |
+| TS-camera-views-022 | AC-camera-views-020 | 建物のまわりが平らで、水と草木が無い | 受け入れ条件のとおり | 草木のある所を建物の中心にする | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/VillageTests.cs` |
+| TS-camera-views-023 | AC-camera-views-021 | 範囲の外の地域の番号（負・大きすぎる） | 受け入れ条件のとおり | 村の地形を作る | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/VillageTests.cs` |
+| TS-camera-views-024 | （本物の縮尺の村の地図） | 村の地図の見た目（比率・霞・昼夜）と操作 | `game/` を Godot 4.7.2 で開く | `--village=地域` を付けて起動して操作する | 下の手順のとおり | 手動 | — |
 | TS-camera-views-018 | （斜め見下ろしの地図の「建物・人・印の置き方」） | 斜め見下ろしの地図の建物・住人・予言者・印・吹き出し・クリック・追いかけ・夜の焚き火 | `game/` を Godot 4.7.2 で開く | 起動の引数なしで起動して操作する | 下の手順のとおり | 手動 | — |
 | TS-camera-views-017 | AC-camera-views-013, 016 | 斜め見下ろしの地図の地形・移動・ズーム・星の地図との切り替え・太陽 | `game/` を Godot 4.7.2 で開く | 起動の引数なしで起動して操作する | 下の手順のとおり | 手動 | — |
 | TS-camera-views-006 | AC-camera-views-006, 007, 008 | 起動時の見た目、ホイールのズーム、ドラッグ、HUD、詳細の視点のドットの幅 | `game/` を Godot 4.7.2 で開く | メインシーンを実行して操作する | 下の手順のとおり | 手動 | — |
@@ -27,6 +33,13 @@
 | TS-camera-views-008 | AC-camera-views-010 | 詳細の視点で、選んだ住人の頭上に切実な欲求の印が出る | Godot 4.7.2 で動かす | 下の手順 | 下の手順のとおり | 手動 | — |
 
 ## 手動テストの手順
+
+### TS-camera-views-024
+1. 起動の引数 `-- --village=12 --iso-seed=7 --demo-jumps=6` を付けて起動し、村全体が出ることを確かめる。家（6〜8 m）・人（1.7 m）・木（7〜14 m）が本物の比率で、地面の上に立っていること。
+2. ホイールで寄り・暮らしの段に移れること。ドラッグと W・A・S・D で動き、村の外へは約 220 m までしか動かないこと。端のほうは霞むこと。
+3. 住人が家・工房・祠へ歩き、手前の木の後ろに隠れること。100 年跳躍で建物が増減し、足元が平らで、草木が重ならないこと。
+4. 昼夜で光と影が変わること。世界の再創生で、村の地形が作り直されること。
+5. `--village=999` で起動すると、警告を記録して地域の地図が出ること。引数なしの起動は今までと同じこと。
 
 ### TS-camera-views-018
 1. 起動の引数なしで起動し、建物・廃墟・住人・予言者・焚き火・読みの跡・碑が、地面の上に立って見えることを確かめる。坂や山の中腹の建物は、足元が平らな地面に載っていて、浮いたり埋まったりしていないこと。

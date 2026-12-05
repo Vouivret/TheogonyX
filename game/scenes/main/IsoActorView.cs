@@ -17,7 +17,7 @@ namespace TheogonyX.Scenes.Main;
 /// 地下の層を見ている間は、今の断面の地図と同じく、碑の印だけを出して押せるようにする（ほかの地上の物は出さない）。
 /// TODO(AI_UNSURE): 半透明の濃さ（<c>SeeThroughAlpha</c>）、焚き火の光の輪の大きさと強さ、影の濃さは、AI が画面を見て仮に決めた（人間が写真を見て決め直す）。
 /// </summary>
-public sealed class IsoActorView
+public sealed class IsoActorView : IMapAnchor
 {
     /// <summary>今のドット絵を何倍で置くか（2026-12-02 に人間が決めた）。</summary>
     public const float ArtScale = 2.5f;

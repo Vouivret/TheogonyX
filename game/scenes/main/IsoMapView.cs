@@ -556,14 +556,9 @@ public sealed class IsoMapView
     // 昼夜の周期（環境光と同じ時計）から、太陽の位置と強さを決める
     private void ApplySun()
     {
-        var cycle = _ambienceRules.CycleSeconds;
-        var dayLength = (_settings.Sun.SunsetSecond - _settings.Sun.SunriseSecond + cycle) % cycle;
-        var sinceSunrise = ((_ambience.CycleSeconds - _settings.Sun.SunriseSecond) % cycle + cycle) % cycle;
-        var isDay = sinceSunrise < dayLength;
-        var progress = isDay ? (float)(sinceSunrise / dayLength) : 0f;
-        var daylight = isDay ? Mathf.SmoothStep(0f, 0.14f, progress) * Mathf.SmoothStep(0f, 0.14f, 1f - progress) : 0f;
-        _sun.Progress = progress;
-        _sun.Daylight = daylight;
+        _sun.SetTime(_ambience.CycleSeconds, _ambienceRules.CycleSeconds);
+        var progress = _sun.Progress;
+        var daylight = _sun.Daylight;
         foreach (var material in new[] { _materials.Ground, _materials.Prop, _materials.Shadow })
         {
             material.SetShaderParameter("sun_progress", progress);

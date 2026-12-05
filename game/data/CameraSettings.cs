@@ -8,8 +8,19 @@ namespace TheogonyX.Data;
 /// <param name="PanSpeed">WASD キーで動かす速さ（画面の px / 秒。ズームによらず同じ）。</param>
 /// <param name="ResidentIcons">詳細の視点で、選んだ住人の頭上に欲求の印を出す閾値。</param>
 /// <param name="Iso">斜め見下ろしの地図（起動の引数 <c>--iso</c>）の調整値。</param>
+/// <param name="Village">本物の縮尺の村の地図の調整値。</param>
 public sealed record CameraSettings(
-    IReadOnlyList<double> ZoomSteps, double StartZoom, double PanSpeed, ResidentIconSettings ResidentIcons, IsoSettings Iso);
+    IReadOnlyList<double> ZoomSteps, double StartZoom, double PanSpeed, ResidentIconSettings ResidentIcons, IsoSettings Iso,
+    VillageSettings Village);
+
+/// <summary>
+/// 本物の縮尺の村の地図の調整値（docs/domain/camera-views.md の「本物の縮尺の村の地図」）。見た目だけ。
+/// TODO(AI_UNSURE): 値はすべて仮（遊んで決める）。
+/// </summary>
+/// <param name="TileMeters">星の 1 マスを、村の地図で何 m にするか。</param>
+/// <param name="SurroundMeters">村の外に、見た目だけで続ける幅（m）。</param>
+/// <param name="ViewMeters">ズームの段ごとの、画面の横（基準の 960）に入る長さ（m）。引いた段から順に、村全体・寄り・暮らし。</param>
+public sealed record VillageSettings(double TileMeters, double SurroundMeters, IReadOnlyList<double> ViewMeters);
 
 /// <summary>
 /// 斜め見下ろしの地図の調整値（docs/domain/camera-views.md の「斜め見下ろしの地図」）。見た目だけ。

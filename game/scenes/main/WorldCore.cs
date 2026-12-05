@@ -39,6 +39,7 @@ public partial class WorldCore : Node2D
     private IsoMapView? _iso;
     private IsoActorView? _isoActors;
     private IsoDemo? _isoDemo;
+    private VillageView? _village;
     private OracleView? _oracle;
     private MythView? _myth;
     private OllamaClient? _ollama;
@@ -242,8 +243,13 @@ public partial class WorldCore : Node2D
             ShowSaveNotice(outdated ? "SAVE_OUTDATED" : "SAVE_LOAD_FAILED");
         }
 
-        // 地図は斜め見下ろし。--old-map を付けると今までの地図になる
-        if (Array.IndexOf(args, IsoMapView.OldMapArg) < 0)
+        // 地図は斜め見下ろし。--old-map を付けると今までの地図になる。--village=地域 なら、その地域の村の地図だけを出す
+        var village = VillageView.RegionOf(args, timeControl.Planet!);
+        if (village is { } villageRegion)
+        {
+            StartVillage(args, timeControl, ambienceRules, terrainRules, cameraSettings, seed, villageRegion);
+        }
+        else if (Array.IndexOf(args, IsoMapView.OldMapArg) < 0)
         {
             var prophetColumn = startRect.Column + (startRect.Width / 2f) - 0.5f;
             StartIso(args, timeControl, ambienceRules, terrainRules, cameraSettings, seed, prophetColumn, startRect.Row);
@@ -252,6 +258,23 @@ public partial class WorldCore : Node2D
         var companionSettings = GameDataLoader.ParseCompanion(ReadText("res://data/companion.json"));
         _companion = new CompanionHost(this, companionSettings, CompanionDirectory(), _dreams, _iso);
         ApplyDemoArgs(args, timeControl);
+    }
+
+    // 本物の縮尺の村の地図。作れなければ記録して画面で知らせる
+    private void StartVillage(
+        string[] args, TimeControl timeControl, AmbienceRules ambienceRules, TerrainRules terrainRules, CameraSettings cameraSettings,
+        int seed, int region)
+    {
+        try
+        {
+            _village = VillageView.Create(args, this, timeControl, _ambience!, ambienceRules, terrainRules, cameraSettings, seed, region);
+            _screen!.TerrainDrawn += _village.Refresh;
+            _layout!.Iso = _village;
+        }
+        catch (Exception ex)
+        {
+            IsoMapView.ReportFailure(this, ex);
+        }
     }
 
     // 斜め見下ろしの地図。作れなければ記録して画面で知らせる（黙って今の地図に戻さない）
@@ -313,6 +336,7 @@ public partial class WorldCore : Node2D
         _camera?.Process(delta);
         _iso?.Process(delta, _camera is { IsoInput: false } camera ? camera.CenterTile() : null);
         _isoActors?.Process(delta);
+        _village?.Process(delta);
         _layout?.Process();
         _ticker?.Process();
         _residents?.Process(delta);
@@ -329,6 +353,15 @@ public partial class WorldCore : Node2D
     {
         // HUD が受け取らなかった入力は地図の上の入力なので、地図（SubViewport）の座標に直して渡す
         var onMap = _layout?.ToMap(@event) ?? @event;
+        // 村の地図の間は、地図の入力はカメラだけに使う（ほかの地図の住人や地域は押せない）
+        if (_village is not null)
+        {
+            if (_village.HandleInput(@event))
+            {
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
         // 斜め見下ろしの地図の間は、画面の点から地面と絵を求めて、碑・住人・地域のクリックを同じに扱う
         if (_camera is { IsoInput: true } && _isoActors is not null)
         {
