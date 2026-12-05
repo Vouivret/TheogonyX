@@ -3,11 +3,11 @@
   "file": "game/assets/iso/shrine.png",
   "size": [
     704,
-    718
+    767
   ],
   "anchor": [
     352,
-    542
+    591
   ],
   "footprint": [
     2,
@@ -21,26 +21,25 @@
   "heightUnit": 176,
   "source": {
     "tool": "ai-game-asset-orchestrator",
-    "model": "qwen-image-edit-2511-lightning",
+    "model": "qwen-image-edit-2511",
     "weights": [
       "qwen_image_edit_2511_fp8mixed.safetensors",
       "qwen_2.5_vl_7b_fp8_scaled.safetensors",
-      "qwen_image_vae.safetensors",
-      "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"
+      "qwen_image_vae.safetensors"
     ],
     "backgroundRemoval": "birefnet.safetensors",
-    "prompt": "Picture 1 and Picture 2: sample sheets of painted texture swatches, used only as an art style reference. Copy their painting technique, brushwork, color palette and level of detail. Draw a new picture whose only subject is: Hand-painted detailed game object for a 2D isometric strategy game, smooth painterly shading, thin dark outline, soft even overhead light, ancient to medieval village, earthy natural colors, a small sacred shrine on a low stone platform with steps, wooden pillars and a pitched roof, a carved totem inside. Show only this one object, whole and centered, with wide empty margins on every side. Soft even light from directly above. No cast shadow, no shadow on the ground, no dark ellipse under it, no ground, no grass, no base, no text. Plain solid flat magenta (#FF00FF) background.",
-    "negative": "pixel art, photo, 3d render, cast shadow, ground shadow, dark ellipse under object, strong directional light, ground, grass base, text, frame, church, cross, temple of a real religion, cast shadow, drop shadow, ground shadow, contact shadow, shadow under object, ground, grass, terrain, base, pedestal, border, frame, text, watermark, multiple objects, cropped, cut off",
-    "seed": 3076153346,
+    "prompt": "Picture 1 and Picture 2: sample sheets of painted texture swatches, used only as an art style reference. Copy their painting technique, brushwork, color palette and level of detail. Draw a new picture whose only subject is: Hand-painted detailed game object for a 2D isometric strategy game, smooth painterly shading, thin dark outline, soft even overhead light, ancient to medieval village, earthy natural colors, a small sacred shrine standing directly on the ground, wooden pillars and a pitched roof, a carved totem inside, a few stone steps at the entrance only. Show only this one object, whole and centered, with wide empty margins on every side. Soft even light from directly above. No cast shadow, no shadow on the ground, no dark ellipse under it, no ground, no grass, no base, no text. Plain solid flat magenta (#FF00FF) background.",
+    "negative": "pixel art, photo, 3d render, cast shadow, ground shadow, dark ellipse under object, strong directional light, ground, grass base, text, frame, church, cross, temple of a real religion, ground plate, dirt base, stone base platform, soil block, square tile under the building, cast shadow, drop shadow, ground shadow, contact shadow, shadow under object, ground, grass, terrain, base, pedestal, border, frame, text, watermark, multiple objects, cropped, cut off",
+    "seed": 3582553770,
     "references": [
       "game/assets/iso_demo/human/h_hut.png",
       "game/assets/iso_demo/human/h_tree.png"
     ],
     "wholeReference": false,
     "base": null,
-    "candidateId": "20261204-003908-3428-3076153346",
-    "generatedAt": "2026-12-04T00:40:27",
-    "approvedAt": "2026-12-04T06:53:37",
-    "deliveredAt": "2026-12-04T06:55:29"
+    "candidateId": "20261204-210359-2a71-3582553770",
+    "generatedAt": "2026-12-04T21:18:11",
+    "approvedAt": "2026-12-05T16:01:29",
+    "deliveredAt": "2026-12-05T16:01:29"
   }
 }
