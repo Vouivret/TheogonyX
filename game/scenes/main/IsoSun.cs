@@ -19,9 +19,6 @@ public sealed class IsoSun(IsoSunSettings settings, float mapHeight, Func<float,
     /// <summary>太陽の強さ。夜は 0。</summary>
     public float Daylight { get; set; } = 1f;
 
-    /// <summary>影が手前（画面の下）へ倒れているか（午後）。</summary>
-    public bool Forward { get; set; }
-
     /// <summary>その緯度（地図の y）の太陽の向き（x が東、y が南、z が上。長さ 1）。</summary>
     public Vector3 Direction(float y)
     {
@@ -52,6 +49,12 @@ public sealed class IsoSun(IsoSunSettings settings, float mapHeight, Func<float,
         var screen = new Vector2((away.X - away.Y) * IsoTerrain.HalfWidth, (away.X + away.Y) * IsoTerrain.HalfHeight) * tiles;
         return screen + new Vector2(0.04f, -0.14f);
     }
+
+    /// <summary>
+    /// その緯度の影が、画面の上で手前（下）へ倒れているか。影の重なり順を決めるのに使う。昼を過ぎても、影の短いうちは画面の上へ倒れる。
+    /// 手前へ倒れる影は手前の地面より後に、奥へ倒れる影は影を落とす物より先に描く。
+    /// </summary>
+    public bool FallsForward(float y) => ShadowVector(y).Y > 0f;
 
     /// <summary>その場所に当たる光の色（朝夕の赤みと、山や丘の影）。環境光は別にかかる。</summary>
     public Color LightAt(float x, float y)

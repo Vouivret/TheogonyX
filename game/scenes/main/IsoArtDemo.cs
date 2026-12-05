@@ -127,7 +127,7 @@ public sealed class IsoArtDemo
             var v = sun.ShadowVector(tile.Y) * item.Scale;
             item.Shadow.Transform = new Transform2D(
                 new Vector2(item.Scale, 0f), -v, view - new Vector2(item.Foot.X * item.Scale, 0f) + (v * item.Foot.Y));
-            item.Shadow.ZIndex = StageZ + 10 + ((band + (sun.Forward ? 3 : 0)) * 3) + 1;
+            item.Shadow.ZIndex = StageZ + 10 + ((band + (sun.FallsForward(tile.Y) ? 3 : 0)) * 3) + 1;
             item.Shadow.Modulate = new Color(0.03f, 0.05f, 0.04f, 0.36f * sun.Daylight);
         }
     }

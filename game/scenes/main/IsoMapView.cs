@@ -67,7 +67,6 @@ public sealed class IsoMapView
 
     private bool _active;
     private float _alpha;
-    private bool _shadowForward;
     private IsoSun _sun;
 
     /// <param name="owner">ノードを探し、足すためのシーンの根。</param>
@@ -512,14 +511,8 @@ public sealed class IsoMapView
         var isDay = sinceSunrise < dayLength;
         var progress = isDay ? (float)(sinceSunrise / dayLength) : 0f;
         var daylight = isDay ? Mathf.SmoothStep(0f, 0.14f, progress) * Mathf.SmoothStep(0f, 0.14f, 1f - progress) : 0f;
-        if (isDay)
-        {
-            // 午後は太陽が西なので、影は手前（画面の右下）へ倒れる
-            _shadowForward = progress > 0.5f;
-        }
         _sun.Progress = progress;
         _sun.Daylight = daylight;
-        _sun.Forward = _shadowForward;
         foreach (var material in new[] { _materials.Ground, _materials.Prop, _materials.Shadow })
         {
             material.SetShaderParameter("sun_progress", progress);
@@ -632,10 +625,13 @@ public sealed class IsoMapView
             chunk.Root.Visible = inside;
             if (inside)
             {
-                chunk.Place(_terrain.Projection, copy, _shadowForward);
+                chunk.Place(_terrain.Projection, copy, ShadowForwardOf(key));
             }
         }
     }
+
+    // まとまりの段の真ん中の緯度で、木や岩の影が手前へ倒れているか
+    private bool ShadowForwardOf((int Column, int Band) key) => _sun.FallsForward((key.Band + 0.5f) * _terrain.World.RegionSize);
 
     // 作るものを 1 つ選んで作る。映るのに無いもの → 映る範囲の作り直し → 周りの先読み、の順で、真ん中に近いものから
     private void BuildOne(Vector2 center)
@@ -693,7 +689,7 @@ public sealed class IsoMapView
             chunk.Root.Visible = inside;
             if (inside)
             {
-                chunk.Place(_terrain.Projection, copy, _shadowForward);
+                chunk.Place(_terrain.Projection, copy, ShadowForwardOf(key));
             }
         }
     }

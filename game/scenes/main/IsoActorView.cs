@@ -47,6 +47,10 @@ public sealed class IsoActorView
 
     private static readonly Color ShadowColor = new(0.03f, 0.05f, 0.04f);
 
+    // 手描きふうの絵の影の、自分の絵と重なる所を抜くマテリアル（絵と左右の向きごと）
+    private readonly Shader _artShadowShader = GD.Load<Shader>("res://scenes/main/iso_art_shadow.gdshader");
+    private readonly Dictionary<(IsoArt Art, bool Flipped), ShaderMaterial> _artShadows = [];
+
     private readonly IsoMapView _iso;
     private readonly Node _actors;
     private readonly Vector2 _origin;
@@ -693,6 +697,7 @@ public sealed class IsoActorView
         if (shadow.Texture != copy.Texture)
         {
             shadow.Texture = copy.Texture;
+            shadow.Material = null;
             shadow.Hframes = copy.Hframes;
             shadow.Offset = copy.Offset;
             shadow.Centered = copy.Centered;
@@ -701,7 +706,7 @@ public sealed class IsoActorView
         shadow.FlipH = copy.FlipH;
         var k = sun.ShadowVector(proxy.Tile.Y) * scale.Y * ArtScale;
         shadow.Transform = new Transform2D(new Vector2(scale.X * ArtScale, 0f), -k, copy.Position);
-        shadow.ZIndex = ((proxy.Band + (sun.Forward ? 3 : 0)) * 3) + 1;
+        shadow.ZIndex = ShadowZ(proxy);
     }
 
     // 手描きふうの絵の影。足元より上だけを倒す
@@ -721,8 +726,28 @@ public sealed class IsoActorView
         var size = scale * art.MapPerPixel;
         var k = _iso.Sun.ShadowVector(proxy.Tile.Y) * size.Y;
         shadow.Transform = new Transform2D(new Vector2(size.X, 0f), -k, proxy.ViewFoot);
-        shadow.ZIndex = ((proxy.Band + (_iso.Sun.Forward ? 3 : 0)) * 3) + 1;
+        shadow.ZIndex = ShadowZ(proxy);
+        var material = ArtShadowMaterial(art, flipped);
+        if (shadow.Material != material)
+        {
+            shadow.Material = material;
+        }
     }
+
+    private ShaderMaterial ArtShadowMaterial(IsoArt art, bool flipped)
+    {
+        if (!_artShadows.TryGetValue((art, flipped), out var material))
+        {
+            material = new ShaderMaterial { Shader = _artShadowShader };
+            material.SetShaderParameter("anchor", art.Anchor);
+            material.SetShaderParameter("mirrored", flipped ? -1f : 1f);
+            _artShadows[(art, flipped)] = material;
+        }
+        return material;
+    }
+
+    // 影の重なり順。手前へ倒れる影は手前の地面の帯に隠れないよう帯を手前にし、奥へ倒れる影は影を落とす絵より後ろにする
+    private int ShadowZ(Proxy proxy) => ((proxy.Band + (_iso.Sun.FallsForward(proxy.Tile.Y) ? 3 : 0)) * 3) + 1;
 
     // 絵の外枠（地図の中の画面の座標）
     private static Rect2 ViewRect(Proxy proxy)
