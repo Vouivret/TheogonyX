@@ -37,9 +37,8 @@ public sealed class CameraView
 
     private bool _dragging;
 
-    // 斜め見下ろしの地図（--iso のときだけ）と、地下の層を見ているか
+    // 斜め見下ろしの地図（--iso のときだけ）
     private IsoMapView? _iso;
-    private bool _underground;
 
     // 星の段から斜め見下ろしの地図へ重ねて移っている間は、下の星の地図を変えない
     private bool _waitingForIso;
@@ -90,7 +89,7 @@ public sealed class CameraView
     /// </summary>
     public bool IsoInput => UsesIso && _zoom >= CameraZoom.TownFromZoom;
 
-    private bool UsesIso => _iso is { Failed: false } && !_underground;
+    private bool UsesIso => _iso is { Failed: false };
 
     /// <summary>斜め見下ろしの地図をつなぐ。街か暮らしの段なら、<paramref name="column"/>・<paramref name="row"/> のマスを真ん中にして出す。</summary>
     public void AttachIso(IsoMapView iso, double column, double row)
@@ -101,26 +100,6 @@ public sealed class CameraView
             iso.Enter(column, row, _zoom, immediate: true);
             SyncFromIso();
             Apply();
-        }
-    }
-
-    /// <summary>地下の層を見ている間は、今の平らな断面の地図を出す。</summary>
-    public void SetUnderground(bool underground)
-    {
-        if (underground == _underground || _iso is null)
-        {
-            return;
-        }
-        _underground = underground;
-        if (underground)
-        {
-            _iso.Hide();
-            FinishWaitingForIso();
-        }
-        else if (_zoom >= CameraZoom.TownFromZoom)
-        {
-            var (column, row) = CenterTile();
-            _iso.Enter(column, row, _zoom, immediate: true);
         }
     }
 
@@ -215,7 +194,7 @@ public sealed class CameraView
         }
         else if (IsoInput)
         {
-            // 地下の層・星の地図・スマホへの配信が同じ場所を映すよう、今の地図のカメラを合わせておく
+            // 星の地図・スマホへの配信が同じ場所を映すよう、今の地図のカメラを合わせておく
             SyncFromIso();
             Apply();
         }

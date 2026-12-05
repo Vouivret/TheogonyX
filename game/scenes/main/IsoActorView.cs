@@ -14,6 +14,7 @@ namespace TheogonyX.Scenes.Main;
 /// 絵は今のドット絵を <see cref="ArtScale"/> 倍・最近傍で置く。建物・廃墟・住人・予言者は、納品した手描きふうの絵（<see cref="IsoArt"/>）に替える（段 3）。
 /// 手描きふうの予言者は 1 枚の絵なので、コマ送りはせず、静止させる。
 /// 住人の頭の上の印は、ドット絵の代わりに <see cref="IsoIconBadge"/> を描く。
+/// 地下の層を見ている間は、今の断面の地図と同じく、碑の印だけを出して押せるようにする（ほかの地上の物は出さない）。
 /// TODO(AI_UNSURE): 半透明の濃さ（<c>SeeThroughAlpha</c>）、焚き火の光の輪の大きさと強さ、影の濃さは、AI が画面を見て仮に決めた（人間が写真を見て決め直す）。
 /// </summary>
 public sealed class IsoActorView
@@ -140,6 +141,12 @@ public sealed class IsoActorView
         var (center, half) = _iso.View;
         _viewRect = new Rect2(center - half, half * 2f).Grow(ViewMargin);
         _camColumn = ((center.X / IsoTerrain.HalfWidth) + (center.Y / IsoTerrain.HalfHeight)) / 2f;
+        if (_iso.IsUnderground)
+        {
+            HideSurface();
+            SyncMarks();
+            return;
+        }
         _seen.Clear();
         _roots.Clear();
         SyncRoots(_actors, Colors.White);
@@ -180,6 +187,12 @@ public sealed class IsoActorView
             }
         }
 
+        // 地下では住人を選べない（今の断面の地図と同じく、選びも変えない）
+        if (_iso.IsUnderground)
+        {
+            return false;
+        }
+
         var ground = _iso.PickTile(hud);
         Proxy? hit = null;
         foreach (var proxy in _roots.Where(proxy => proxy.ResidentId is not null))
@@ -207,6 +220,21 @@ public sealed class IsoActorView
         }
         _residents.Select(hit?.ResidentId);
         return hit is not null;
+    }
+
+    // 地下の層では、地上の物の写しと焚き火の光を隠す。地上に戻ると、次のフレームで写し直す
+    private void HideSurface()
+    {
+        _roots.Clear();
+        _glow.Visible = false;
+        foreach (var proxy in _proxies.Values)
+        {
+            SetVisible(proxy.Node, false);
+            if (proxy.Shadow is not null)
+            {
+                SetVisible(proxy.Shadow, false);
+            }
+        }
     }
 
     // いちばん上の層（Actors と住人の層の子）。絵 1 つずつに写しを 1 つ持つ。映っていないものは隠すだけで、何も写さない
@@ -821,7 +849,7 @@ public sealed class IsoActorView
 
     private void PlaceMark(Node2D node, Vector2 tile)
     {
-        var view = _iso.TileToView(tile.X, tile.Y, _iso.Terrain.HeightAt(tile.X, tile.Y), out var turns);
+        var view = _iso.TileToView(tile.X, tile.Y, _iso.GroundHeight(tile.X, tile.Y), out var turns);
         node.Position = view;
         node.ZIndex = (((int)MathF.Ceiling(tile.X + (turns * _iso.Terrain.World.Width) + tile.Y - ((IsoTerrain.Sub + 1f) / IsoTerrain.Sub))) * 3) + 2;
     }

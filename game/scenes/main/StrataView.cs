@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Godot;
 using TheogonyX.Core;
@@ -7,18 +6,13 @@ using TheogonyX.Core;
 namespace TheogonyX.Scenes.Main;
 
 /// <summary>
-/// HUD のボタンで、地上と地下の層（docs/domain/strata.md）の表示を切り替える。
+/// 今の地図の、地下の層（docs/domain/strata.md）の表示。どの層を見るかは <see cref="StrataLayer"/> が持つ。
 /// 地下では、地表と同じ格子を層の色で塗り、その層の遺物を暗くした建物の絵で描く。群衆・予言者・焚き火・建物は隠す。
 /// </summary>
 public sealed class StrataView
 {
-    // 層の色（DB16 から選ぶ。docs/art-guide.md）。1 層 粘土・2 層 岩盤・3 層 溶岩。4 層より深い定義なら最後の色を使う
-    private static readonly Color[] LayerColors = [GamePalette.Of("clay"), GamePalette.Of("stone"), GamePalette.Of("red")];
-    private static readonly Color RelicModulate = new(0.55f, 0.55f, 0.55f);
-
     private readonly TimeControl _timeControl;
-    private readonly CivilizationRules _rules;
-    private readonly Button _button;
+    private readonly StrataLayer _layer;
     private readonly Node2D _actors;
     private readonly CanvasItem _crowd;
     private readonly Node2D _underground;
@@ -27,15 +21,11 @@ public sealed class StrataView
     private readonly Dictionary<BuildingType, Texture2D> _textures = [];
     private readonly List<Sprite2D> _sprites = [];
 
-    // 0 が地上、1 以上が地下の層
-    private int _layer;
-
     /// <param name="owner">ノードを探すためのシーンの根。</param>
-    public StrataView(Node owner, TimeControl timeControl, CivilizationRules rules)
+    public StrataView(Node owner, TimeControl timeControl, StrataLayer layer)
     {
         _timeControl = timeControl;
-        _rules = rules;
-        _button = owner.GetNode<Button>("%LayerButton");
+        _layer = layer;
         _actors = (Node2D)owner.GetNode<Sprite2D>("%Prophet").GetParent();
         _crowd = owner.GetNode<CanvasItem>("%Crowd");
         var terrain = owner.GetNode<TileMapLayer>("%Terrain");
@@ -57,37 +47,25 @@ public sealed class StrataView
         terrain.GetParent().AddChild(_underground);
         terrain.GetParent().MoveChild(_underground, terrain.GetIndex() + 1);
 
-        _button.Pressed += OnPressed;
+        layer.Changed += Show;
         Show();
     }
-
-    /// <summary>地下の層を表示しているか。</summary>
-    public bool IsUnderground => _layer > 0;
 
     /// <summary>地表を描き直した後に呼ぶ（年が進んだ・リセットした・読み込んだ）。遺物が変わっていれば描き直す。</summary>
     public void Refresh(TileType[,] _)
     {
-        if (_layer > 0)
+        if (_layer.IsUnderground)
         {
             Show();
         }
     }
 
-    private void OnPressed()
-    {
-        _layer = (_layer + 1) % (_rules.Strata.MaxDepth + 1);
-        Show();
-    }
-
     private void Show()
     {
-        var surface = _layer == 0;
+        var surface = !_layer.IsUnderground;
         _actors.Visible = surface;
         _crowd.Visible = surface;
         _underground.Visible = !surface;
-        _button.Text = surface
-            ? Tr("BUTTON_LAYER_SURFACE")
-            : string.Format(CultureInfo.CurrentCulture, Tr("BUTTON_LAYER_UNDERGROUND"), _layer);
 
         foreach (var sprite in _sprites)
         {
@@ -98,8 +76,8 @@ public sealed class StrataView
         {
             return;
         }
-        _ground.Color = LayerColors[Mathf.Min(_layer, LayerColors.Length) - 1];
-        foreach (var relic in (_timeControl.Civilization?.Relics ?? []).Where(relic => relic.Depth == _layer))
+        _ground.Color = StrataLayer.ColorOf(_layer.Current);
+        foreach (var relic in (_timeControl.Civilization?.Relics ?? []).Where(relic => relic.Depth == _layer.Current))
         {
             var texture = _textures[relic.Type];
             var sprite = new Sprite2D
@@ -109,12 +87,10 @@ public sealed class StrataView
                 Centered = false,
                 Offset = new Vector2(-texture.GetWidth() / 2, -texture.GetHeight()),
                 Position = BuildingView.FootPosition(_terrainOrigin, relic.Column, relic.Row),
-                Modulate = RelicModulate,
+                Modulate = StrataLayer.RelicModulate,
             };
             _underground.AddChild(sprite);
             _sprites.Add(sprite);
         }
     }
-
-    private string Tr(string key) => _button.Tr(key);
 }

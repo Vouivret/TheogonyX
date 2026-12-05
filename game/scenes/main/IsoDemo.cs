@@ -16,6 +16,7 @@ namespace TheogonyX.Scenes.Main;
 /// <item><c>--iso-pan=x,y</c>: 画面の上で毎秒この長さだけ動き続ける。x が y の 2 倍なら、星の東西に沿う（真横に動かすと南北にもずれる）。</item>
 /// <item><c>--iso-wheel=フレーム:向き,…</c>: そのフレームで、ズームを 1 段大きく（1）か小さく（-1）する。</item>
 /// <item><c>--iso-click=フレーム:x:y,…</c>: そのフレームで、窓の画素の座標 (x, y) を左クリックする（動かす・押す・離すを別のフレームで送る）。</item>
+/// <item><c>--iso-layer=フレーム,…</c>: そのフレームで、地層のボタンを 1 回押す（地上 → 地下 1 層 → … → 地上）。</item>
 /// <item><c>--iso-anomaly=列,行</c>: 見た目を確かめるため、まわりの地域の値を書き換えて異変を起こす（このときの星は遊びに使わない）。</item>
 /// <item><c>--iso-perf=秒</c>: この秒数の 1 秒あたりの枚数といちばん長いフレームを記録して終わる。垂直同期は切る（<c>--iso-vsync</c> で切らない）。</item>
 /// </list>
@@ -37,6 +38,7 @@ public sealed class IsoDemo
     private readonly Vector2 _pan;
     private readonly Dictionary<int, int> _wheel = [];
     private readonly Dictionary<int, Vector2> _clicks = [];
+    private readonly HashSet<int> _layerPresses = [];
     private readonly double _perfSeconds;
     private IsoArtDemo? _art;
     private readonly List<double> _frames = [];
@@ -101,6 +103,10 @@ public sealed class IsoDemo
             var parts = step.Split(':');
             demo._wheel[int.Parse(parts[0], CultureInfo.InvariantCulture)] = int.Parse(parts[1], CultureInfo.InvariantCulture);
         }
+        foreach (var frame in (Value("--iso-layer") ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            demo._layerPresses.Add(int.Parse(frame, CultureInfo.InvariantCulture));
+        }
         foreach (var click in (Value("--iso-click") ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = click.Split(':');
@@ -118,6 +124,10 @@ public sealed class IsoDemo
     {
         _frame++;
         _art?.Process();
+        if (_layerPresses.Contains(_frame))
+        {
+            _owner.GetNode<Button>("%LayerButton").EmitSignal(BaseButton.SignalName.Pressed);
+        }
         if (_wheel.TryGetValue(_frame, out var direction))
         {
             var wheel = new InputEventMouseButton

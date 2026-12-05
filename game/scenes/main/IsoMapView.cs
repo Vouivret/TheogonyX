@@ -11,6 +11,7 @@ namespace TheogonyX.Scenes.Main;
 /// 斜め見下ろしの地図（docs/domain/camera-views.md の「斜め見下ろしの地図」。plan/feat-iso-view.md 段 1）。起動の引数 <c>--iso</c> のときだけ作り、
 /// 街と暮らしの段で今の地図の上に、窓の解像度で描く。地域ごとのまとまりは、画面に映る分と周りだけを作って覚え、地面の種類が変わった地域と、
 /// 森林量が刻みの分だけ変わった地域を作り直す。カメラの入力は <see cref="CameraView"/> が受けて、ここを動かす。見た目だけで、シミュレーションには関わらない。
+/// 地下の層を見ている間は、高さの無い平らな地面と遺物（<see cref="IsoUndergroundView"/>）を出し、地上のまとまりと人の層は隠す。
 /// </summary>
 public sealed class IsoMapView
 {
@@ -49,6 +50,8 @@ public sealed class IsoMapView
     private readonly Node2D _actorRoot;
     private readonly IsoMaterials _materials;
     private readonly Dictionary<(int Column, int Band), IsoChunk> _chunks = [];
+    private readonly IsoUndergroundView _underground;
+    private int _layer;
 
     private IsoTerrain _terrain;
     private TileType?[] _anomalies;
@@ -103,6 +106,7 @@ public sealed class IsoMapView
         _viewport.AddChild(_chunkRoot);
         _actorRoot = new Node2D { Name = "IsoActors" };
         _viewport.AddChild(_actorRoot);
+        _underground = new IsoUndergroundView(_viewport);
         _modulate = new CanvasModulate { Name = "IsoAmbience" };
         _viewport.AddChild(_modulate);
         _camera = new Camera2D { Name = "IsoCamera" };
@@ -140,6 +144,12 @@ public sealed class IsoMapView
     public Node2D ActorRoot => _actorRoot;
 
     public IsoTerrain Terrain => _terrain;
+
+    /// <summary>地下の層を見ているか。</summary>
+    public bool IsUnderground => _layer > 0;
+
+    /// <summary>地図の座標の点の、描く地面の高さ。地下の層を見ている間は、どこも 0。</summary>
+    public float GroundHeight(float x, float y) => IsUnderground ? 0f : _terrain.HeightAt(x, y);
 
     /// <summary>地形（高さ）が変わるたびに増える。建物・人の位置を求め直すかを決めるのに使う。</summary>
     public int TerrainVersion { get; private set; }
@@ -180,7 +190,7 @@ public sealed class IsoMapView
         Guard(() =>
         {
             var wrapped = _terrain.Projection.WrapColumn(column);
-            var (x, y) = _terrain.Projection.ProjectUnwrapped(wrapped, row, _terrain.CellHeightAt(wrapped, row));
+            var (x, y) = _terrain.Projection.ProjectUnwrapped(wrapped, row, CellHeight(wrapped, row));
             _center = new Vector2((float)x, (float)y);
             _scale = _zoomFrom = _zoomTo = ScaleOf(zoom);
             _zoomElapsed = double.PositiveInfinity;
@@ -189,13 +199,7 @@ public sealed class IsoMapView
             {
                 _alpha = 1f;
             }
-            foreach (var key in Wanted(ViewRect(_scale), _center))
-            {
-                if (!_chunks.ContainsKey(key))
-                {
-                    BuildChunk(key);
-                }
-            }
+            BuildMissing();
             Show();
         });
     }
@@ -203,12 +207,39 @@ public sealed class IsoMapView
     /// <summary>星の地図に移る。重ねたまま、少しずつ消える。</summary>
     public void Leave() => _active = false;
 
-    /// <summary>地下の層を見るときは、重ねずにすぐ隠す。</summary>
-    public void Hide()
+    /// <summary>
+    /// 見る地層を切り替える（0 は地上）。地上と地下を行き来するときは、画面の真ん中のマスを保つ。同じ層なら何もしないので、毎フレーム呼んでよい。
+    /// </summary>
+    public void SetLayer(int layer)
     {
-        _active = false;
-        _alpha = 0f;
-        Show();
+        if (layer == _layer)
+        {
+            return;
+        }
+        Guard(() =>
+        {
+            var (column, row) = CenterOnMap();
+            var wasUnderground = IsUnderground;
+            _layer = layer;
+            if (wasUnderground != IsUnderground)
+            {
+                // 地面の高さが変わるので、同じマスが真ん中に来るようにカメラを動かす
+                var wrapped = _terrain.Projection.WrapColumn(column);
+                var (x, y) = _terrain.Projection.ProjectUnwrapped(wrapped, row, CellHeight(wrapped, row));
+                var moved = new Vector2((float)x, (float)y) - _center;
+                _center += moved;
+                _anchorWorld += moved;
+                TerrainVersion++;
+            }
+            _chunkRoot.Visible = !IsUnderground;
+            ShowRelics();
+            if (!IsUnderground && Visible)
+            {
+                // 地下にいる間に動いた先の、映るまとまりをここで作る（霧の穴が出ないように）
+                BuildMissing();
+            }
+            Show();
+        });
     }
 
     /// <summary>ズームの段を移る。<paramref name="anchorOffset"/>（画面の中心から見たマウスの位置）にある点を動かさず、滑らかに寄せる。</summary>
@@ -233,7 +264,7 @@ public sealed class IsoMapView
     public void CenterOn(double column, double row) => Guard(() =>
     {
         var wrapped = _terrain.Projection.WrapColumn(column);
-        var (x, y) = _terrain.Projection.ProjectUnwrapped(wrapped, row, _terrain.CellHeightAt(wrapped, row));
+        var (x, y) = _terrain.Projection.ProjectUnwrapped(wrapped, row, CellHeight(wrapped, row));
         var moved = new Vector2((float)x, (float)y) - _center;
         _center += moved;
         _anchorWorld += moved;
@@ -245,7 +276,7 @@ public sealed class IsoMapView
     /// <param name="up">地面からの高さ（地図の中の長さ）。</param>
     public Vector2 ToHud(float x, float y, float up = 0f)
     {
-        return ViewToHud(TileToView(x, y, _terrain.HeightAt(x, y) + up));
+        return ViewToHud(TileToView(x, y, GroundHeight(x, y) + up));
     }
 
     /// <summary>地図の中の画面の座標の点の、HUD の座標。</summary>
@@ -268,13 +299,13 @@ public sealed class IsoMapView
     public (int Column, int Row, double X, double Y) PickTile(Vector2 hud)
     {
         var view = ((hud - (LogicalSize / 2f)) / _scale) + _center;
-        var (column, row) = _terrain.Projection.Pick(view.X, view.Y, IsoTerrain.MaxHeight, _terrain.CellHeightAt);
+        var (column, row) = _terrain.Projection.Pick(view.X, view.Y, IsoTerrain.MaxHeight, CellHeight);
         return (IsoProjection.CellOf(column), IsoProjection.CellOf(row), column + 0.5, row + 0.5);
     }
 
     /// <summary>画面の真ん中に映っている位置（列は 1 周の範囲。整数がマスの中心）。</summary>
     public (double Column, double Row) CenterOnMap() =>
-        _terrain.Projection.Pick(_center.X, _center.Y, IsoTerrain.MaxHeight, _terrain.CellHeightAt);
+        _terrain.Projection.Pick(_center.X, _center.Y, IsoTerrain.MaxHeight, CellHeight);
 
     /// <summary>
     /// 地表を描き直した後に呼ぶ（年が進んだ・リセットした）。地面の種類が変わった地域は、境目を混ぜているまわりの地域も作り直す。
@@ -282,6 +313,11 @@ public sealed class IsoMapView
     /// </summary>
     public void Refresh(TileType[,] _) => Guard(() =>
     {
+        // 遺物は増えるので、地下を見ていれば作り直す
+        if (IsUnderground)
+        {
+            ShowRelics();
+        }
         var world = _timeControl.Planet!;
         var anomalies = AnomaliesOf(world);
         if (!ReferenceEquals(world, _terrain.World))
@@ -418,6 +454,22 @@ public sealed class IsoMapView
 
     private IsoSun NewSun() => new(_settings.Sun, _terrain.World.Height, _terrain.HeightAt);
 
+    private double CellHeight(double column, double row) => IsUnderground ? 0 : _terrain.CellHeightAt(column, row);
+
+    private void ShowRelics() => _underground.Show(_layer, _timeControl.Civilization?.Relics ?? []);
+
+    // いまの画面に映る分で、無いまとまりを作る
+    private void BuildMissing()
+    {
+        foreach (var key in Wanted(ViewRect(_scale), _center))
+        {
+            if (!_chunks.ContainsKey(key))
+            {
+                BuildChunk(key);
+            }
+        }
+    }
+
     // 建物と廃墟の 2 × 2 マスの左上（建物の下の地面を平らにする）
     private List<(int Column, int Row)> PadsOf()
     {
@@ -531,6 +583,8 @@ public sealed class IsoMapView
         var half = ViewRect(_scale) * 1.2f;
         _backdrop.Position = _center - half;
         _backdrop.Size = half * 2f;
+        _backdrop.Color = IsUnderground ? IsoUndergroundView.Outside : FogColor;
+        _underground.Place(_center, _terrain.World.Width, _terrain.World.Height);
         PlaceChunks();
     }
 

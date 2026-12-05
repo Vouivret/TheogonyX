@@ -26,6 +26,7 @@ public partial class WorldCore : Node2D
     private BuildingView? _buildings;
     private MarkView? _marks;
     private StrataView? _strata;
+    private StrataLayer? _layer;
     private ResidentView? _residents;
     private HistoryView? _history;
     private ProphetVoiceView? _voice;
@@ -167,7 +168,8 @@ public partial class WorldCore : Node2D
         _screen.TerrainDrawn += _buildings.Refresh;
         _marks = new MarkView(this, timeControl);
         _screen.TerrainDrawn += _marks.Refresh;
-        _strata = new StrataView(this, timeControl, civilizationRules);
+        _layer = new StrataLayer(this, civilizationRules);
+        _strata = new StrataView(this, timeControl, _layer);
         _screen.TerrainDrawn += _strata.Refresh;
         _residents = new ResidentView(this, timeControl, civilizationRules, needsRules, _ambience, seed, cameraSettings.ResidentIcons);
         _screen.TerrainDrawn += _residents.Refresh;
@@ -306,7 +308,7 @@ public partial class WorldCore : Node2D
         _ambience?.Process(delta);
         _sky?.Process(delta);
         _isoDemo?.Process(delta);
-        _camera?.SetUnderground(_strata?.IsUnderground == true);
+        _iso?.SetLayer(_layer?.Current ?? 0);
         _camera?.Process(delta);
         _iso?.Process(delta, _camera is { IsoInput: false } camera ? camera.CenterTile() : null);
         _isoActors?.Process(delta);
