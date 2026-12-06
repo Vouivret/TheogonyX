@@ -467,6 +467,28 @@ public class SaveDataTests
     }
 
     [Fact]
+    [Trait("TS", "TS-core-loop-011")]
+    public void RoundTrip_物の具合の年表の行が原因の教えの有無とともに戻る()
+    {
+        var game = CreateGame();
+        var entries = new[]
+        {
+            new HistoryEntry(50, HistoryEventType.SupplyScarce, "SYM_TREE", DogmaType.Destruction, Reading: OracleReading.Clear, Region: 2),
+            new HistoryEntry(51, HistoryEventType.SupplyScarce, "SYM_FIRE", Region: 2),
+            new HistoryEntry(60, HistoryEventType.SupplyRich, "SYM_FIRE", DogmaType.Worship, Reading: OracleReading.Revere, Region: 3),
+            new HistoryEntry(70, HistoryEventType.SupplyNormal, "SYM_TREE", Region: 2),
+        };
+        foreach (var entry in entries)
+        {
+            game.Time.History!.Add(entry);
+        }
+
+        var loaded = RoundTrip(game);
+
+        Assert.All(entries, entry => Assert.Contains(entry, loaded.Time.History!.Entries));
+    }
+
+    [Fact]
     [Trait("TS", "TS-invention-tree-014")]
     public void 読み込み_遺物の発明と預かっている忘れた発明が戻り_重なる発明は拒む()
     {

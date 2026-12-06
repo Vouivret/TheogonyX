@@ -43,6 +43,8 @@ public static class ChronicleText
                 culture, Tr("HISTORY_RELIC_MISREAD"), entry.Year, entry.Region, TeachingOf(entry.SymbolId, entry.DogmaType, null)),
             HistoryEventType.DogmaProclaimed => string.Format(
                 culture, Tr("HISTORY_DOGMA_PROCLAIMED"), entry.Year, entry.Region, TeachingOf(entry.SymbolId, entry.DogmaType, null)),
+            HistoryEventType.SupplyScarce or HistoryEventType.SupplyNormal or HistoryEventType.SupplyRich => string.Format(
+                culture, Tr($"HISTORY_{SupplyKey(entry.Type)}_{entry.SymbolId}"), entry.Year, entry.Region, SupplyCause(entry)),
             HistoryEventType.InventionLost => string.Format(culture, Tr("HISTORY_INVENTION_LOST"), entry.Year, Tr($"INVENTION_{entry.InventionId}")),
             HistoryEventType.WorldDestroyed => string.Format(culture, Tr("HISTORY_WORLD_DESTROYED"), entry.Year),
             HistoryEventType.ChapterEnded when entry.Myth is null => string.Format(
@@ -51,6 +53,28 @@ public static class ChronicleText
                 culture, Tr("HISTORY_CHAPTER_MYTH"), entry.FromYear, entry.Year, entry.Myth.Heading),
             _ => string.Format(culture, Tr("HISTORY_WORLD_RECREATED"), entry.Year),
         };
+    }
+
+    private static string SupplyKey(HistoryEventType type) => type switch
+    {
+        HistoryEventType.SupplyScarce => "SUPPLY_SCARCE",
+        HistoryEventType.SupplyRich => "SUPPLY_RICH",
+        _ => "SUPPLY_NORMAL",
+    };
+
+    // 物の具合が動いたわけ（plan/feat-oracle-ripple.md の決定事項 C）。教えのせいなら教え、無ければ森林量か木の乏しさ
+    private static string SupplyCause(HistoryEntry entry)
+    {
+        if (entry.Type == HistoryEventType.SupplyNormal)
+        {
+            return "";
+        }
+        if (entry.DogmaType is not null)
+        {
+            return string.Format(CultureInfo.CurrentCulture, Tr("HISTORY_SUPPLY_CAUSE"), TeachingOf(entry.SymbolId, entry.DogmaType, entry.Reading));
+        }
+        return entry.SymbolId == RippleSimulator.Fire ? Tr("HISTORY_SUPPLY_CAUSE_NO_WOOD")
+            : Tr(entry.Type == HistoryEventType.SupplyScarce ? "HISTORY_SUPPLY_CAUSE_FOREST_THIN" : "HISTORY_SUPPLY_CAUSE_FOREST_THICK");
     }
 
     /// <summary>プレイヤーの神のものでない教えには、だれの教えかを添える。</summary>

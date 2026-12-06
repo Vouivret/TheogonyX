@@ -52,6 +52,15 @@ public enum HistoryEventType
 
     /// <summary>住人が自分で教えを唱えた（docs/domain/religion.md の「人が唱えた宗派」）。</summary>
     DogmaProclaimed,
+
+    /// <summary>地域の物（木・火）が乏しくなった（plan/feat-oracle-ripple.md）。</summary>
+    SupplyScarce,
+
+    /// <summary>地域の物（木・火）の具合がふつうに戻った。</summary>
+    SupplyNormal,
+
+    /// <summary>地域の物（木・火）が豊かになった。</summary>
+    SupplyRich,
 }
 
 /// <summary>
@@ -61,6 +70,7 @@ public enum HistoryEventType
 /// 碑の読み違い: <paramref name="SymbolId"/>・<paramref name="DogmaType"/>（今の人の読み）・<paramref name="FromYear"/>（碑を刻んだ年）・
 /// <paramref name="WrittenSymbolId"/>・<paramref name="WrittenDogmaType"/>（崩れる前の読み）。
 /// 追放: <paramref name="SymbolId"/>・<paramref name="DogmaType"/>（追われた側の教え）・<paramref name="Region"/>・<paramref name="ToRegion"/>・<paramref name="Count"/>。
+/// 物の具合: <paramref name="SymbolId"/>（物の記号）・<paramref name="Region"/>、具合を動かした教えがあれば <paramref name="DogmaType"/>・<paramref name="Reading"/>。
 /// 発明: <paramref name="InventionId"/>・<paramref name="Region"/>。印: <paramref name="SymbolId"/>・<paramref name="DogmaType"/>・<paramref name="Reading"/>・<paramref name="Region"/>。章の終わり: <paramref name="FromYear"/>・<paramref name="ChaosFrom"/>・<paramref name="ChaosTo"/>・<paramref name="Myth"/>（AI が神話の文を作れたときだけ）。星の崩壊・世界再創生: なし。
 /// </summary>
 /// <param name="Year">出来事が起きた年（世界再創生では、再創生する前の年。章の終わりでは、章の最後の年）。</param>

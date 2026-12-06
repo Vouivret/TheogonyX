@@ -129,7 +129,7 @@ public partial class WorldCore : Node2D
         // 画面の確認では、--iso-seed=N で同じ星を何度でも出せる
         var seed = saved?.Seed ?? IsoDemo.SeedOf(args) ?? (int)(TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds() & int.MaxValue);
         var timeControl = new TimeControl(
-            worldRules, timeSettings.JumpYears, new CivilizationSetup(civilizationRules, terrainRules, seed, needsRules, populationRules), historyRules, beliefRules, journeyRules,
+            worldRules, timeSettings.JumpYears, new CivilizationSetup(civilizationRules, terrainRules, seed, needsRules, populationRules, GameDataLoader.ParseRipple(rulesJson)), historyRules, beliefRules, journeyRules,
             new MarkSetup(markRules, []), new PlanetSetup(planetRules),
             new NpcGodSetup(GameDataLoader.ParseNpcGods(rulesJson, dreamRules), oracleRules.Faith, oracleRules.Overload));
         _timeControl = timeControl;

@@ -53,7 +53,9 @@ public static class ResidentSimulator
         Func<int, bool>? regionFamine = null,
         Population? population = null,
         PopulationRules? populationRules = null,
-        Action<int>? onStalled = null)
+        Action<int>? onStalled = null,
+        IReadOnlyList<RegionSupply>? supplies = null,
+        RippleRules? ripple = null)
     {
         ArgumentNullException.ThrowIfNull(residents);
         ArgumentNullException.ThrowIfNull(civilization);
@@ -96,6 +98,8 @@ public static class ResidentSimulator
         // 2. 欲求を動かす
         var worldFamine = world.ForestAmount <= rules.FamineAtOrBelow || world.WaterAmount <= rules.FamineAtOrBelow;
         bool FamineIn(int region) => regionFamine?.Invoke(region) ?? worldFamine;
+        // 神託の連鎖（plan/feat-oracle-ripple.md）。具合が渡されなければ、どの地域も「ふつう」
+        RegionSupply SupplyIn(int region) => supplies is not null && ripple is not null && region < supplies.Count ? supplies[region] : RegionSupply.Normal;
         var populations = Enumerable.Range(0, regionCount).Select(PeopleIn).ToArray();
         var houses = Enumerable.Range(0, regionCount).Select(HousesIn).ToArray();
         for (var i = 0; i < people.Count; i++)
@@ -105,7 +109,10 @@ public static class ResidentSimulator
             var housed = houses[region] > 0 && populations[region] <= houses[region] * rules.CapacityPerHouse;
             people[i] = person with
             {
-                Hunger = person.Breakdown == BreakdownKind.Catatonia ? rules.HungerCatatonia : FamineIn(region) ? rules.HungerFamine : rules.HungerNormal,
+                Hunger = person.Breakdown == BreakdownKind.Catatonia ? rules.HungerCatatonia
+                    : FamineIn(region) ? rules.HungerFamine
+                    : SupplyIn(region).Wood == SupplyLevel.Scarce ? Math.Clamp(ripple!.HungerWhenWoodScarce, rules.HungerNormal, rules.HungerFamine)
+                    : rules.HungerNormal,
                 Shelter = housed ? rules.ShelterEnough : rules.ShelterLacking,
                 Social = Math.Min(1, person.Social + rules.SocialPerYear),
                 Esteem = Math.Min(1, person.Esteem + rules.EsteemPerYear),
@@ -119,7 +126,11 @@ public static class ResidentSimulator
         {
             var person = people[i];
             var starving = FamineIn(person.Region) || person.Breakdown == BreakdownKind.Catatonia;
-            var health = Math.Clamp(person.Health + (starving ? -rules.HealthLoss : rules.HealthRecovery), 0, MaxHealthAt(person.AgeIn(year), rules));
+            // 火が乏しい地域では、子供と老い始めた人が温まれず煮炊きできずに弱る
+            var cold = SupplyIn(person.Region).Fire == SupplyLevel.Scarce && RippleSimulator.IsFragile(person.AgeIn(year), rules)
+                ? ripple!.FragileHealthLossWhenFireScarce : 0;
+            var health = Math.Clamp(
+                person.Health + (starving ? -rules.HealthLoss : rules.HealthRecovery) - cold, 0, MaxHealthAt(person.AgeIn(year), rules));
             // 住居は問わない（建物の無い時代に SAN 値が戻らず、全員が同じ年に崩れるのを避ける）
             var sanity = person.Sanity - world.ChaosLevel / rules.SanityChaosDivisor
                 + (person.Hunger < rules.LowerNeedsBelow ? rules.SanityRecovery : 0);
@@ -315,7 +326,7 @@ public static class ResidentSimulator
         foreach (var region in people.Where(person => person.Task == ResidentTask.SeekShelter).Select(person => person.Region).Distinct().Order())
         {
             tiles ??= TerrainClassifier.ClassifyTiles(world, terrain);
-            var house = HouseFor(civilization.Regions[region].TechStage, rules);
+            var house = RippleSimulator.HouseWith(HouseFor(civilization.Regions[region].TechStage, rules), SupplyIn(region));
             if (population is not null && populationRules is not null)
             {
                 // 家の数の上限（人口 ÷ 家 1 軒あたりの人数）と、倉の木材。足りなければ建てず、次の年にまた試す

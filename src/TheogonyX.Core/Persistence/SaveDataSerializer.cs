@@ -9,7 +9,7 @@ namespace TheogonyX.Core.Persistence;
 public static class SaveDataSerializer
 {
     /// <summary>今の形式のバージョン。形を変えたら上げる（.agent/rules/save-data.md）。</summary>
-    public const int SaveVersion = 34;
+    public const int SaveVersion = 35;
 
     // 版 19 は住人の好感度を足しただけなので、版 18 のセーブは好感度が空として読む
     private const int OldestReadableVersion = 29;
@@ -54,6 +54,9 @@ public static class SaveDataSerializer
         [HistoryEventType.WorldDestroyed] = "WORLD_DESTROYED",
         [HistoryEventType.WorldRecreated] = "WORLD_RECREATED",
         [HistoryEventType.ChapterEnded] = "CHAPTER_ENDED",
+        [HistoryEventType.SupplyScarce] = "SUPPLY_SCARCE",
+        [HistoryEventType.SupplyNormal] = "SUPPLY_NORMAL",
+        [HistoryEventType.SupplyRich] = "SUPPLY_RICH",
     };
 
     private static readonly Dictionary<BreakdownKind, string> BreakdownNames = new()
@@ -709,6 +712,21 @@ public static class SaveDataSerializer
             (symbolId, var teachingType) = ReadTeaching(symbolElement, dogmaTypeElement);
             dogmaType = teachingType;
         }
+        else if (IsSupply(type.Key))
+        {
+            // 物の具合の行（版 35）: 物の記号は必ず、具合を動かした教えの種別はあるときだけ
+            if (dogmaTypeElement.ValueKind == JsonValueKind.Null)
+            {
+                symbolId = symbolElement.ValueKind == JsonValueKind.String && symbolIds.Contains(symbolElement.GetString()!)
+                    ? symbolElement.GetString()
+                    : throw new InvalidSaveDataException("invalid_history");
+            }
+            else
+            {
+                (symbolId, var causeType) = ReadTeaching(symbolElement, dogmaTypeElement);
+                dogmaType = causeType;
+            }
+        }
         else if (symbolElement.ValueKind != JsonValueKind.Null || dogmaTypeElement.ValueKind != JsonValueKind.Null)
         {
             throw new InvalidSaveDataException("invalid_history");
@@ -818,7 +836,8 @@ public static class SaveDataSerializer
         }
         // 読みは、教えが生まれた行と碑の読み違いの行と印の行だけが持つ。印の行には必ずある
         OracleReading? reading = null;
-        if (type.Key is HistoryEventType.DogmaFormed or HistoryEventType.SteleMisread or HistoryEventType.MarkBuilt)
+        if (type.Key is HistoryEventType.DogmaFormed or HistoryEventType.SteleMisread or HistoryEventType.MarkBuilt
+            || (IsSupply(type.Key) && dogmaType is not null))
         {
             reading = ReadReading(element, dogmaType!.Value, "invalid_history");
             if (type.Key == HistoryEventType.MarkBuilt && reading is null)
@@ -845,7 +864,8 @@ public static class SaveDataSerializer
         if (type.Key switch
         {
             HistoryEventType.Exiled => region is not >= 0 || toRegion is not >= 0 || Math.Abs(region.Value - toRegion.Value) != 1 || count is not >= 1,
-            HistoryEventType.MarkBuilt or HistoryEventType.InventionLearned or HistoryEventType.InventionLost or HistoryEventType.RelicExcavated or HistoryEventType.RelicMisread or HistoryEventType.DogmaProclaimed => region is not >= 0 || toRegion is not null || count is not null,
+            HistoryEventType.MarkBuilt or HistoryEventType.InventionLearned or HistoryEventType.InventionLost or HistoryEventType.RelicExcavated or HistoryEventType.RelicMisread or HistoryEventType.DogmaProclaimed
+                or HistoryEventType.SupplyScarce or HistoryEventType.SupplyNormal or HistoryEventType.SupplyRich => region is not >= 0 || toRegion is not null || count is not null,
             _ => region is not null || toRegion is not null || count is not null,
         })
         {
@@ -861,6 +881,9 @@ public static class SaveDataSerializer
             year, type.Key, symbolId, dogmaType, name, epithet, breakdown, oracle, fromYear, chaosFrom, chaosTo, myth, writtenSymbolId, writtenDogmaType,
             reading, region, toRegion, count, inventionId, god);
     }
+
+    private static bool IsSupply(HistoryEventType type) =>
+        type is HistoryEventType.SupplyScarce or HistoryEventType.SupplyNormal or HistoryEventType.SupplyRich;
 
     private static object WriteName(ResidentName name) => new
     {

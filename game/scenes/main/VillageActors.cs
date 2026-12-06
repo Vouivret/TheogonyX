@@ -72,6 +72,11 @@ public sealed class VillageActors
 
     // 今の地図の絵のファイル名から、替わりに置く手描きふうの絵と、絵の 1 px の長さ（m）
     private readonly Dictionary<string, (IsoArt Art, float Scale)> _art = [];
+
+    // 住人の手描きふうの絵（名前ごと）と、絵の 1 px の長さ（m）。どの絵を使うかは住人の ID で選ぶ（ResidentView.HandArtOf）
+    private readonly ResidentView _residentView;
+    private readonly Dictionary<string, IsoArt> _residentArt = [];
+    private readonly float _personScale;
     private Vector2 _shadow;
     private float _daylight;
 
@@ -79,8 +84,9 @@ public sealed class VillageActors
     private sealed record Prop(Sprite2D Sprite, Sprite2D Shadow, float Scale, double X, double Y);
 
     /// <param name="seed">星のシード。家の見た目を決める。</param>
-    public VillageActors(Node owner, TimeControl timeControl, VillageGround ground, VillageProjection projection, int region, int seed)
+    public VillageActors(Node owner, TimeControl timeControl, VillageGround ground, VillageProjection projection, int region, int seed, ResidentView residents)
     {
+        _residentView = residents;
         _seed = seed;
         _timeControl = timeControl;
         _ground = ground;
@@ -96,10 +102,10 @@ public sealed class VillageActors
 
         // 住人の絵はすべて同じ縮尺にして、絵の中の背の高さの違いを残す
         var person = IsoArt.Load("resident");
-        var personScale = PersonMetres / Tall(person);
-        for (var index = 0; index < ResidentView.DollPaths.Count; index++)
+        _personScale = PersonMetres / Tall(person);
+        foreach (var name in ResidentView.AdultArtNames.Concat(ResidentView.ChildArtNames))
         {
-            _art[ResidentView.DollPaths[index]] = (index == 0 ? person : IsoArt.Load($"resident_{index + 1}"), personScale);
+            _residentArt[name] = name == "resident" ? person : IsoArt.Load(name);
         }
         var prophet = IsoArt.Load("prophet");
         var prophetScale = ProphetMetres / Tall(prophet);
@@ -235,7 +241,10 @@ public sealed class VillageActors
     private List<Prop> PropsAround(int id, double x, double y)
     {
         var props = new List<Prop>();
-        foreach (var place in VillageHouseLook.PropsOf(_seed, id))
+        // 家を描き始めたときの地域の木と火の具合で、小物を変える（plan/feat-oracle-ripple.md の決定事項 D）。描いた後は変えない
+        var supplies = _timeControl.Supplies;
+        var supply = supplies is not null && _region < supplies.Count ? supplies[_region] : RegionSupply.Normal;
+        foreach (var place in VillageHouseLook.PropsOf(_seed, id, supply))
         {
             var (name, metres) = PropArt[place.Kind];
             if (_ground.IsWater(x + place.X, y + place.Y) || Picture(name) is not { } art)
@@ -446,6 +455,15 @@ public sealed class VillageActors
         var id = source.GetInstanceId();
         var diffuse = texture is CanvasTexture lit ? lit.DiffuseTexture : texture;
         var hand = diffuse is not null && _art.TryGetValue(diffuse.ResourcePath, out var found) ? found : default;
+        var name = source.Name.ToString();
+        var resident = 0;
+        var isResident = name.StartsWith("Resident", StringComparison.Ordinal) && int.TryParse(name.AsSpan("Resident".Length), out resident);
+        var childArt = false;
+        if (isResident && _residentView.HandArtOf(resident) is { } pick)
+        {
+            hand = (_residentArt[pick.Name], _personScale);
+            childArt = pick.Child;
+        }
         if (!_people.TryGetValue(id, out var proxy))
         {
             proxy = NewPicture("VillagePerson", 1f);
@@ -462,8 +480,8 @@ public sealed class VillageActors
         {
             ShowArt(sprite, art, source.FlipH);
             ShowArt(shadow, art, source.FlipH);
-            // 子は今の絵の大きさの倍率で小さくする
-            scale = hand.Scale * source.GlobalScale.Y;
+            // 今の地図の絵の大きさの倍率を写す。子供の絵はもう背が低いので、今の地図で子供を縮めている分は戻す
+            scale = hand.Scale * source.GlobalScale.Y / (childArt ? source.Scale.Y : 1f);
         }
         else
         {
@@ -486,13 +504,11 @@ public sealed class VillageActors
         shadow.Position = position;
         VillageGround.CastShadow(shadow, _shadow, scale, ShadowAlpha());
         shadow.Visible &= MathF.Abs(source.GlobalRotation) < 0.01f;
-        var name = source.Name.ToString();
         if (name == "Prophet")
         {
             ProphetFoot = (x, y);
         }
-        if (hand.Art is not null && name.StartsWith("Resident", StringComparison.Ordinal)
-            && int.TryParse(name.AsSpan("Resident".Length), out var resident))
+        if (hand.Art is not null && isResident)
         {
             _residents[resident] = (sprite, hand.Art, x, y);
             foreach (var child in source.GetChildren())

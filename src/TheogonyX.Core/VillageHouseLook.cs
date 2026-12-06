@@ -66,6 +66,35 @@ public readonly record struct VillageHouseLook(bool FlipH, float Size, float Red
         return (int)(CrowdHash.Hash(key, id, 0) % (uint)count);
     }
 
+    /// <summary>
+    /// 家のまわりに置く小物を、建ったときの地域の木と火の具合で変える（plan/feat-oracle-ripple.md の決定事項 D）。
+    /// 木が乏しい: 薪の山・皮を干す台を置かない。火が乏しい: 薪の山・壺（土器）を置かない。
+    /// 火が豊か: 薪の山と壺を必ず置く（足りなければ、空いた向きに足す）。ふつうなら <see cref="PropsOf(int, int)"/> と同じ。
+    /// TODO(AI_UNSURE): どの具合でどの小物を出すかは仮。遊んで決める。
+    /// </summary>
+    public static IReadOnlyList<VillagePropPlace> PropsOf(int seed, int buildingId, RegionSupply supply)
+    {
+        var props = PropsOf(seed, buildingId).Where(place =>
+            !(supply.Wood == SupplyLevel.Scarce && place.Kind is VillageProp.Firewood or VillageProp.HideRack)
+            && !(supply.Fire == SupplyLevel.Scarce && place.Kind is VillageProp.Firewood or VillageProp.Pots)).ToList();
+        if (supply.Fire == SupplyLevel.Rich)
+        {
+            var (key, id) = Keys(PropSalt ^ 0x4649_5245u, seed, buildingId); // "FIRE"
+            var step = 0u;
+            foreach (var kind in new[] { VillageProp.Firewood, VillageProp.Pots }.Where(kind => props.TrueForAll(place => place.Kind != kind)))
+            {
+                // 今ある小物と重ならない向きに置く
+                var used = props.Select(place => (int)Math.Round(Math.Atan2(place.Y, place.X) / Math.Tau * Directions + Directions) % Directions).ToHashSet();
+                var direction = Enumerable.Range(0, Directions).Where(item => !used.Contains(item))
+                    .OrderBy(_ => CrowdHash.Next01(key, id, step++)).DefaultIfEmpty(0).First();
+                var angle = direction * Math.Tau / Directions;
+                var far = PropNear + (CrowdHash.Next01(key, id, step++) * (PropFar - PropNear));
+                props.Add(new VillagePropPlace(kind, Math.Cos(angle) * far, Math.Sin(angle) * far, CrowdHash.Next01(key, id, step++) < 0.5f));
+            }
+        }
+        return props;
+    }
+
     /// <summary>家のまわりに置く小物。種類と向きは、1 軒の中で重ならない。</summary>
     public static IReadOnlyList<VillagePropPlace> PropsOf(int seed, int buildingId)
     {

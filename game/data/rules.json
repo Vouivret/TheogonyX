@@ -271,6 +271,13 @@
     "inventionBaseChance": 0.001,
     "inventionSpreadChance": 0.01
   },
+  "ripple": {
+    "woodScarceForestAtOrBelow": 30.0,
+    "woodRichForestAtOrAbove": 70.0,
+    "believerShareAtOrAbove": 0.3,
+    "hungerWhenWoodScarce": 0.5,
+    "fragileHealthLossWhenFireScarce": 12.0
+  },
   "needs": {
     "immigrantAge": 20,
     "immigrateBelowAdults": 2,

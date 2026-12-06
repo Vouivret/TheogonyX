@@ -25,9 +25,21 @@ public sealed class ResidentView
 
     private const int DollKinds = 7;
 
-    /// <summary>住人の絵。斜め見下ろしの地図は、この絵の住人を手描きふうの絵に替える。</summary>
+    /// <summary>住人の絵（ドット絵の地図）。斜め見下ろしの地図は、住人を <see cref="HandArtOf"/> の手描きふうの絵に替える。</summary>
     public static readonly IReadOnlyList<string> DollPaths =
         [.. Enumerable.Range(1, DollKinds).Select(kind => $"res://assets/sprites/resident_{kind}.png")];
+
+    // 斜め見下ろしの地図の住人の手描きふうの絵（assets/iso/ の名前）。子供の絵は、もう背が低く描いてある
+    private static readonly int[] ChildArt = [10, 11, 21, 28];
+
+    /// <summary>斜め見下ろしの地図の、子供の住人の絵の名前。</summary>
+    public static readonly IReadOnlyList<string> ChildArtNames = [.. ChildArt.Select(ArtName)];
+
+    /// <summary>斜め見下ろしの地図の、大人の住人の絵の名前。</summary>
+    public static readonly IReadOnlyList<string> AdultArtNames =
+        [.. Enumerable.Range(1, 31).Where(kind => !ChildArt.Contains(kind)).Select(ArtName)];
+
+    private static string ArtName(int kind) => kind == 1 ? "resident" : $"resident_{kind}";
     private const uint LandAttempts = 8; // 陸のマスの上の点を引き直す回数
     private const int IconSize = 12; // 欲求の印の大きさ（px）
     private const float ChildScale = 0.7f;
@@ -140,6 +152,23 @@ public sealed class ResidentView
     public (Vector2 Foot, float Height)? BodyOf(int id) =>
         _walkers.TryGetValue(id, out var walker) ? (walker.Node.GlobalPosition, DollHeight * walker.Node.Scale.Y) : null;
 
+    /// <summary>
+    /// 斜め見下ろしの地図で、この住人に使う手描きふうの絵の名前と、子供の絵か。子供には子供の絵、大人には大人の絵を、住人の ID で選ぶ
+    /// （同じ ID ならいつも同じ絵。続いた ID の人は違う絵になる）。いま描いていない住人なら null。
+    /// </summary>
+    public (string Name, bool Child)? HandArtOf(int id)
+    {
+        if (!_walkers.TryGetValue(id, out var walker))
+        {
+            return null;
+        }
+        var child = IsChild(walker.Resident);
+        var names = child ? ChildArtNames : AdultArtNames;
+        return (names[id % names.Count], child);
+    }
+
+    private bool IsChild(Resident person) => person.AgeIn(_timeControl.World.Year) < _needs.AdultAge;
+
     /// <summary>いま選んでいる住人の ID。</summary>
     public int? SelectedId => _selectedId;
 
@@ -198,7 +227,7 @@ public sealed class ResidentView
             }
             walker.Resident = person;
             walker.Node.Texture = _dolls[person.Id % DollKinds];
-            walker.Node.Scale = Vector2.One * (person.AgeIn(_timeControl.World.Year) < _needs.AdultAge ? ChildScale : 1f);
+            walker.Node.Scale = Vector2.One * (IsChild(person) ? ChildScale : 1f);
             walker.SetTaskIcon(_showTasks ? TaskIconOf(person) : null);
             walker.Node.Modulate = person.Breakdown switch
             {

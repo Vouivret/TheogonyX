@@ -302,3 +302,13 @@ VOICE_TALK_UNBELIEVER_1_2,聞こえる。……読み違えることもあるが
 VOICE_TALK_UNBELIEVER_2_1,今日はいい天気だな。,Fine weather today.
 VOICE_TALK_UNBELIEVER_2_2,ああ。空を見ると、つい字を探してしまう。,"It is. When I look up, I catch myself searching for signs."
 ISO_BUILD_FAILED,斜め見下ろしの地図を作れませんでした。起動の引数 --old-map を付けると今までの地図で遊べます。,Could not build the angled map. Restart with --old-map to use the previous map.
+HISTORY_SUPPLY_SCARCE_SYM_TREE,{0} 年　地域 {1} では木が乏しくなった。木で家を組めず、森の獣も減った{2},"Year {0}: wood grew scarce in region {1}. No timber for houses, and the forest game dwindled{2}"
+HISTORY_SUPPLY_SCARCE_SYM_FIRE,{0} 年　地域 {1} では火が絶えた。焚き火の輪が消え、子と老いた者が凍えた{2},"Year {0}: the fires went out in region {1}. The circles around the fire vanished, and the young and the old froze{2}"
+HISTORY_SUPPLY_RICH_SYM_TREE,{0} 年　地域 {1} では木が豊かになり、人は木を組んで家を建てた{2},"Year {0}: wood grew plentiful in region {1}, and people built houses of timber{2}"
+HISTORY_SUPPLY_RICH_SYM_FIRE,{0} 年　地域 {1} では火が絶えず燃え、人は焚き火を囲んだ{2},"Year {0}: the fires never died in region {1}, and people gathered around them{2}"
+HISTORY_SUPPLY_NORMAL_SYM_TREE,{0} 年　地域 {1} の木の具合は元に戻った,Year {0}: wood in region {1} returned to its usual state
+HISTORY_SUPPLY_NORMAL_SYM_FIRE,{0} 年　地域 {1} の火の具合は元に戻った,Year {0}: fire in region {1} returned to its usual state
+HISTORY_SUPPLY_CAUSE,（{0}の教えのため）, (because of the teaching of {0})
+HISTORY_SUPPLY_CAUSE_FOREST_THIN,（森が痩せたため）, (because the forest had thinned)
+HISTORY_SUPPLY_CAUSE_FOREST_THICK,（森が茂ったため）, (because the forest had grown thick)
+HISTORY_SUPPLY_CAUSE_NO_WOOD,（燃やす木が無いため）, (because there was no wood to burn)

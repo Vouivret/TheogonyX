@@ -33,6 +33,9 @@ public sealed class TimeControl
     private readonly List<int> _godHomes = [];
     private readonly PlanetRegionLayout? _layout;
     private RegionalWorld? _planet;
+
+    // 神託の連鎖の、前の年に求めた地域ごとの具合。保存しない（読み込んだ最初の年は、段の変化を年表に残さない）
+    private RegionSupply[]? _supplies;
     private EnvironmentValues _mirror;
     private TileType[,]? _tiles;
 
@@ -383,6 +386,7 @@ public sealed class TimeControl
         ResidentEvents = [];
         ForgottenDogmas = [];
         ProphetMoves = [];
+        _supplies = null;
         Prophet = InitialProphet();
         World = initial;
         Population = InitialPopulation();
@@ -406,6 +410,7 @@ public sealed class TimeControl
         ArgumentNullException.ThrowIfNull(civilization);
         ArgumentNullException.ThrowIfNull(residents);
         World = world;
+        _supplies = null;
         if (_planet is not null)
         {
             // 新しい星は、シードから地形を作り直し、セーブの星全体の値は全地域へ同じだけ足して合わせる（地域ごとの値のセーブは段 1b-2c）
@@ -505,6 +510,20 @@ public sealed class TimeControl
                     if (residents is not null && setup.Needs is not null)
                     {
                         var closed = _marks is { } setupMarks ? MarkSimulator.ClosedRegions(civilization.Marks, World.Year, setupMarks.Rules) : null;
+                        // 神託の連鎖: 前の年の終わりの教えと森林量から、地域ごとの木と火の具合を求め、段が変わったら年表に残す
+                        RegionSupply[]? supplies = null;
+                        if (setup.Ripple is { } ripple)
+                        {
+                            var planet = _planet;
+                            foreach (var change in RippleSimulator.Changes(
+                                _supplies, residents, setup.Rules.Layout.Count,
+                                region => planet is null ? World.ForestAmount : planet.Values[region].ForestAmount, ripple, out supplies))
+                            {
+                                history?.Add(new HistoryEntry(
+                                    World.Year, SupplyEvent(change.Level), change.ThingId, change.Cause?.Type, Reading: change.Cause?.Reading, Region: change.Region));
+                            }
+                            _supplies = supplies;
+                        }
                         yearEvents.AddRange(ResidentSimulator.AdvanceYear(
                             residents, civilization, World, _dogmas, setup.Needs, setup.Rules, setup.Terrain, setup.Seed, belief, closed,
                             _planet is null ? null : MayImmigrate(residents, setup), Tiles,
@@ -514,7 +533,7 @@ public sealed class TimeControl
                             Population is { } hungry && setup.Population is { } hungryRules
                                 ? region => PopulationSimulator.IsFamine(hungry, region, hungryRules)
                                 : null,
-                            Population, setup.Population, region => stalls.Add((World.Year, region))));
+                            Population, setup.Population, region => stalls.Add((World.Year, region)), supplies, setup.Ripple));
                         GrantInventorEpithets(residents, yearBorn, World.Year, setup.Needs);
                         // 建物は住人の処理で建つので、その後に、新しい建物の土台で遺物を掘り当て、忘れていた発明を取り戻す
                         if (_planet is not null && Population is { } digging && setup.Population is { } diggingRules)
@@ -682,6 +701,16 @@ public sealed class TimeControl
         return result;
     }
 
+    /// <summary>この年の計算で求めた、地域ごとの木と火の具合（見た目に使う）。連鎖を計算しない・まだ求めていないなら null。</summary>
+    public IReadOnlyList<RegionSupply>? Supplies => _supplies;
+
+    private static HistoryEventType SupplyEvent(SupplyLevel level) => level switch
+    {
+        SupplyLevel.Scarce => HistoryEventType.SupplyScarce,
+        SupplyLevel.Rich => HistoryEventType.SupplyRich,
+        _ => HistoryEventType.SupplyNormal,
+    };
+
     // 星をシードから作り直し（地形は同じ、値は初期値）、星全体の値（全地域の平均）を返す
     private WorldState GeneratePlanet(CivilizationSetup setup)
     {
@@ -818,7 +847,9 @@ public sealed class TimeControl
 /// <summary>地域の文明（と住人）の計算に使う定義と乱数のシード。</summary>
 /// <param name="Terrain">毎年のタイル種別（建てられる場所と環境の倍率）を求めるのに使う。</param>
 /// <param name="Needs">住人の欲求と健康の定義。null なら住人の計算をしない。</param>
-public sealed record CivilizationSetup(CivilizationRules Rules, TerrainRules Terrain, int Seed, NeedsRules? Needs = null, PopulationRules? Population = null);
+/// <param name="Ripple">神託の連鎖（木と火）の定義。null なら連鎖を計算しない（plan/feat-oracle-ripple.md）。</param>
+public sealed record CivilizationSetup(
+    CivilizationRules Rules, TerrainRules Terrain, int Seed, NeedsRules? Needs = null, PopulationRules? Population = null, RippleRules? Ripple = null);
 
 /// <summary>新しい星（地域ごとの環境の値）の定義。星の形は <see cref="PlanetGenerator"/>、シードは <see cref="CivilizationSetup.Seed"/>。</summary>
 public sealed record PlanetSetup(PlanetRules Rules);

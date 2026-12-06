@@ -443,7 +443,7 @@ public sealed class VillageView : IMapAnchor
         _viewport.AddChild(_ground.Shadows);
         _viewport.AddChild(_ground.Actors);
         _ground.Build(VillageActors.Pads(_timeControl, _terrain.Projection, Region));
-        _people = new VillageActors(_owner, _timeControl, _ground, _terrain.Projection, Region, _seed);
+        _people = new VillageActors(_owner, _timeControl, _ground, _terrain.Projection, Region, _seed, _residents);
         _people.SyncBuildings();
         _markSignature = null;
         ApplySun();
