@@ -144,6 +144,8 @@ public partial class WorldCore : Node2D
         var symbolIds = dreamRules.Symbols.Select(symbol => symbol.Id).ToList();
         prophet.AttachScript(new ScriptState(
             scriptRules, PlanetScript.Create(scriptRules, symbolIds, seed), layout, [], tabooPlateShare), seed);
+        // TODO(AI_UNSURE): 見守る家族の困りごとの境と記号は仮（plan/feat-oracle-ripple.md の段 5）。遊んで決める
+        prophet.AttachFamilyTroubles(GameDataLoader.ParseWatchedFamily(rulesJson, dreamRules, needsRules));
         if (saved is not null)
         {
             SaveGame.Apply(saved, timeControl, prophet, clock);
@@ -174,6 +176,7 @@ public partial class WorldCore : Node2D
         _screen.TerrainDrawn += _strata.Refresh;
         _residents = new ResidentView(this, timeControl, civilizationRules, needsRules, _ambience, seed, cameraSettings.ResidentIcons);
         _screen.TerrainDrawn += _residents.Refresh;
+        _residents.FamilyWatched += Save;
         _history = new HistoryView(this, timeControl);
         _region = new RegionView(this, timeControl);
         _screen.TerrainDrawn += _region.Refresh;

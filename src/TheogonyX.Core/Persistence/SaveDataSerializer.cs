@@ -9,7 +9,7 @@ namespace TheogonyX.Core.Persistence;
 public static class SaveDataSerializer
 {
     /// <summary>今の形式のバージョン。形を変えたら上げる（.agent/rules/save-data.md）。</summary>
-    public const int SaveVersion = 34;
+    public const int SaveVersion = 35;
 
     // 版 19 は住人の好感度を足しただけなので、版 18 のセーブは好感度が空として読む
     private const int OldestReadableVersion = 29;
@@ -54,6 +54,11 @@ public static class SaveDataSerializer
         [HistoryEventType.WorldDestroyed] = "WORLD_DESTROYED",
         [HistoryEventType.WorldRecreated] = "WORLD_RECREATED",
         [HistoryEventType.ChapterEnded] = "CHAPTER_ENDED",
+        [HistoryEventType.FamilyBorn] = "FAMILY_BORN",
+        [HistoryEventType.FamilyPaired] = "FAMILY_PAIRED",
+        [HistoryEventType.FamilyDied] = "FAMILY_DIED",
+        [HistoryEventType.FamilyExiled] = "FAMILY_EXILED",
+        [HistoryEventType.FamilyEnded] = "FAMILY_ENDED",
     };
 
     private static readonly Dictionary<BreakdownKind, string> BreakdownNames = new()
@@ -221,8 +226,12 @@ public static class SaveDataSerializer
                 count = entry.Count,
                 inventionId = entry.InventionId,
                 god = entry.God,
+                partnerName = entry.PartnerName is null ? null : WriteName(entry.PartnerName),
             }),
             historyChapterStart = new { year = data.Chapter.Year, chaos = data.Chapter.ChaosLevel },
+            watchedFamily = data.WatchedFamily is null
+                ? null
+                : new { lineagePrefix = data.WatchedFamily.LineagePrefix, lineageSuffix = data.WatchedFamily.LineageSuffix },
             deck = new
             {
                 drawPile = data.Deck.DrawPile,
@@ -423,10 +432,32 @@ public static class SaveDataSerializer
         var gods = ReadGods(root, civilizationRules.Regions.Count, world.Year);
         var script = ReadScript(root, world.Year);
         var population = ReadPopulation(root, civilizationRules.Regions.Count);
+        var watchedFamily = ReadWatchedFamily(root, needsRules);
 
         return new SaveData(
             seed, world, dogmas, requestId, answeredYears, speed.Key, elapsedSeconds, civilization, residents, history, chapter, deck, faith, prophet, script,
-            population, gods);
+            population, gods, watchedFamily);
+    }
+
+    // 版 35 で足した、選んで見守る家族。無い（版 34 以前）・null なら選んでいない。家名の部品は名前の定義にあるものだけ
+    private static FamilyName? ReadWatchedFamily(JsonElement root, NeedsRules rules)
+    {
+        if (!root.TryGetProperty("watchedFamily", out var element) || element.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidSaveDataException("invalid_watched_family");
+        }
+        var prefix = Property(element, "lineagePrefix", null);
+        var suffix = Property(element, "lineageSuffix", null);
+        if (prefix.ValueKind != JsonValueKind.String || suffix.ValueKind != JsonValueKind.String
+            || !rules.NamePrefixes.Contains(prefix.GetString()!) || !rules.NameSuffixes.Contains(suffix.GetString()!))
+        {
+            throw new InvalidSaveDataException("invalid_watched_family");
+        }
+        return new FamilyName(prefix.GetString()!, suffix.GetString()!);
     }
 
     // 版 34 で足した CPU の神。無ければ null（星を作り直したときの神になる）
@@ -704,7 +735,7 @@ public static class SaveDataSerializer
             return (id, Enum.Parse<DogmaType>(typeName));
         }
         if (type.Key is HistoryEventType.DogmaFormed or HistoryEventType.DogmaForgotten or HistoryEventType.SteleMisread or HistoryEventType.Exiled
-            or HistoryEventType.MarkBuilt or HistoryEventType.RelicMisread or HistoryEventType.DogmaProclaimed)
+            or HistoryEventType.MarkBuilt or HistoryEventType.RelicMisread or HistoryEventType.DogmaProclaimed or HistoryEventType.FamilyExiled)
         {
             (symbolId, var teachingType) = ReadTeaching(symbolElement, dogmaTypeElement);
             dogmaType = teachingType;
@@ -716,7 +747,8 @@ public static class SaveDataSerializer
 
         ResidentName? name = null;
         ResidentEpithet? epithet = null;
-        var aboutResident = type.Key is HistoryEventType.ResidentBrokeDown or HistoryEventType.NotableDied;
+        var aboutResident = type.Key is HistoryEventType.ResidentBrokeDown or HistoryEventType.NotableDied or HistoryEventType.FamilyBorn
+            or HistoryEventType.FamilyPaired or HistoryEventType.FamilyDied or HistoryEventType.FamilyExiled or HistoryEventType.FamilyEnded;
         if (aboutResident)
         {
             if (nameElement.ValueKind != JsonValueKind.Object)
@@ -845,7 +877,8 @@ public static class SaveDataSerializer
         if (type.Key switch
         {
             HistoryEventType.Exiled => region is not >= 0 || toRegion is not >= 0 || Math.Abs(region.Value - toRegion.Value) != 1 || count is not >= 1,
-            HistoryEventType.MarkBuilt or HistoryEventType.InventionLearned or HistoryEventType.InventionLost or HistoryEventType.RelicExcavated or HistoryEventType.RelicMisread or HistoryEventType.DogmaProclaimed => region is not >= 0 || toRegion is not null || count is not null,
+            HistoryEventType.FamilyExiled => region is not >= 0 || toRegion is not >= 0 || Math.Abs(region.Value - toRegion.Value) != 1 || count is not null,
+            HistoryEventType.FamilyBorn or HistoryEventType.MarkBuilt or HistoryEventType.InventionLearned or HistoryEventType.InventionLost or HistoryEventType.RelicExcavated or HistoryEventType.RelicMisread or HistoryEventType.DogmaProclaimed => region is not >= 0 || toRegion is not null || count is not null,
             _ => region is not null || toRegion is not null || count is not null,
         })
         {
@@ -857,9 +890,20 @@ public static class SaveDataSerializer
         {
             throw new InvalidSaveDataException("invalid_history");
         }
+        // つがいの相手の名前は、見守る家族のつがいの行だけが持つ（版 35）
+        ResidentName? partnerName = null;
+        var partnerElement = element.TryGetProperty("partnerName", out var partner) ? partner : default;
+        if (type.Key == HistoryEventType.FamilyPaired)
+        {
+            partnerName = partnerElement.ValueKind == JsonValueKind.Object ? ReadName(partnerElement, needsRules) : throw new InvalidSaveDataException("invalid_history");
+        }
+        else if (partnerElement.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
+        {
+            throw new InvalidSaveDataException("invalid_history");
+        }
         return new HistoryEntry(
             year, type.Key, symbolId, dogmaType, name, epithet, breakdown, oracle, fromYear, chaosFrom, chaosTo, myth, writtenSymbolId, writtenDogmaType,
-            reading, region, toRegion, count, inventionId, god);
+            reading, region, toRegion, count, inventionId, god, partnerName);
     }
 
     private static object WriteName(ResidentName name) => new

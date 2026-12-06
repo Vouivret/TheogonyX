@@ -15,6 +15,7 @@ public static class ChronicleText
     {
         var culture = CultureInfo.CurrentCulture;
         string Who() => ResidentText.NameOf(entry.Name!, entry.Epithet);
+        string Family() => ResidentText.FamilyOf(FamilyName.Of(entry.Name!));
         return entry.Type switch
         {
             HistoryEventType.DogmaFormed when entry.God > GodIds.Player => string.Format(
@@ -45,6 +46,13 @@ public static class ChronicleText
                 culture, Tr("HISTORY_DOGMA_PROCLAIMED"), entry.Year, entry.Region, TeachingOf(entry.SymbolId, entry.DogmaType, null)),
             HistoryEventType.InventionLost => string.Format(culture, Tr("HISTORY_INVENTION_LOST"), entry.Year, Tr($"INVENTION_{entry.InventionId}")),
             HistoryEventType.WorldDestroyed => string.Format(culture, Tr("HISTORY_WORLD_DESTROYED"), entry.Year),
+            HistoryEventType.FamilyBorn => string.Format(culture, Tr("HISTORY_FAMILY_BORN"), entry.Year, Family(), Who()),
+            HistoryEventType.FamilyPaired => string.Format(
+                culture, Tr("HISTORY_FAMILY_PAIRED"), entry.Year, Who(), ResidentText.NameOf(entry.PartnerName!, null)),
+            HistoryEventType.FamilyDied => string.Format(culture, Tr("HISTORY_FAMILY_DIED"), entry.Year, Who()),
+            HistoryEventType.FamilyExiled => string.Format(
+                culture, Tr("HISTORY_FAMILY_EXILED"), entry.Year, Who(), TeachingOf(entry.SymbolId, entry.DogmaType, null), entry.Region, entry.ToRegion),
+            HistoryEventType.FamilyEnded => string.Format(culture, Tr("HISTORY_FAMILY_ENDED"), entry.Year, Family(), Who()),
             HistoryEventType.ChapterEnded when entry.Myth is null => string.Format(
                 culture, Tr("HISTORY_CHAPTER"), entry.FromYear, entry.Year, entry.ChaosFrom, entry.ChaosTo),
             HistoryEventType.ChapterEnded => string.Format(

@@ -42,6 +42,9 @@ public sealed class ProphetDreams
     // 依頼のために自動進行を止めたか。神託を下したときに再開するのに使う。
     private bool _pausedForRequest;
 
+    // 見守る家族の困りごとの定義。無ければ祈りに混ぜない
+    private WatchedFamilyRules? _familyRules;
+
     /// <param name="deck">神託のデッキ（手札・山札・捨札）。</param>
     /// <param name="oracleRules">神託の作り方（ルーンの組）と神威・歪みの定義。</param>
     public ProphetDreams(TimeControl timeControl, ProphetDreamRules rules, OracleDeck deck, OracleRules oracleRules)
@@ -171,8 +174,8 @@ public sealed class ProphetDreams
         return new ProphetUpdate(newRequest, paused, corrupted, gained, prayer, scriptDecayed, misread);
     }
 
-    // 祈りに入れる記号を選ぶ。手札の記号だけ。汚染ルーンの記号を 1 つ混ぜ、まだ祈りに入れていない記号（新しい語）を必ず入れ、
-    // 残りは乱数で選ぶ
+    // 祈りに入れる記号を選ぶ。手札の記号だけ。見守る家族の困りごとの記号を先頭に、汚染ルーンの記号を 1 つ混ぜ、
+    // まだ祈りに入れていない記号（新しい語）を必ず入れ、残りは乱数で選ぶ
     private Prayer? ComposePrayer(ScriptRules rules, ProphetRequestRule? request, int year)
     {
         var handSymbols = Deck.Hand.Select(_oracleRules.SymbolOf).Distinct().ToList();
@@ -181,10 +184,15 @@ public sealed class ProphetDreams
             return null;
         }
         var random = new Random(unchecked((int)CrowdHash.Hash((uint)_seed ^ PrayerSalt, (uint)year, request is null ? 0u : 1u)));
-        var corrupted = Deck.Hand.Where(_oracleRules.IsCorrupted).Select(_oracleRules.SymbolOf).Distinct().Take(1).ToList();
-        var fresh = handSymbols.Where(symbol => !_prayedSymbols.Contains(symbol) && !corrupted.Contains(symbol));
+        // 困りごとの記号が手札に無ければ混ぜない（祈りには、予言者の知っている言葉しか出ない）
+        var trouble = FamilyTroubleSymbol();
+        var required = (trouble is not null && handSymbols.Contains(trouble) ? [trouble] : new List<string>())
+            .Concat(Deck.Hand.Where(_oracleRules.IsCorrupted).Select(_oracleRules.SymbolOf).Distinct().Take(1))
+            .Distinct()
+            .ToList();
+        var fresh = handSymbols.Where(symbol => !_prayedSymbols.Contains(symbol) && !required.Contains(symbol));
         var count = random.Next(rules.PrayerMinWords, rules.PrayerMaxWords + 1);
-        var chosen = corrupted.Concat(fresh).Take(Math.Max(count, corrupted.Count)).ToList();
+        var chosen = required.Concat(fresh).Take(Math.Max(count, required.Count)).ToList();
         var others = handSymbols.Except(chosen).ToList();
         while (chosen.Count < count && others.Count > 0)
         {
@@ -194,6 +202,20 @@ public sealed class ProphetDreams
         }
         _prayedSymbols.UnionWith(chosen);
         return new Prayer(request, chosen);
+    }
+
+    // 見守る家族の困りごとの記号。定義が無い・家族がいない・困りごとが無ければ null
+    private string? FamilyTroubleSymbol() =>
+        _familyRules is { } rules && _timeControl.Residents is { } residents
+            && WatchedFamily.Resolve(_timeControl.ChosenFamily, residents, _timeControl.Prophet?.Region) is { } family
+            ? WatchedFamily.TroubleSymbol(family, residents, rules)
+            : null;
+
+    /// <summary>見守る家族の困りごとを、祈りに混ぜるようにする（plan/feat-oracle-ripple.md の段 5）。</summary>
+    public void AttachFamilyTroubles(WatchedFamilyRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        _familyRules = rules;
     }
 
     /// <summary>手札のカードが指す記号。</summary>

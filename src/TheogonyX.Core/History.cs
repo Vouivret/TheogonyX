@@ -52,6 +52,21 @@ public enum HistoryEventType
 
     /// <summary>住人が自分で教えを唱えた（docs/domain/religion.md の「人が唱えた宗派」）。</summary>
     DogmaProclaimed,
+
+    /// <summary>見守る家族に子が生まれた（docs/domain/agent-needs.md の「見守る家族」）。</summary>
+    FamilyBorn,
+
+    /// <summary>見守る家族の人がつがいになった。</summary>
+    FamilyPaired,
+
+    /// <summary>見守る家族の、称号を持たない人が死んだ（称号を持つ人は <see cref="NotableDied"/>）。</summary>
+    FamilyDied,
+
+    /// <summary>見守る家族の人が、教えの対立で地域を追われた。</summary>
+    FamilyExiled,
+
+    /// <summary>選んで見守っていた家族が絶えた。</summary>
+    FamilyEnded,
 }
 
 /// <summary>
@@ -61,6 +76,8 @@ public enum HistoryEventType
 /// 碑の読み違い: <paramref name="SymbolId"/>・<paramref name="DogmaType"/>（今の人の読み）・<paramref name="FromYear"/>（碑を刻んだ年）・
 /// <paramref name="WrittenSymbolId"/>・<paramref name="WrittenDogmaType"/>（崩れる前の読み）。
 /// 追放: <paramref name="SymbolId"/>・<paramref name="DogmaType"/>（追われた側の教え）・<paramref name="Region"/>・<paramref name="ToRegion"/>・<paramref name="Count"/>。
+/// 見守る家族: <paramref name="Name"/>（その家族の人。絶えた行では最後に死んだ人）・<paramref name="Epithet"/>。生まれは <paramref name="Region"/>、
+/// つがいは <paramref name="PartnerName"/>、追放は <paramref name="SymbolId"/>・<paramref name="DogmaType"/>・<paramref name="Region"/>・<paramref name="ToRegion"/> も持つ。
 /// 発明: <paramref name="InventionId"/>・<paramref name="Region"/>。印: <paramref name="SymbolId"/>・<paramref name="DogmaType"/>・<paramref name="Reading"/>・<paramref name="Region"/>。章の終わり: <paramref name="FromYear"/>・<paramref name="ChaosFrom"/>・<paramref name="ChaosTo"/>・<paramref name="Myth"/>（AI が神話の文を作れたときだけ）。星の崩壊・世界再創生: なし。
 /// </summary>
 /// <param name="Year">出来事が起きた年（世界再創生では、再創生する前の年。章の終わりでは、章の最後の年）。</param>
@@ -89,7 +106,8 @@ public sealed record HistoryEntry(
     int? ToRegion = null,
     int? Count = null,
     string? InventionId = null,
-    int God = GodIds.Player);
+    int God = GodIds.Player,
+    ResidentName? PartnerName = null);
 
 /// <summary>年表の定義。</summary>
 /// <param name="MaxEntries">年表に残す行の数の上限。超えたら古い行から消す。</param>

@@ -18,6 +18,9 @@ public static class ResidentText
             : string.Format(culture, Tr("RESIDENT_NAME_WITH_EPITHET"), first, lineage, EpithetOf(epithet));
     }
 
+    /// <summary>家名（見守る家族の名前）。</summary>
+    public static string FamilyOf(FamilyName family) => Tr(JoinedKey(family.LineagePrefix, family.LineageSuffix));
+
     // 接頭辞と接尾辞の組み合わせごとの表記のキー（NAME_PREFIX_ART ＋ NAME_SUFFIX_ORIUS → NAME_ART_ORIUS）。
     // つなぎ目の音は言語ごとに変わる（アルト ＋ トリウス は アルトトリウス でなく アルトリウス）ので、パーツを連結せず組み合わせで引く
     private static string JoinedKey(string prefix, string suffix) =>

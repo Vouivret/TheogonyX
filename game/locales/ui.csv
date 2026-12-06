@@ -302,3 +302,10 @@ VOICE_TALK_UNBELIEVER_1_2,聞こえる。……読み違えることもあるが
 VOICE_TALK_UNBELIEVER_2_1,今日はいい天気だな。,Fine weather today.
 VOICE_TALK_UNBELIEVER_2_2,ああ。空を見ると、つい字を探してしまう。,"It is. When I look up, I catch myself searching for signs."
 ISO_BUILD_FAILED,斜め見下ろしの地図を作れませんでした。起動の引数 --old-map を付けると今までの地図で遊べます。,Could not build the angled map. Restart with --old-map to use the previous map.
+HISTORY_FAMILY_BORN,{0} 年　見守る{1}の家に、{2}が生まれた,"Year {0}: {2} was born into the {1} family you watch over"
+HISTORY_FAMILY_PAIRED,{0} 年　見守る家の{1}が、{2}とつがいになった,"Year {0}: {1} of the family you watch over paired with {2}"
+HISTORY_FAMILY_DIED,{0} 年　見守る家の{1}が死んだ,"Year {0}: {1} of the family you watch over died"
+HISTORY_FAMILY_EXILED,{0} 年　見守る家の{1}が、{2}の教えの対立で地域 {3} を追われ、地域 {4} へ移った,"Year {0}: {1} of the family you watch over was driven out of region {3} over {2} and moved to region {4}"
+HISTORY_FAMILY_ENDED,{0} 年　見守っていた{1}の家は、{2}の死で絶えた,"Year {0}: the {1} family you watched over died out with {2}"
+RESIDENT_INFO_WATCHED,見守っている家族,The family you watch over
+RESIDENT_WATCH_FAMILY,この家族を見守る,Watch over this family
