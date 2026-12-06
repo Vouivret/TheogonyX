@@ -254,7 +254,7 @@ public partial class WorldCore : Node2D
             StartIso(args, timeControl, ambienceRules, terrainRules, cameraSettings, seed, prophetColumn, startRect.Row);
             if (_iso is { Failed: false })
             {
-                StartVillage(args, timeControl, ambienceRules, terrainRules, cameraSettings, seed, village);
+                StartVillage(timeControl, ambienceRules, terrainRules, cameraSettings, seed);
             }
         }
         else if (village is not null)
@@ -265,23 +265,36 @@ public partial class WorldCore : Node2D
         var companionSettings = GameDataLoader.ParseCompanion(ReadText("res://data/companion.json"));
         _companion = new CompanionHost(this, companionSettings, CompanionDirectory(), _dreams, _iso is null ? null : MapPicture);
         ApplyDemoArgs(args, timeControl);
+        // 村の家のまわりの小物は描いたときの具合で決まるので、村に入るのは確認用の引数（年を進める・教え）を済ませた後にする
+        if (_village is not null && village is { } start)
+        {
+            EnterVillage(args, start);
+        }
     }
 
-    // 本物の縮尺の村の地図。斜め見下ろしの地図のいちばん寄った段の先に出す。引数の地域があれば、そこから始める
+    // 本物の縮尺の村の地図。斜め見下ろしの地図のいちばん寄った段の先に出す
     private void StartVillage(
-        string[] args, TimeControl timeControl, AmbienceRules ambienceRules, TerrainRules terrainRules, CameraSettings cameraSettings,
-        int seed, int? region)
+        TimeControl timeControl, AmbienceRules ambienceRules, TerrainRules terrainRules, CameraSettings cameraSettings, int seed)
     {
         try
         {
             _village = new VillageView(this, timeControl, _ambience!, ambienceRules, terrainRules, cameraSettings, seed, _residents!, _carvings!);
             _screen!.TerrainDrawn += _village.Refresh;
             _camera!.AttachVillage(_village);
-            if (region is { } start)
-            {
-                _camera.EnterVillage(start);
-                _village.ApplyDemoArgs(args);
-            }
+        }
+        catch (Exception ex)
+        {
+            IsoMapView.ReportFailure(this, ex);
+        }
+    }
+
+    // --village=地域 のとき、その地域の村の地図で始める
+    private void EnterVillage(string[] args, int region)
+    {
+        try
+        {
+            _camera!.EnterVillage(region);
+            _village!.ApplyDemoArgs(args);
         }
         catch (Exception ex)
         {
