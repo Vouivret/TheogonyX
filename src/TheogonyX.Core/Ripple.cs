@@ -9,9 +9,12 @@ public enum SupplyLevel
 }
 
 /// <summary>地域 1 つの、木と火の具合。</summary>
-public readonly record struct RegionSupply(SupplyLevel Wood, SupplyLevel Fire)
+/// <param name="Empty">住人のいない地域（具合はふつう）。人が住み始めたときの具合は年表に残さない。</param>
+public readonly record struct RegionSupply(SupplyLevel Wood, SupplyLevel Fire, bool Empty = false)
 {
     public static RegionSupply Normal => new(SupplyLevel.Normal, SupplyLevel.Normal);
+
+    public static RegionSupply Unsettled => new(SupplyLevel.Normal, SupplyLevel.Normal, true);
 }
 
 /// <summary>具合が段をまたいだ出来事（年表の 1 行になる）。</summary>
@@ -28,18 +31,24 @@ public sealed record SupplyChange(int Region, string ThingId, SupplyLevel Level,
 /// <param name="BelieverShareAtOrAbove">地域の住人のうち、ある読みの教えを信じる人の割合がこれ以上なら、その読みが具合を動かす。</param>
 /// <param name="HungerWhenWoodScarce">木が乏しい地域の、ふだんの空腹（森の獣が減る）。飢饉の空腹より大きければ飢饉の方を使う。</param>
 /// <param name="FragileHealthLossWhenFireScarce">火が乏しい地域で、子供（大人の年齢未満）と老い始めた人が毎年失う体力。</param>
+/// <param name="ForestRecoverMargin">
+/// 森林量の境の戻りの余裕。前の年に木が乏しかった地域は、森林量が乏しい境 + この値を超えるまで乏しい側から始め、
+/// 豊かだった地域は、豊かな境 − この値を下回るまで豊かな側から始める（境のあたりで毎年行き来しないため）。
+/// </param>
 public sealed record RippleRules(
     float WoodScarceForestAtOrBelow,
     float WoodRichForestAtOrAbove,
     double BelieverShareAtOrAbove,
     double HungerWhenWoodScarce,
-    double FragileHealthLossWhenFireScarce)
+    double FragileHealthLossWhenFireScarce,
+    float ForestRecoverMargin)
 {
     /// <exception cref="ArgumentException">範囲外の値。</exception>
     public void Validate()
     {
         if (WoodScarceForestAtOrBelow >= WoodRichForestAtOrAbove || BelieverShareAtOrAbove is <= 0 or > 1
-            || HungerWhenWoodScarce is < 0 or > 1 || FragileHealthLossWhenFireScarce < 0)
+            || HungerWhenWoodScarce is < 0 or > 1 || FragileHealthLossWhenFireScarce < 0
+            || ForestRecoverMargin < 0 || WoodScarceForestAtOrBelow + ForestRecoverMargin >= WoodRichForestAtOrAbove - ForestRecoverMargin)
         {
             throw new ArgumentException(
                 $"神託の連鎖の定義が正しくない: woodScarce={WoodScarceForestAtOrBelow} woodRich={WoodRichForestAtOrAbove} share={BelieverShareAtOrAbove}");
@@ -75,16 +84,18 @@ public static class RippleSimulator
     public static RegionSupply[] Supplies(Residents residents, int regionCount, Func<int, float> forestOf, RippleRules rules)
         => [.. Enumerable.Range(0, regionCount).Select(region => Of(residents, region, forestOf(region), rules).Supply)];
 
+
     /// <summary>1 地域の具合と、具合を動かした教え（木・火それぞれ。無ければ null）。</summary>
+    /// <param name="before">前の年のこの地域の具合。森林量の境の戻りの余裕に使う。無ければ余裕を見ない。</param>
     public static (RegionSupply Supply, (DogmaType, OracleReading)? WoodCause, (DogmaType, OracleReading)? FireCause) Of(
-        Residents residents, int region, float forest, RippleRules rules)
+        Residents residents, int region, float forest, RippleRules rules, RegionSupply? before = null)
     {
         ArgumentNullException.ThrowIfNull(residents);
         ArgumentNullException.ThrowIfNull(rules);
         var people = residents.People.Where(person => person.Region == region).ToList();
         if (people.Count == 0)
         {
-            return (RegionSupply.Normal, null, null);
+            return (RegionSupply.Unsettled, null, null);
         }
 
         // 読みごとに、その読みで物の教えを信じる人の割合が閾値以上のもの。割合の多い順、同じなら読みの順
@@ -100,8 +111,12 @@ public static class RippleSimulator
             .Select(group => group.Key)];
 
         // 木: 森林量で始まりを決め、強い読みで 1 段ずつ動かす
-        var wood = forest <= rules.WoodScarceForestAtOrBelow ? SupplyLevel.Scarce
-            : forest >= rules.WoodRichForestAtOrAbove ? SupplyLevel.Rich
+        //       前の年が乏しい・豊かなら、境に余裕を持たせて、境のあたりで毎年行き来しないようにする
+        var margin = rules.ForestRecoverMargin;
+        var wasScarce = before is { Empty: false, Wood: SupplyLevel.Scarce };
+        var wasRich = before is { Empty: false, Wood: SupplyLevel.Rich };
+        var wood = forest <= rules.WoodScarceForestAtOrBelow + (wasScarce ? margin : 0) ? SupplyLevel.Scarce
+            : forest >= rules.WoodRichForestAtOrAbove - (wasRich ? margin : 0) ? SupplyLevel.Rich
             : SupplyLevel.Normal;
         var woodStrong = Strong(Wood);
         var woodDown = woodStrong.FirstOrDefault(reading => WoodDown.Contains(reading), (OracleReading)(-1));
@@ -146,16 +161,20 @@ public static class RippleSimulator
     }
 
     /// <summary>
-    /// 前の年の具合と比べて、段が変わった物を出来事にする。<paramref name="before"/> が null（セーブを読んだ最初の年など）なら何も出さない。
-    /// 元の段へ戻ったとき（ふつうへ戻ったとき）は、原因を付けない。
+    /// 前の年に求めた具合（<paramref name="before"/>）と比べて、年表に残す出来事を出す。<paramref name="before"/> が null（セーブを読んだ最初の年など）なら何も出さない。
+    /// 残すのは、本当に具合が変わったときだけ: 木が乏しく・豊かになったとき（原因の教えか森林量）と、火が教えで乏しく・豊かになったとき。
+    /// ふつうに戻ったとき、木のせいで火が変わったとき（木の行に含める）、住人のいなかった地域に人が住み始めたときは残さない。
     /// </summary>
+    /// <param name="now">今の年の具合。次の年の <paramref name="before"/> に渡す。</param>
     public static IReadOnlyList<SupplyChange> Changes(
         RegionSupply[]? before, Residents residents, int regionCount, Func<int, float> forestOf, RippleRules rules, out RegionSupply[] now)
     {
         ArgumentNullException.ThrowIfNull(forestOf);
-        var computed = Enumerable.Range(0, regionCount).Select(region => Of(residents, region, forestOf(region), rules)).ToArray();
+        var known = before is not null && before.Length == regionCount;
+        var computed = Enumerable.Range(0, regionCount)
+            .Select(region => Of(residents, region, forestOf(region), rules, known ? before![region] : null)).ToArray();
         now = [.. computed.Select(item => item.Supply)];
-        if (before is null || before.Length != regionCount)
+        if (!known)
         {
             return [];
         }
@@ -163,13 +182,18 @@ public static class RippleSimulator
         for (var region = 0; region < regionCount; region++)
         {
             var (supply, woodCause, fireCause) = computed[region];
-            if (supply.Wood != before[region].Wood)
+            var last = before![region];
+            if (last.Empty || supply.Empty)
             {
-                changes.Add(new SupplyChange(region, Wood, supply.Wood, supply.Wood == SupplyLevel.Normal ? null : woodCause));
+                continue;
             }
-            if (supply.Fire != before[region].Fire)
+            if (supply.Wood != last.Wood && supply.Wood != SupplyLevel.Normal)
             {
-                changes.Add(new SupplyChange(region, Fire, supply.Fire, supply.Fire == SupplyLevel.Normal ? null : fireCause));
+                changes.Add(new SupplyChange(region, Wood, supply.Wood, woodCause));
+            }
+            if (supply.Fire != last.Fire && supply.Fire != SupplyLevel.Normal && fireCause is not null)
+            {
+                changes.Add(new SupplyChange(region, Fire, supply.Fire, fireCause));
             }
         }
         return changes;

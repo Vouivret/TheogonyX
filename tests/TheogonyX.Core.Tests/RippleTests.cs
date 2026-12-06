@@ -1,6 +1,6 @@
 namespace TheogonyX.Core.Tests;
 
-/// <summary>神託の連鎖（木と火）（docs/domain/core-loop.md の受け入れ条件 AC-core-loop-001〜010。plan/feat-oracle-ripple.md）。</summary>
+/// <summary>神託の連鎖（木と火）（docs/domain/core-loop.md の受け入れ条件 AC-core-loop-001〜010・012。plan/feat-oracle-ripple.md）。</summary>
 public class RippleTests
 {
     private const int Seed = 42;
@@ -11,8 +11,8 @@ public class RippleTests
     private const int RegionB = 5;
     private const int Regions = 8;
 
-    // 森林量 30 以下で乏しく 70 以上で豊か、信者の割合 0.3 以上で読みが効く、木が乏しいと空腹 0.5、火が乏しいと弱い人の体力 -12
-    private static readonly RippleRules Rules = new(30f, 70f, 0.3, 0.5, 12);
+    // 森林量 30 以下で乏しく 70 以上で豊か（戻りの余裕 5）、信者の割合 0.3 以上で読みが効く、木が乏しいと空腹 0.5、火が乏しいと弱い人の体力 -12
+    private static readonly RippleRules Rules = new(30f, 70f, 0.3, 0.5, 12, 5f);
 
     private static readonly ResidentName AnyName = new("NAME_PREFIX_ART", "NAME_SUFFIX_ORIUS", "NAME_PREFIX_ILIO", "NAME_SUFFIX_A");
 
@@ -86,33 +86,51 @@ public class RippleTests
         var supplies = RippleSimulator.Supplies(RegionAWith(0), Regions, _ => 10f, Rules);
 
         Assert.Equal(SupplyLevel.Scarce, supplies[RegionA].Wood);
-        Assert.Equal(RegionSupply.Normal, supplies[RegionB]);
+        Assert.Equal(RegionSupply.Unsettled, supplies[RegionB]);
+        Assert.Equal((SupplyLevel.Normal, SupplyLevel.Normal), (supplies[RegionB].Wood, supplies[RegionB].Fire));
     }
 
     [Fact]
     [Trait("TS", "TS-core-loop-005")]
-    public void Changes_前の年と比べる_段が変わった物だけを原因つきで出し前の年が無ければ出さない()
+    public void Changes_前の年と比べる_本当に変わった木と教えで変わった火だけを残す()
     {
-        var residents = RegionAWith(3, TreeClear);
+        var normal = Enumerable.Repeat(RegionSupply.Normal, Regions).ToArray();
 
-        Assert.Empty(RippleSimulator.Changes(null, residents, Regions, _ => 50f, Rules, out var first));
+        // 前の年が無ければ出さない。同じ段なら出さない
+        Assert.Empty(RippleSimulator.Changes(null, RegionAWith(3, TreeClear), Regions, _ => 50f, Rules, out var first));
+        Assert.Empty(RippleSimulator.Changes(first, RegionAWith(3, TreeClear), Regions, _ => 50f, Rules, out _));
 
-        var same = RippleSimulator.Changes(first, residents, Regions, _ => 50f, Rules, out _);
-        Assert.Empty(same);
-
-        var before = Enumerable.Repeat(RegionSupply.Normal, Regions).ToArray();
-        // 木が乏しくなると、燃やす木が無いので火も乏しくなる（原因は教えでなく木）
+        // 木が乏しくなると火も乏しくなるが、火の行は残さない（木の行に含める）
         Assert.Equal(
-            [
-                new SupplyChange(RegionA, "SYM_TREE", SupplyLevel.Scarce, (DogmaType.Destruction, OracleReading.Clear)),
-                new SupplyChange(RegionA, "SYM_FIRE", SupplyLevel.Scarce, null),
-            ],
-            RippleSimulator.Changes(before, residents, Regions, _ => 50f, Rules, out _));
+            [new SupplyChange(RegionA, "SYM_TREE", SupplyLevel.Scarce, (DogmaType.Destruction, OracleReading.Clear))],
+            RippleSimulator.Changes(normal, RegionAWith(3, TreeClear), Regions, _ => 50f, Rules, out _));
 
-        // ふつうに戻ったときは原因を付けない
-        var scarce = Enumerable.Repeat(new RegionSupply(SupplyLevel.Scarce, SupplyLevel.Normal), Regions).ToArray();
-        var back = RippleSimulator.Changes(scarce, RegionAWith(0), Regions, _ => 50f, Rules, out _);
-        Assert.Contains(new SupplyChange(RegionA, "SYM_TREE", SupplyLevel.Normal, null), back);
+        // 火が教えで乏しくなったときは残す
+        Assert.Equal(
+            [new SupplyChange(RegionA, "SYM_FIRE", SupplyLevel.Scarce, (DogmaType.Taboo, OracleReading.Avoid))],
+            RippleSimulator.Changes(normal, RegionAWith(3, FireAvoid), Regions, _ => 50f, Rules, out _));
+
+        // ふつうに戻ったときは残さない
+        var scarce = Enumerable.Repeat(new RegionSupply(SupplyLevel.Scarce, SupplyLevel.Scarce), Regions).ToArray();
+        Assert.Empty(RippleSimulator.Changes(scarce, RegionAWith(0), Regions, _ => 50f, Rules, out _));
+
+        // 住人のいなかった地域に人が住み始めたときは残さない
+        var unsettled = Enumerable.Repeat(RegionSupply.Unsettled, Regions).ToArray();
+        Assert.Empty(RippleSimulator.Changes(unsettled, RegionAWith(0), Regions, _ => 100f, Rules, out _));
+    }
+
+    [Theory]
+    [Trait("TS", "TS-core-loop-013")]
+    [InlineData(SupplyLevel.Scarce, 35f, SupplyLevel.Scarce)] // 乏しかった: 30 + 5 までは乏しいまま
+    [InlineData(SupplyLevel.Scarce, 35.1f, SupplyLevel.Normal)]
+    [InlineData(SupplyLevel.Normal, 35f, SupplyLevel.Normal)] // ふつうだった: 余裕は見ない
+    [InlineData(SupplyLevel.Rich, 65f, SupplyLevel.Rich)] // 豊かだった: 70 − 5 までは豊かなまま
+    [InlineData(SupplyLevel.Rich, 64.9f, SupplyLevel.Normal)]
+    public void Of_前の年の木の具合_森林量の境に戻りの余裕5を持つ(SupplyLevel before, float forest, SupplyLevel wood)
+    {
+        var supply = RippleSimulator.Of(RegionAWith(0), RegionA, forest, Rules, new RegionSupply(before, SupplyLevel.Normal)).Supply;
+
+        Assert.Equal(wood, supply.Wood);
     }
 
     [Fact]
@@ -182,7 +200,7 @@ public class RippleTests
 
     [Fact]
     [Trait("TS", "TS-core-loop-009")]
-    public void AdvanceOneYear_森林量100の星で地域5の2人が火を遠ざける_読み込んだ年は残さず移り住んだ地域の木が豊かになった行だけ残り同じシードなら同じ()
+    public void AdvanceOneYear_森林量100の星で地域5の2人が火を遠ざける_読み込んだ年と住み始めた地域は残さず同じシードなら同じ()
     {
         (IReadOnlyList<HistoryEntry> History, IReadOnlyList<Resident> People) Run()
         {
@@ -202,12 +220,9 @@ public class RippleTests
         var first = Run();
 
         // 地域 5 は読み込んだ年から木が豊か・火が乏しいので、行は残らない。
-        // ほかの 7 地域は、1 年目に住人が移り住み、2 年目に「ふつう → 木が豊か」（森林量のため、教えは無い）の行が残る
-        var supplies = first.History.Where(entry => entry.Type is HistoryEventType.SupplyScarce or HistoryEventType.SupplyNormal or HistoryEventType.SupplyRich).ToList();
-        Assert.Equal(
-            [.. Enumerable.Range(0, Regions).Where(region => region != RegionB)
-                .Select(region => new HistoryEntry(2, HistoryEventType.SupplyRich, "SYM_TREE", Region: region))],
-            supplies);
+        // ほかの 7 地域は 1 年目に住人が移り住むが、住人のいなかった地域が住み始めたときの具合は残さない
+        Assert.DoesNotContain(first.History, entry => entry.Type is HistoryEventType.SupplyScarce or HistoryEventType.SupplyNormal or HistoryEventType.SupplyRich);
+        Assert.Contains(first.People, person => person.Region != RegionB);
         var second = Run();
         Assert.Equal(first.History, second.History);
         Assert.Equal(first.People, second.People);

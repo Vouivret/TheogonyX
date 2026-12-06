@@ -276,7 +276,8 @@
     "woodRichForestAtOrAbove": 70.0,
     "believerShareAtOrAbove": 0.3,
     "hungerWhenWoodScarce": 0.5,
-    "fragileHealthLossWhenFireScarce": 12.0
+    "fragileHealthLossWhenFireScarce": 12.0,
+    "forestRecoverMargin": 5.0
   },
   "needs": {
     "immigrantAge": 20,
