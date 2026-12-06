@@ -1,0 +1,12 @@
+id: resident_21
+file: game/assets/iso/resident_21.png
+style: painted
+footprint: [1, 1]
+height: 1.25
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one stone age boy standing, child villager about ten years old, short brown hair, simple cloth tunic, carrying a small clay water jar in both arms, full body, facing the lower right"
+negative: "beard, adult"
+note: 住人の顔ぶれの候補（少年・茶髪・布・水がめ）。見本は住人 1 の絵。子供なので高さを低くした。値は仮。

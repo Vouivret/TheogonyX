@@ -1,0 +1,12 @@
+id: resident_10
+file: game/assets/iso/resident_10.png
+style: painted
+footprint: [1, 1]
+height: 1.05
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one small stone age boy standing, young child villager, short messy black hair, bare chest and leather loincloth, holding a small fish by the tail, full body, facing the lower right"
+negative: "beard, adult"
+note: 住人の顔ぶれの候補（幼い男の子・黒髪・腰布・魚）。見本は住人 1 の絵。子供なので高さを低くした。値は仮。

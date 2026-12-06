@@ -1,0 +1,12 @@
+id: resident_15
+file: game/assets/iso/resident_15.png
+style: painted
+footprint: [1, 1]
+height: 1.6
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one tall young stone age man standing, full body, long light brown hair tied back, no beard, fur vest and leather loincloth, holding a fishing spear with a fish hanging from it, facing the lower right"
+negative: "woman, female, breasts"
+note: 住人の顔ぶれの候補（若い男・長身・明るい茶の結んだ髪・毛皮の胴着・槍と魚）。見本は住人 1 の絵。高さは住人 1 にそろえた仮の値。

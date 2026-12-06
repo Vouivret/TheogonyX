@@ -1,0 +1,12 @@
+id: resident_29
+file: game/assets/iso/resident_29.png
+style: painted
+footprint: [1, 1]
+height: 1.6
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one stone age father standing, full body, man with short black beard and short hair, brown cloth tunic, holding a swaddled baby in his arms, facing the lower right"
+negative: "woman, female, breasts"
+note: 住人の顔ぶれの候補（父・黒ひげ・布・赤子を抱く）。見本は住人 1 の絵。高さは住人 1 にそろえた仮の値。

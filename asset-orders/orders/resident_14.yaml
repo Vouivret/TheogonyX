@@ -1,0 +1,12 @@
+id: resident_14
+file: game/assets/iso/resident_14.png
+style: painted
+footprint: [1, 1]
+height: 1.6
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one stout plump middle aged stone age man standing, full body, round belly, short reddish brown beard, receding hair, leather apron over a cloth tunic, carrying a large clay pot, facing the lower right"
+negative: "woman, female, breasts"
+note: 住人の顔ぶれの候補（中年の男・太め・赤茶のひげ・革の前掛け・土器）。見本は住人 1 の絵。高さは住人 1 にそろえた仮の値。

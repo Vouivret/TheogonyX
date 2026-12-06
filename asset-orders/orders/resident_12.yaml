@@ -1,0 +1,12 @@
+id: resident_12
+file: game/assets/iso/resident_12.png
+style: painted
+footprint: [1, 1]
+height: 1.6
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one slim stone age man standing, full body, shaved bald head, clean shaven face, simple grey cloth tunic, carrying a bundle of firewood sticks on his back, facing the lower right"
+negative: "woman, female, breasts, beard"
+note: 住人の顔ぶれの候補（大人の男・痩せ・剃った頭・灰色の布・薪束）。見本は住人 1 の絵。高さは住人 1 にそろえた仮の値。

@@ -1,0 +1,12 @@
+id: resident_8
+file: game/assets/iso/resident_8.png
+style: painted
+footprint: [1, 1]
+height: 1.6
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one young stone age woman standing, female villager with a feminine face and no beard, auburn hair tied in a bun, short wrap dress of tan cloth, carrying a clay water jar on her shoulder, full body, facing the lower right"
+negative: "man, male, beard, mustache, muscular chest"
+note: 住人の顔ぶれの候補（若い女・赤茶の髪のまとめ髪・布の巻き服・水がめ）。見本は住人 1 の絵。高さは住人 1 にそろえた仮の値。女の人なので、女性の語と、男・ひげの否定を入れた。

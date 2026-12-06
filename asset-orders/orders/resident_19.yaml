@@ -1,0 +1,12 @@
+id: resident_19
+file: game/assets/iso/resident_19.png
+style: painted
+footprint: [1, 1]
+height: 1.6
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one tall lean stone age man standing, full body, very dark brown skin, short tightly curly black hair, short beard, cloth cape over one shoulder, holding a crude stone age axe: a rough lumpy grey rock tied onto the end of a wooden stick with leather straps, the rock is dull and blunt like a river stone, facing the lower right"
+negative: "woman, female, breasts, metal axe, steel blade, iron, shiny metal, polished blade, battle axe"
+note: 住人の顔ぶれの候補（大人の男・長身・濃い肌・巻き毛・肩掛け・石斧）。見本は住人 1 の絵。高さは住人 1 にそろえた仮の値。 1 回目は斧が金属の刃になり、肌と巻き毛も出なかったので、石の斧の語と金属の否定を足した。 2 回目も金属の斧になったので、石を棒に縛り付けた形で書き直した。

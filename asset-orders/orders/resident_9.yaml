@@ -1,0 +1,12 @@
+id: resident_9
+file: game/assets/iso/resident_9.png
+style: painted
+footprint: [1, 1]
+height: 1.6
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one old stone age woman standing, elderly female villager with a wrinkled feminine face and no beard, long white hair, slightly stooped, wool shawl over a brown dress, holding a small clay pot in both hands, full body, facing the lower right"
+negative: "man, male, beard, mustache, muscular chest"
+note: 住人の顔ぶれの候補（老いた女・白髪・肩掛け・土器）。見本は住人 1 の絵。高さは住人 1 にそろえた仮の値。女の人なので、女性の語と、男・ひげの否定を入れた。

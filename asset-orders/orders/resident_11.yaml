@@ -1,0 +1,12 @@
+id: resident_11
+file: game/assets/iso/resident_11.png
+style: painted
+footprint: [1, 1]
+height: 1.1
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one small stone age girl standing, young female child villager with a cute feminine face, two short braids, short fur dress, holding a small woven basket, full body, facing the lower right"
+negative: "man, male, adult, beard"
+note: 住人の顔ぶれの候補（幼い女の子・おさげ・毛皮・籠）。見本は住人 1 の絵。子供なので高さを低くした。値は仮。 女の子なので、女性の語と、男・大人・ひげの否定を入れた。

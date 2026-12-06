@@ -1,0 +1,12 @@
+id: resident_24
+file: game/assets/iso/resident_24.png
+style: painted
+footprint: [1, 1]
+height: 1.6
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one very old stone age grandmother standing, clearly female elderly villager, wrinkled kind feminine face with no beard, strongly hunched back and bent forward, small and frail, grey hair covered by a cloth headscarf, long dress down to the ankles, leaning on a wooden walking stick, full body, facing the lower right"
+negative: "man, male, beard, mustache, stubble, muscular chest, muscular arms, broad shoulders, masculine jaw"
+note: 住人の顔ぶれの候補（老いた女・腰が曲がる・頭巾・杖）。見本は住人 1 の絵。高さは住人 1 にそろえた仮の値。女の人なので、女性の語と、男・ひげの否定を入れた。 1 回目は男の人に見えたので、女性の体つきと長い服の語、筋肉・肩幅の否定を足した。

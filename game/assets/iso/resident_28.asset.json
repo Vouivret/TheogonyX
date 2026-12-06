@@ -1,0 +1,45 @@
+{
+  "id": "resident_28",
+  "file": "game/assets/iso/resident_28.png",
+  "size": [
+    352,
+    255
+  ],
+  "anchor": [
+    176,
+    167
+  ],
+  "footprint": [
+    1,
+    1
+  ],
+  "height": 0.95,
+  "tile": [
+    352,
+    176
+  ],
+  "heightUnit": 176,
+  "source": {
+    "tool": "ai-game-asset-orchestrator",
+    "model": "qwen-image-edit-2511-lightning",
+    "weights": [
+      "qwen_image_edit_2511_fp8mixed.safetensors",
+      "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "qwen_image_vae.safetensors",
+      "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"
+    ],
+    "backgroundRemoval": "birefnet.safetensors",
+    "prompt": "Picture 1: a drawing used as an art style reference. Copy its painting technique, linework, color palette and level of detail. Draw a new picture whose only subject is: Hand-painted detailed game object for a 2D isometric strategy game, smooth painterly shading, thin dark outline, soft even overhead light, primitive stone age settlement, earthy colors of straw, clay, brown wood and muted green, one very small stone age girl standing, little female child villager with a cute feminine face, short curly brown hair, simple short cloth tunic, holding a tiny clay pot, full body, facing the lower right. Show only this one object, whole and centered, with wide empty margins on every side. Soft even light from directly above. No cast shadow, no shadow on the ground, no dark ellipse under it, no ground, no grass, no base, no text. Plain solid flat magenta (#FF00FF) background.",
+    "negative": "pixel art, photo, 3d render, cast shadow, ground shadow, dark ellipse under object, strong directional light, ground, grass base, text, frame, man, male, adult, beard, cast shadow, drop shadow, ground shadow, contact shadow, shadow under object, ground, grass, terrain, base, pedestal, border, frame, text, watermark, multiple objects, cropped, cut off",
+    "seed": 1209912088,
+    "references": [
+      "game/assets/iso_demo/human/h_resident.png"
+    ],
+    "wholeReference": true,
+    "base": null,
+    "candidateId": "20261206-150908-9bfe-1209912088",
+    "generatedAt": "2026-12-06T15:10:11",
+    "approvedAt": "2026-12-06T15:54:55",
+    "deliveredAt": "2026-12-06T15:54:56"
+  }
+}

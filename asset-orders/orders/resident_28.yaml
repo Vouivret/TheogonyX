@@ -1,0 +1,12 @@
+id: resident_28
+file: game/assets/iso/resident_28.png
+style: painted
+footprint: [1, 1]
+height: 0.95
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one very small stone age girl standing, little female child villager with a cute feminine face, short curly brown hair, simple short cloth tunic, holding a tiny clay pot, full body, facing the lower right"
+negative: "man, male, adult, beard"
+note: 住人の顔ぶれの候補（幼い女の子・小さい・巻き毛・布・小さな土器）。見本は住人 1 の絵。子供なので高さを低くした。値は仮。 女の子なので、女性の語と、男・大人・ひげの否定を入れた。

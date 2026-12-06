@@ -1,0 +1,12 @@
+id: resident_22
+file: game/assets/iso/resident_22.png
+style: painted
+footprint: [1, 1]
+height: 1.6
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one stone age hunter standing, full body, muscular man with black beard and long black hair, deerskin clothes, wooden spear over his shoulder and an animal pelt over his arm, facing the lower right"
+negative: "woman, female, breasts"
+note: 住人の顔ぶれの候補（狩人の男・黒ひげ・鹿皮・槍と毛皮）。見本は住人 1 の絵。高さは住人 1 にそろえた仮の値。

@@ -1,0 +1,12 @@
+id: resident_25
+file: game/assets/iso/resident_25.png
+style: painted
+footprint: [1, 1]
+height: 1.6
+fit: height
+stand: center
+aspect: 0.5
+whole_reference: game/assets/iso_demo/human/h_resident.png
+prompt: "one big strong stone age woman standing, clearly female villager, broad but feminine body with a bust under a long fur dress that reaches below the knees, soft feminine face with no beard, thick dark hair in one long braid, carrying a large woven basket on her back, full body, facing the lower right"
+negative: "man, male, beard, mustache, stubble, muscular chest, muscular arms, broad shoulders, masculine jaw"
+note: 住人の顔ぶれの候補（大人の女・大柄・太い三つ編み・毛皮・背負い籠）。見本は住人 1 の絵。高さは住人 1 にそろえた仮の値。女の人なので、女性の語と、男・ひげの否定を入れた。 1 回目は男の人に見えたので、女性の体つきと長い服の語、筋肉・肩幅の否定を足した。
