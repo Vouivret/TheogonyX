@@ -33,8 +33,23 @@ public sealed class VillageTerrain
     // 建物の中心から、この距離の中は水にしない（建物の足元だけ。川は建物のすぐそばを流れる）
     private const double PadWater = 8;
 
+    // 川を曲げて、川岸を建物の中心からこの距離（m）より離す（足元の平らな所の外）
+    private const double RiverGap = PadRadius + 6;
+
+    // 川を曲げた所と元の流れを、南北にこの長さ（m）でなめらかにつなぐ
+    private const double RiverEase = 45;
+
+    // 川の曲げを求める南北の間隔（m）
+    private const double RiverStep = 2;
+
+    /// <summary>建物が建つ・消えるとき、川の曲げで水が変わりうる、建物の中心から南北の距離（m）。</summary>
+    public const double RiverReach = PadRadius + 8 + (2 * RiverEase) + RiverStep;
+
     // 建物の中心から、この距離の中には草木を生やさない
     private const double PadClear = 15;
+
+    // 川を曲げた後、水ぎわからこの距離（m）より近い草木は出さない
+    private const double PlantWater = 3;
 
     // 水の無い所の、水までの距離
     private const double Dry = 1000;
@@ -53,6 +68,8 @@ public sealed class VillageTerrain
     private readonly double _riverPhase;
     private readonly List<VillagePlant> _plants;
     private List<(double X, double Y, double Level)> _pads = [];
+    private List<(double X, double Y)> _riverAvoid = [];
+    private double[] _riverShift = [];
 
     /// <param name="kind">地域の地面の種類（異常が無ければ、森林量などによらず草地）。</param>
     /// <param name="surroundMeters">村の外に、見た目だけで続ける幅（m）。</param>
@@ -130,7 +147,10 @@ public sealed class VillageTerrain
     {
         ArgumentNullException.ThrowIfNull(centres);
         // 並びをそろえて、足し合わせの順（値の端数）が建てた順に寄らないようにする
-        var next = centres.Distinct().Order().Select(pad => (pad.X, pad.Y, Level: Math.Max(0.8, RawHeight(pad.X, pad.Y)))).ToList();
+        // 川は先に建物をよけて曲げておき、建物の足元の高さは曲げた後の地面から取る
+        _riverAvoid = [.. centres.Distinct().Order()];
+        _riverShift = RiverShifts();
+        var next = _riverAvoid.Select(pad => (pad.X, pad.Y, Level: Math.Max(0.8, RawHeight(pad.X, pad.Y)))).ToList();
         if (next.SequenceEqual(_pads))
         {
             return false;
@@ -138,6 +158,9 @@ public sealed class VillageTerrain
         _pads = next;
         return true;
     }
+
+    /// <summary>建物が建つ・消えるとき、川の曲げで水が変わりうる、建物の中心から東西の距離（m）。川が無ければ 0。</summary>
+    public double RiverSpread => _riverHalfWidth > 0 ? 2 * ((2 * _riverHalfWidth) + RiverGap) : 0;
 
     /// <summary>地面の高さ（m）。水面は 0。</summary>
     public double HeightAt(double x, double y)
@@ -191,8 +214,9 @@ public sealed class VillageTerrain
         return 1 - ((1 - far) * (1 - back));
     }
 
-    /// <summary>いま生えている草木と岩（建物のそばを除く）。</summary>
-    public IEnumerable<VillagePlant> Plants() => _plants.Where(plant => PadDistance(plant.X, plant.Y) >= PadClear);
+    /// <summary>いま生えている草木と岩（建物のそばと、曲げた川の中を除く）。</summary>
+    public IEnumerable<VillagePlant> Plants() =>
+        _plants.Where(plant => PadDistance(plant.X, plant.Y) >= PadClear && (_riverAvoid.Count == 0 || RawWaterEdge(plant.X, plant.Y) >= PlantWater));
 
     /// <summary>格子の乱数をなめらかにつないで重ねた値（0〜1）。星のシードと地域で決まる。</summary>
     public double Fbm(double x, double y, double scale, int salt)
@@ -266,8 +290,7 @@ public sealed class VillageTerrain
         var edge = land >= 0.999 ? Dry : (land - 0.5) * Projection.TileMeters * 1.6;
         if (_riverHalfWidth > 0)
         {
-            var centre = _riverCentre + (38 * Math.Sin((y / 130) + _riverPhase)) + (90 * (Fbm(y, 3, 420, 5) - 0.5));
-            edge = Math.Min(edge, Math.Abs(x - centre) - _riverHalfWidth + (MountainBack(x, y) * 400));
+            edge = Math.Min(edge, Math.Abs(x - RiverCentre(y)) - _riverHalfWidth + (MountainBack(x, y) * 400));
         }
         if (WaterAmount >= 60)
         {
@@ -275,6 +298,80 @@ public sealed class VillageTerrain
             edge = Math.Min(edge, ((threshold - Fbm(x, y, 110, 61)) * 140) + (MountainBack(x, y) * 400));
         }
         return edge;
+    }
+
+    // 建物をよける前の、川の中心の東西の位置（m）
+    private double NaturalRiver(double y) =>
+        _riverCentre + (38 * Math.Sin((y / 130) + _riverPhase)) + (90 * (Fbm(y, 3, 420, 5) - 0.5));
+
+    // 川の中心の東西の位置（m）。建物をよけて曲げた分を足す
+    private double RiverCentre(double y)
+    {
+        var centre = NaturalRiver(y);
+        if (_riverShift.Length == 0)
+        {
+            return centre;
+        }
+        var at = Math.Clamp((y - Extent.From) / RiverStep, 0, _riverShift.Length - 1);
+        var index = Math.Min((int)at, _riverShift.Length - 2);
+        var share = at - index;
+        return centre + _riverShift[index] + ((_riverShift[index + 1] - _riverShift[index]) * share);
+    }
+
+    // 南北の位置ごとに、どの建物の足元にも入らない、元の流れにいちばん近い位置を求め、その位置を南北になめらかにならす。
+    // よける範囲を、ならす幅だけ南北に広げておく（建物の横では、ならす元の位置がすべて同じ空き間に入り、ならしても足元に入らない）。
+    // 返すのは、元の流れからのずれ
+    private double[] RiverShifts()
+    {
+        if (_riverHalfWidth <= 0 || _riverAvoid.Count == 0)
+        {
+            return [];
+        }
+        var (from, to) = Extent;
+        var count = (int)Math.Ceiling((to - from) / RiverStep) + 1;
+        var gap = _riverHalfWidth + RiverGap;
+        var reach = PadRadius + 8 + RiverEase;
+        // 川を建物のどちら側へよけるかは、建物ごとに 1 つに決める（建物の南北の真ん中で、元の流れが建物の東にあれば東）。
+        // 南北の位置ごとに決めると、東西が入れ替わり、ならしたときに足元へ戻るため
+        var sides = _riverAvoid.Distinct().ToDictionary(pad => pad, pad => NaturalRiver(pad.Y) > pad.X);
+        var natural = new double[count];
+        var spot = new double[count];
+        for (var k = 0; k < count; k++)
+        {
+            var y = from + (k * RiverStep);
+            natural[k] = NaturalRiver(y);
+            var blocked = _riverAvoid.Where(pad => Math.Abs(pad.Y - y) < reach)
+                .Select(pad => (From: pad.X - gap, To: pad.X + gap, Near: Math.Abs(pad.Y - y), East: sides[pad])).ToList();
+            spot[k] = FreeSpot(natural[k], blocked);
+        }
+        var ease = (int)Math.Round(RiverEase / RiverStep);
+        var shift = new double[count];
+        for (var k = 0; k < count; k++)
+        {
+            double total = 0, weights = 0;
+            for (var m = Math.Max(0, k - ease); m <= Math.Min(count - 1, k + ease); m++)
+            {
+                var weight = 1 - (Math.Abs(m - k) / (double)(ease + 1));
+                total += spot[m] * weight;
+                weights += weight;
+            }
+            shift[k] = (total / weights) - natural[k];
+        }
+        return shift;
+    }
+
+    // 区間のどれにも入らない、x に近い位置。x が区間に入っていれば、南北でいちばん近い建物のよける向きの側で探す
+    private static double FreeSpot(double x, List<(double From, double To, double Near, bool East)> blocked)
+    {
+        bool Free(double at) => blocked.All(span => at <= span.From || at >= span.To);
+        if (Free(x))
+        {
+            return x;
+        }
+        var east = blocked.Where(span => x > span.From && x < span.To).OrderBy(span => span.Near).ThenBy(span => span.From).First().East;
+        return blocked.SelectMany(span => new[] { span.From, span.To })
+            .Where(at => Free(at) && (east ? at >= x : at <= x))
+            .OrderBy(at => Math.Abs(at - x)).First();
     }
 
     private double RawHeight(double x, double y)

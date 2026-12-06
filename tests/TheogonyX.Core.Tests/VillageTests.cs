@@ -121,4 +121,88 @@ public class VillageTests
         Assert.False(VillageTerrain.IsRegion(world, region));
         Assert.Throws<ArgumentOutOfRangeException>(() => new VillageTerrain(world, region, TileType.Grassland, 1, 25, 300));
     }
+
+    [Fact]
+    [Trait("TS", "TS-camera-views-031")]
+    public void SetPads_川の上の建物_川が建物をよけて曲がり途切れない()
+    {
+        var (terrain, pad) = RiverVillage();
+
+        terrain.SetPads([pad]);
+
+        for (var angle = 0; angle < 360; angle += 30)
+        {
+            var radians = angle * Math.PI / 180;
+            Assert.True(terrain.WaterEdge(pad.X + (20 * Math.Cos(radians)), pad.Y + (20 * Math.Sin(radians))) > 0);
+        }
+        Assert.True(HasWater(terrain, pad.X, pad.Y));
+        Assert.True(HasWater(terrain, pad.X, pad.Y - 150));
+        Assert.True(HasWater(terrain, pad.X, pad.Y + 150));
+    }
+
+    [Fact]
+    [Trait("TS", "TS-camera-views-031")]
+    public void SetPads_川をはさんで60m離れた2軒_川が2軒の間を通り途切れない()
+    {
+        var (terrain, pad) = RiverVillage();
+        (double X, double Y) west = (pad.X - 30, pad.Y);
+        (double X, double Y) east = (pad.X + 30, pad.Y);
+
+        terrain.SetPads([west, east]);
+
+        foreach (var house in new[] { west, east })
+        {
+            for (var angle = 0; angle < 360; angle += 30)
+            {
+                var radians = angle * Math.PI / 180;
+                Assert.True(terrain.WaterEdge(house.X + (20 * Math.Cos(radians)), house.Y + (20 * Math.Sin(radians))) > 0);
+            }
+        }
+        Assert.Contains(Enumerable.Range(-8, 17), dx => terrain.WaterEdge(pad.X + dx, pad.Y) < 0);
+        Assert.True(HasWater(terrain, pad.X, pad.Y - 150));
+        Assert.True(HasWater(terrain, pad.X, pad.Y + 150));
+    }
+
+    // 海の無い地域の水資源を 50（川はあって、池は無い）にした村のうち、村の真ん中の行を川が横切る最初の村と、その川の真ん中
+    private static (VillageTerrain Terrain, (double X, double Y) Pad) RiverVillage()
+    {
+        var world = PlanetGenerator.Generate(PlanetTests.Rules, PlanetTests.World, 2);
+        for (var region = 0; region < world.Grid.Count; region++)
+        {
+            world.Values[region] = world.Values[region] with { WaterAmount = 50f };
+            var terrain = new VillageTerrain(world, region, TileType.Grassland, 7, tileMeters: 25, surroundMeters: 300);
+            var allLand = Enumerable.Range(0, world.RegionSize * world.RegionSize).All(
+                tile => world.IsLandAt(terrain.Projection.OriginColumn + (tile % world.RegionSize), terrain.Projection.OriginRow + (tile / world.RegionSize)));
+            if (allLand && RiverPoint(terrain, 150) is { } pad)
+            {
+                return (terrain, pad);
+            }
+        }
+        throw new InvalidOperationException("川のある村が無い");
+    }
+
+    // 村の中の、ある行で、両側が陸の細い水（川）の真ん中。無ければ null
+    private static (double X, double Y)? RiverPoint(VillageTerrain terrain, double y)
+    {
+        for (var x = -60.0; x < 360; x += 1)
+        {
+            if (terrain.WaterEdge(x, y) < 0 && terrain.WaterEdge(x - 20, y) > 0)
+            {
+                var end = x;
+                while (terrain.WaterEdge(end, y) < 0)
+                {
+                    end += 1;
+                }
+                if (end - x < 20)
+                {
+                    return ((x + end) / 2, y);
+                }
+            }
+        }
+        return null;
+    }
+
+    // 建物の中心の東西 120 m の中に、水がある
+    private static bool HasWater(VillageTerrain terrain, double x, double y) =>
+        Enumerable.Range(-120, 241).Any(dx => terrain.WaterEdge(x + dx, y) < 0);
 }

@@ -138,7 +138,7 @@ public sealed class VillageGround
         {
             for (var j = 0; j < _axis.Length; j++)
             {
-                if (first || moved.Any(pad => Math.Abs(pad.X - _axis[i]) < PadReach && Math.Abs(pad.Y - _axis[j]) < PadReach))
+                if (first || moved.Any(pad => Reaches(pad, _axis[i], _axis[j])))
                 {
                     samples.Add((i, j));
                     var depth = _axis[i] + _axis[j];
@@ -159,6 +159,15 @@ public sealed class VillageGround
             BuildBand(band, plants[band].OrderBy(plant => plant.X + plant.Y).ToList());
         }
         BuildNear();
+    }
+
+    // 建物が変わったとき、作り直す点か。建物の足元のまわりと、建物をよけて曲げた川の前後
+    private bool Reaches((double X, double Y) pad, double x, double y)
+    {
+        var dx = Math.Abs(pad.X - x);
+        var dy = Math.Abs(pad.Y - y);
+        return (dx < PadReach && dy < PadReach)
+            || (dx < _terrain.RiverSpread + CoarseStep && dy < VillageTerrain.RiverReach + CoarseStep);
     }
 
     public bool IsWater(double x, double y) => _terrain.WaterEdge(x, y) <= 0;
