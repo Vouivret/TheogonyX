@@ -11,7 +11,8 @@ namespace TheogonyX.Scenes.Main;
 /// 人と印は、今の地図の絵（<c>Actors</c> の下のノード）の位置・向き・見え方を毎フレーム写し取る（位置は今も見た目だけで、歩き方は変えない）。
 /// この地域の外にいるものは出さない。予言者は木や建物に隠れないよう手前に出す。村全体より寄った段では全住人の行動の印を、どの段でも選んだ住人の欲求の印を、頭の上に出す。
 /// 家は、作り置きの絵（<c>&lt;種類&gt;_NN</c>。無ければ種類の 1 枚）から星のシードと建物の番号で選び、反転・大きさ・色味を揺らして、まわりに小物を置く（<see cref="VillageHouseLook"/>）。
-/// TODO(AI_UNSURE): 建物の幅（小屋・木の家 7 m、れんがの家・建て増し 8 m、工房 8.5 m、祠 6.5 m、廃墟 7 m）、小物の幅（<see cref="PropArt"/>）、座った予言者の高さ 1.2 m、
+/// 予言者と選んだ住人を手前から隠す建物は、半透明にする。
+/// TODO(AI_UNSURE): 半透明の濃さ 0.4 と、半透明になるまでの 0.25 秒、建物の幅（小屋・木の家 7 m、れんがの家・建て増し 8 m、工房 8.5 m、祠 6.5 m、廃墟 7 m）、小物の幅（<see cref="PropArt"/>）、座った予言者の高さ 1.2 m、
 /// 墓と読みの跡の今のドット絵の 1 px を 0.1 m にすること、欲求の印の画面の大きさ、住人のクリックを受ける最小の広さは、AI が写真に合わせて仮に決めた。
 /// </summary>
 public sealed class VillageActors
@@ -29,6 +30,10 @@ public sealed class VillageActors
 
     // 建物の下の辺の中央（今の地図の足元）から、2 × 2 マスの中心までのマス数
     private const float BuildingCentre = 1f;
+
+    // 建物が予言者や選んだ住人を隠すときの不透明さと、半透明になるまでの秒数
+    private const float SeeThrough = 0.4f;
+    private const float SeeSeconds = 0.25f;
 
     // 作り置きの家の絵に付ける番号の上限（2 桁）
     private const int MaxPictures = 99;
@@ -50,7 +55,7 @@ public sealed class VillageActors
     private readonly int _seed;
     private readonly Node _actors;
     private readonly Vector2 _origin;
-    private readonly Dictionary<(bool Ruin, int Id, bool Overbuilt, BuildingType Type), (Sprite2D Sprite, Sprite2D Shadow, float Scale, IsoArt Art, List<Prop> Props)> _buildings = [];
+    private readonly Dictionary<(bool Ruin, int Id, bool Overbuilt, BuildingType Type), Placed> _buildings = [];
 
     // 名前ごとに読んだ絵（まだ納品していない絵は null）と、種類ごとの作り置きの家の絵の名前
     private readonly Dictionary<string, IsoArt?> _pictures = [];
@@ -66,6 +71,7 @@ public sealed class VillageActors
     private readonly Node2D _front;
     private readonly Node2D _icons;
     private Node2D? _needRow;
+    private (Sprite2D Sprite, IsoArt Art)? _prophetBody;
 
     /// <summary>予言者の足元の村の座標。この地域に予言者が映っていなければ null。</summary>
     public (double X, double Y)? ProphetFoot { get; private set; }
@@ -79,6 +85,12 @@ public sealed class VillageActors
     private readonly float _personScale;
     private Vector2 _shadow;
     private float _daylight;
+
+    // 置いた建物。See は半透明の度合い（1 が不透明）
+    private sealed record Placed(Sprite2D Sprite, Sprite2D Shadow, float Scale, IsoArt Art, List<Prop> Props)
+    {
+        public float See { get; set; } = 1f;
+    }
 
     // 家のまわりの小物 1 つ（足元の村の座標を持つ）
     private sealed record Prop(Sprite2D Sprite, Sprite2D Shadow, float Scale, double X, double Y);
@@ -214,7 +226,7 @@ public sealed class VillageActors
             {
                 sprite.Position += new Vector2(0f, -0.01f);
             }
-            _buildings[key] = (sprite, shadow, scale, art, house ? PropsAround(id, x, y) : []);
+            _buildings[key] = new Placed(sprite, shadow, scale, art, house ? PropsAround(id, x, y) : []);
         }
     }
 
@@ -282,7 +294,7 @@ public sealed class VillageActors
     {
         _shadow = shadow;
         _daylight = daylight;
-        foreach (var (sprite, drawn, scale, _, props) in _buildings.Values)
+        foreach (var (sprite, drawn, scale, _, props) in _buildings.Values.Select(placed => (placed.Sprite, placed.Shadow, placed.Scale, placed.Art, placed.Props)))
         {
             Cast(sprite, drawn, scale);
             foreach (var prop in props)
@@ -345,8 +357,9 @@ public sealed class VillageActors
     /// <summary>毎フレーム呼ぶ。今の地図の住人・予言者・墓・読みの跡を写し、頭の上の印を出す。</summary>
     /// <param name="scale">画面の長さ 1 が、HUD の座標でいくつか。</param>
     /// <param name="showTasks">全住人の行動の印を出すか（村全体より寄った段）。</param>
-    public void Process(float scale, int? selected, bool showTasks)
+    public void Process(float scale, int? selected, bool showTasks, float delta)
     {
+        _prophetBody = null;
         _seen.Clear();
         _residents.Clear();
         _tasks.Clear();
@@ -362,7 +375,39 @@ public sealed class VillageActors
                 _people.Remove(id);
             }
         }
+        FadeBuildings(selected, delta);
         ShowBadges(scale, selected, showTasks);
+    }
+
+    // 予言者と選んだ住人を手前から隠す建物は、半透明にする（吹き出しは予言者に付く）
+    private void FadeBuildings(int? selected, float delta)
+    {
+        var targets = new List<Rect2>();
+        if (_prophetBody is { } body)
+        {
+            targets.Add(RectOf(body.Sprite, body.Art));
+        }
+        var footY = new List<float>();
+        if (_prophetBody is { } prophet)
+        {
+            footY.Add(prophet.Sprite.Position.Y);
+        }
+        if (selected is { } id && _residents.TryGetValue(id, out var resident))
+        {
+            targets.Add(RectOf(resident.Sprite, resident.Art));
+            footY.Add(resident.Sprite.Position.Y);
+        }
+        foreach (var building in _buildings.Values)
+        {
+            var rect = RectOf(building.Sprite, building.Art);
+            var covers = false;
+            for (var index = 0; index < targets.Count && !covers; index++)
+            {
+                covers = building.Sprite.Position.Y > footY[index] && rect.Intersects(targets[index]);
+            }
+            building.See = Mathf.MoveToward(building.See, covers ? SeeThrough : 1f, delta / SeeSeconds);
+            building.Sprite.Modulate = building.Sprite.Modulate with { A = building.See };
+        }
     }
 
     // 頭の上の印を、画面で決まった大きさの札にする。行動の印は頭のすぐ上、選んだ住人の欲求の印（今の地図の印の列）はその上に横に並べる
@@ -507,6 +552,10 @@ public sealed class VillageActors
         if (name == "Prophet")
         {
             ProphetFoot = (x, y);
+            if (hand.Art is { } body)
+            {
+                _prophetBody = (sprite, body);
+            }
         }
         if (hand.Art is not null && isResident)
         {
