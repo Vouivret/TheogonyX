@@ -609,7 +609,30 @@ public sealed class TimeControl
                                     history?.Add(new HistoryEntry(
                                         mark.BuiltYear, HistoryEventType.MarkBuilt, mark.SymbolId, mark.Type, Reading: mark.Reading, Region: mark.Region));
                                 }
-                                MarkSimulator.ApplyEffects(civilization.Marks, World.Year, marks.Rules, World, _worldRules);
+                                if (_planet is not null)
+                                {
+                                    // 新しい星では、印の建つ地域にだけ効かせる。World と _mirror には平均の変化を同じだけ足し、
+                                    // まだ全地域へ配っていない World の変化（同じ年のカオス度の加算など）は残す
+                                    var before = _planet.Average();
+                                    MarkSimulator.ApplyEffects(civilization.Marks, World.Year, marks.Rules, _planet.Values, _worldRules);
+                                    var after = _planet.Average();
+                                    _tiles = null;
+                                    World.ForestAmount += after.ForestAmount - before.ForestAmount;
+                                    World.WaterAmount += after.WaterAmount - before.WaterAmount;
+                                    World.Temperature += after.Temperature - before.Temperature;
+                                    World.ChaosLevel += after.ChaosLevel - before.ChaosLevel;
+                                    World.HarmonyLevel += after.HarmonyLevel - before.HarmonyLevel;
+                                    _mirror = new EnvironmentValues(
+                                        _mirror.ForestAmount + after.ForestAmount - before.ForestAmount,
+                                        _mirror.WaterAmount + after.WaterAmount - before.WaterAmount,
+                                        _mirror.Temperature + after.Temperature - before.Temperature,
+                                        _mirror.ChaosLevel + after.ChaosLevel - before.ChaosLevel,
+                                        _mirror.HarmonyLevel + after.HarmonyLevel - before.HarmonyLevel);
+                                }
+                                else
+                                {
+                                    MarkSimulator.ApplyEffects(civilization.Marks, World.Year, marks.Rules, World, _worldRules);
+                                }
                             }
                         }
                         if (_journey is not null && Prophet is not null)

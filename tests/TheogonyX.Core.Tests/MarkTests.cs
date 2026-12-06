@@ -174,6 +174,34 @@ public class MarkTests
     }
 
     [Fact]
+    [Trait("TS", "TS-script-decipher-042")]
+    public void ApplyEffects_新しい星では印の建つ地域の値にだけ足し_ほかの地域は変えない()
+    {
+        Mark Tended(OracleReading reading, string symbolId, int region, int tendedYear = Year) =>
+            new(reading, symbolId, region, 0, 0, 50, tendedYear);
+        var marks = new[]
+        {
+            Tended(OracleReading.Clear, "SYM_TREE", 0), // 地域 0 の森林量 -0.5
+            Tended(OracleReading.Arm, "SYM_TREE", 0), // 地域 0 の森林量 -0.3
+            Tended(OracleReading.Revere, "SYM_FIRE", 2), // 地域 2 の調和度 +0.3
+            Tended(OracleReading.Clear, "SYM_TREE", 1, Year - 1), // 修繕されていない（効かない）
+        };
+        var regions = new[]
+        {
+            new EnvironmentValues(50f, 50f, 15f, 10f, 50f),
+            new EnvironmentValues(50f, 50f, 15f, 10f, 50f),
+            new EnvironmentValues(50f, 50f, 15f, 10f, 99.8f),
+        };
+
+        MarkSimulator.ApplyEffects(marks, Year, Rules, regions, TestRules.World);
+
+        Assert.Equal(49.2f, regions[0].ForestAmount, 4);
+        Assert.Equal(new EnvironmentValues(50f, 50f, 15f, 10f, 50f), regions[1]);
+        Assert.Equal(100f, regions[2].HarmonyLevel); // 99.8 + 0.3 は上限 100 に収まる
+        Assert.Equal(50f, regions[2].ForestAmount);
+    }
+
+    [Fact]
     [Trait("TS", "TS-script-decipher-041")]
     public void ClosedRegions_前の年の終わりまでに修繕された柵の地域だけを返し_祭壇や古い柵の地域は含まない()
     {

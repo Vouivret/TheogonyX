@@ -168,16 +168,7 @@ public static class MarkSimulator
         var sum = default(EnvironmentValues);
         foreach (var mark in marks.Where(mark => mark.TendedYear == year))
         {
-            foreach (var effect in rules.TypeOf(mark.Reading)?.Effects ?? [])
-            {
-                if (effect.SymbolId is null || effect.SymbolId == mark.SymbolId)
-                {
-                    var add = effect.PerYear;
-                    sum = new EnvironmentValues(
-                        sum.ForestAmount + add.ForestAmount, sum.WaterAmount + add.WaterAmount, sum.Temperature + add.Temperature,
-                        sum.ChaosLevel + add.ChaosLevel, sum.HarmonyLevel + add.HarmonyLevel);
-                }
-            }
+            sum = Add(sum, EffectOf(mark, rules));
         }
         if (sum == default)
         {
@@ -190,6 +181,52 @@ public static class MarkSimulator
         world.ChaosLevel = Math.Clamp(world.ChaosLevel + sum.ChaosLevel, min.ChaosLevel, max.ChaosLevel);
         world.HarmonyLevel = Math.Clamp(world.HarmonyLevel + sum.HarmonyLevel, min.HarmonyLevel, max.HarmonyLevel);
     }
+
+    /// <summary>
+    /// 新しい星で、その年に修繕された印の効き目を、印の建つ地域の値にだけ足す（範囲に収める）。<see cref="AdvanceYear"/> の後に呼ぶ。
+    /// ほかの地域へは、環境の計算の「隣の平均へ近づける」で広がる（2026-12-06 に人間が決めた。docs/domain/script-decipher.md の 9）。
+    /// </summary>
+    public static void ApplyEffects(IReadOnlyList<Mark> marks, int year, MarkRules rules, EnvironmentValues[] regions, WorldRules worldRules)
+    {
+        ArgumentNullException.ThrowIfNull(marks);
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(regions);
+        ArgumentNullException.ThrowIfNull(worldRules);
+        var (min, max) = (worldRules.Min, worldRules.Max);
+        foreach (var mark in marks.Where(mark => mark.TendedYear == year && mark.Region >= 0 && mark.Region < regions.Length))
+        {
+            var sum = EffectOf(mark, rules);
+            if (sum == default)
+            {
+                continue;
+            }
+            var v = regions[mark.Region];
+            regions[mark.Region] = new EnvironmentValues(
+                Math.Clamp(v.ForestAmount + sum.ForestAmount, min.ForestAmount, max.ForestAmount),
+                Math.Clamp(v.WaterAmount + sum.WaterAmount, min.WaterAmount, max.WaterAmount),
+                Math.Clamp(v.Temperature + sum.Temperature, min.Temperature, max.Temperature),
+                Math.Clamp(v.ChaosLevel + sum.ChaosLevel, min.ChaosLevel, max.ChaosLevel),
+                Math.Clamp(v.HarmonyLevel + sum.HarmonyLevel, min.HarmonyLevel, max.HarmonyLevel));
+        }
+    }
+
+    // 印 1 つの 1 年分の効き目（記号の合う効き目の合計）
+    private static EnvironmentValues EffectOf(Mark mark, MarkRules rules)
+    {
+        var sum = default(EnvironmentValues);
+        foreach (var effect in rules.TypeOf(mark.Reading)?.Effects ?? [])
+        {
+            if (effect.SymbolId is null || effect.SymbolId == mark.SymbolId)
+            {
+                sum = Add(sum, effect.PerYear);
+            }
+        }
+        return sum;
+    }
+
+    private static EnvironmentValues Add(EnvironmentValues a, EnvironmentValues b) => new(
+        a.ForestAmount + b.ForestAmount, a.WaterAmount + b.WaterAmount, a.Temperature + b.Temperature,
+        a.ChaosLevel + b.ChaosLevel, a.HarmonyLevel + b.HarmonyLevel);
 
     // 印を置くマス。ほかの印か、建物・廃墟の 2 × 2 マスと重なれば、同じ列で下の行へずらす（一周しても空かなければ重ねる）。
     // 印を建てた後に建物が上に建つことはある（建物は印を避けない）
