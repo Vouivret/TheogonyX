@@ -2,9 +2,9 @@ id: house_brick_04
 file: game/assets/iso/house_brick_04.png
 style: painted_town
 footprint: [2, 2]
-height: 2.3
+height: 1.2
 fit: footprint
 prompt: "a brick and stone house with a mossy slate roof, a lean-to woodshed on the side"
 negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
-candidates: 2
-note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目。高さは仮。
+candidates: 3
+note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目は高さの確認に落ちたので、形に合わせて高さを直し、候補 3 件で作り直す（2026-12-06）。高さは仮。

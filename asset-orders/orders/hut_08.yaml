@@ -2,9 +2,9 @@ id: hut_08
 file: game/assets/iso/hut_08.png
 style: painted
 footprint: [2, 2]
-height: 2.1
+height: 0.6
 fit: footprint
 prompt: "a pair of joined round huts with conical thatched roofs, one larger and one smaller, clay walls"
 negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
-candidates: 2
-note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目。高さは仮。
+candidates: 3
+note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目は高さの確認に落ちたので、形に合わせて高さを直し、候補 3 件で作り直す（2026-12-06）。高さは仮。

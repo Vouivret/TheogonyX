@@ -2,9 +2,9 @@ id: house_timber_03
 file: game/assets/iso/house_timber_03.png
 style: painted_town
 footprint: [2, 2]
-height: 2.3
+height: 1.1
 fit: footprint
 prompt: "a long low timber farmhouse with ochre plaster walls, a reed thatched roof and a small side shed"
 negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
-candidates: 2
-note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目。高さは仮。
+candidates: 3
+note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目は高さの確認に落ちたので、形に合わせて高さを直し、候補 3 件で作り直す（2026-12-06）。高さは仮。
