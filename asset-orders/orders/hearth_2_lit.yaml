@@ -1,0 +1,11 @@
+id: hearth_2_lit
+file: game/assets/iso/hearth_2_lit.png
+style: painted
+footprint: [1, 1]
+height: 1.4
+fit: height
+stand: center
+prompt: "an iron age brazier, a wide wrought iron fire bowl on three legs with a bright bonfire of logs blazing in the bowl"
+negative: "people, villagers, house, hut, trees, ground plate, dirt base, stone base platform, soil block, square tile under the object, smoke cloud filling the frame"
+candidates: 3
+note: 集いの火（plan/feat-oracle-ripple.md）。高さは仮。

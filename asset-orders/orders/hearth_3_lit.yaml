@@ -1,0 +1,11 @@
+id: hearth_3_lit
+file: game/assets/iso/hearth_3_lit.png
+style: painted
+footprint: [1, 1]
+height: 2.0
+fit: height
+stand: center
+prompt: "a large medieval festival fire stand for a village square, a tall square wrought iron fire cage on four long legs, filled with stacked logs, a big roaring fire with tall flames"
+negative: "people, villagers, house, hut, trees, ground plate, dirt base, stone base platform, soil block, square tile under the object, smoke cloud filling the frame"
+candidates: 3
+note: 集いの火（plan/feat-oracle-ripple.md）。高さは仮。

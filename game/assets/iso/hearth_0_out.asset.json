@@ -1,0 +1,46 @@
+{
+  "id": "hearth_0_out",
+  "file": "game/assets/iso/hearth_0_out.png",
+  "size": [
+    352,
+    194
+  ],
+  "anchor": [
+    176,
+    106
+  ],
+  "footprint": [
+    1,
+    1
+  ],
+  "height": 0.6,
+  "tile": [
+    352,
+    176
+  ],
+  "heightUnit": 176,
+  "source": {
+    "tool": "ai-game-asset-orchestrator",
+    "model": "qwen-image-edit-2511-lightning",
+    "weights": [
+      "qwen_image_edit_2511_fp8mixed.safetensors",
+      "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "qwen_image_vae.safetensors",
+      "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"
+    ],
+    "backgroundRemoval": "birefnet.safetensors",
+    "prompt": "Redraw the object in Picture 1. Keep exactly the same shape, silhouette, size, proportions, camera angle and position as Picture 1. Picture 2 and Picture 3: sample sheets of painted texture swatches showing the art style to keep. Change only this: Hand-painted detailed game object for a 2D isometric strategy game, smooth painterly shading, thin dark outline, soft even overhead light, ancient to medieval village, earthy natural colors, put the fire completely out: remove every flame, fire and glow, leave only black charcoal and grey ash, everything cold and dark; keep the same ring of rough rocks, blackened stones. Show only this one object, whole and centered, with wide empty margins on every side. Soft even light from directly above. No cast shadow, no shadow on the ground, no dark ellipse under it, no ground, no grass, no base, no text. Plain solid flat magenta (#FF00FF) background.",
+    "negative": "pixel art, photo, 3d render, cast shadow, ground shadow, dark ellipse under object, strong directional light, ground, grass base, text, frame, people, villagers, house, hut, trees, flames, fire, glowing embers, smoke, ground plate, dirt base, stone base platform, soil block, square tile under the object, cast shadow, drop shadow, ground shadow, contact shadow, shadow under object, ground, grass, terrain, base, pedestal, border, frame, text, watermark, multiple objects, cropped, cut off",
+    "seed": 2906206739,
+    "references": [
+      "game/assets/iso_demo/human/h_hut.png",
+      "game/assets/iso_demo/human/h_tree.png"
+    ],
+    "wholeReference": false,
+    "base": "hearth_0_lit",
+    "candidateId": "20261207-014035-2a90-2906206739",
+    "generatedAt": "2026-12-07T01:42:22",
+    "approvedAt": "2026-12-07T01:57:39",
+    "deliveredAt": "2026-12-07T01:59:50"
+  }
+}
