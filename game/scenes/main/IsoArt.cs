@@ -14,6 +14,10 @@ public sealed record IsoArt(Texture2D Texture, Vector2 Anchor, float MapPerPixel
 {
     private const string Folder = "res://assets/iso/";
 
+    /// <summary>絵と基準点の JSON がそろっているか。まだ納品していない絵を飛ばすために使う。</summary>
+    public static bool Exists(string name) =>
+        Godot.FileAccess.FileExists($"{Folder}{name}.asset.json") && ResourceLoader.Exists($"{Folder}{name}.png");
+
     /// <exception cref="InvalidOperationException">絵か、基準点の JSON が読めない。</exception>
     public static IsoArt Load(string name)
     {

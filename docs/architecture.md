@@ -60,6 +60,7 @@ sequenceDiagram
 | 斜め見下ろしの地図の投影 | `src/TheogonyX.Core/IsoProjection.cs` | マスの位置と高さ → 画面の点、画面の点 → マス（手前を優先し、東西は輪）。斜め見下ろしの地図に置くもの（地形・建物・人・クリック）は、すべてこれを通す。地形のメッシュとシェーダーは、同じ式で頂点を作る |
 | 村の地図の座標と地形 | `src/TheogonyX.Core/VillageProjection.cs`・`VillageTerrain.cs` | 本物の縮尺の村の地図の、マス ↔ 村の座標（m）↔ 画面の点と、シードから作る見た目だけの地形・水・草木。描画は `game/scenes/main/VillageView.cs`（地面は `VillageGround`、建物と人は `VillageActors`。入力は `CameraView` が受ける） |
 | 窓の解像度の地図の配信 | `game/scenes/main/MapStream.cs` | 斜め見下ろしの地図と村の地図の真ん中の 16:9 を、スマホへ配る大きさに縮める |
+| 村の地図の家のばらつき | `src/TheogonyX.Core/VillageHouseLook.cs` | 星のシードと建物の番号から、家の絵の番号・反転・大きさ・色味と、まわりの小物の種類と位置を決める（見た目だけ） |
 | 村の印 | `src/TheogonyX.Core/VillageMarks.cs` | 地域の地図に出す、地域ごとの村の印（家の数と位置）を、建物と廃墟から求める |
 | 斜め見下ろしの地図の村の印・予言者の印・墓などの層 | `game/scenes/main/IsoActorView.cs` | 地域の地図に村の印と予言者の印を置き、今の地図の墓・焚き火・読みの跡を写して置く（位置は `IsoProjection`、高さは `IsoTerrain`、光と影は `IsoSun`）。碑のクリックと、吹き出しの位置（`HudLayout.Iso`。村の地図では `VillageView`）も受け持つ |
 | 斜め見下ろしの地図の手描きふうの絵 | `game/scenes/main/IsoArt.cs` | `assets/iso/<名前>.png` と `.asset.json`（足元の基準点とマスの大きさ）を読む。建物・住人・予言者は `IsoActorView` が、木・岩・切り株・氷の塊は `IsoPropArt` の 1 枚にまとめた絵が使う |

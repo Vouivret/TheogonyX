@@ -10,7 +10,8 @@ namespace TheogonyX.Scenes.Main;
 /// 村の地図の建物・廃墟・住人・予言者（CPU の神の予言者も）・墓・読みの跡。建物は文明の値のマスの位置に、本物の大きさで置き、建った・崩れた物だけを足し引きする。
 /// 人と印は、今の地図の絵（<c>Actors</c> の下のノード）の位置・向き・見え方を毎フレーム写し取る（位置は今も見た目だけで、歩き方は変えない）。
 /// この地域の外にいるものは出さない。予言者は木や建物に隠れないよう手前に出す。暮らしの段では全住人の行動の印を、どの段でも選んだ住人の欲求の印を、頭の上に出す。
-/// TODO(AI_UNSURE): 建物の幅（小屋 6〜8 m、木の家 7 m、れんがの家・建て増し 8 m、工房 8.5 m、祠 6.5 m、廃墟 7 m）、座った予言者の高さ 1.2 m、
+/// 家は、作り置きの絵（<c>&lt;種類&gt;_NN</c>。無ければ種類の 1 枚）から星のシードと建物の番号で選び、反転・大きさ・色味を揺らして、まわりに小物を置く（<see cref="VillageHouseLook"/>）。
+/// TODO(AI_UNSURE): 建物の幅（小屋・木の家 7 m、れんがの家・建て増し 8 m、工房 8.5 m、祠 6.5 m、廃墟 7 m）、小物の幅（<see cref="PropArt"/>）、座った予言者の高さ 1.2 m、
 /// 墓と読みの跡の今のドット絵の 1 px を 0.1 m にすること、欲求の印の画面の大きさ、住人のクリックを受ける最小の広さは、AI が写真に合わせて仮に決めた。
 /// </summary>
 public sealed class VillageActors
@@ -29,13 +30,31 @@ public sealed class VillageActors
     // 建物の下の辺の中央（今の地図の足元）から、2 × 2 マスの中心までのマス数
     private const float BuildingCentre = 1f;
 
+    // 作り置きの家の絵に付ける番号の上限（2 桁）
+    private const int MaxPictures = 99;
+
+    // 小物の絵の名前と、本物の幅（m）
+    private static readonly Dictionary<VillageProp, (string Name, float Metres)> PropArt = new()
+    {
+        [VillageProp.Fence] = ("prop_fence", 3.5f),
+        [VillageProp.Firewood] = ("prop_firewood", 2f),
+        [VillageProp.Pots] = ("prop_pots", 1.4f),
+        [VillageProp.Haystack] = ("prop_haystack", 2.6f),
+        [VillageProp.HideRack] = ("prop_hide_rack", 2.4f),
+    };
+
     private readonly TimeControl _timeControl;
     private readonly VillageGround _ground;
     private readonly VillageProjection _projection;
     private readonly int _region;
+    private readonly int _seed;
     private readonly Node _actors;
     private readonly Vector2 _origin;
-    private readonly Dictionary<(bool Ruin, int Id, bool Overbuilt, BuildingType Type), (Sprite2D Sprite, Sprite2D Shadow, float Scale, IsoArt Art)> _buildings = [];
+    private readonly Dictionary<(bool Ruin, int Id, bool Overbuilt, BuildingType Type), (Sprite2D Sprite, Sprite2D Shadow, float Scale, IsoArt Art, List<Prop> Props)> _buildings = [];
+
+    // 名前ごとに読んだ絵（まだ納品していない絵は null）と、種類ごとの作り置きの家の絵の名前
+    private readonly Dictionary<string, IsoArt?> _pictures = [];
+    private readonly Dictionary<string, List<string>> _variants = [];
     private readonly Dictionary<ulong, (Sprite2D Sprite, Sprite2D Shadow)> _people = [];
 
     // 今映っている住人の、絵と、足元の村の座標
@@ -56,8 +75,13 @@ public sealed class VillageActors
     private Vector2 _shadow;
     private float _daylight;
 
-    public VillageActors(Node owner, TimeControl timeControl, VillageGround ground, VillageProjection projection, int region)
+    // 家のまわりの小物 1 つ（足元の村の座標を持つ）
+    private sealed record Prop(Sprite2D Sprite, Sprite2D Shadow, float Scale, double X, double Y);
+
+    /// <param name="seed">星のシード。家の見た目を決める。</param>
+    public VillageActors(Node owner, TimeControl timeControl, VillageGround ground, VillageProjection projection, int region, int seed)
     {
+        _seed = seed;
         _timeControl = timeControl;
         _ground = ground;
         _projection = projection;
@@ -131,6 +155,11 @@ public sealed class VillageActors
         {
             _buildings[key].Sprite.QueueFree();
             _buildings[key].Shadow.QueueFree();
+            foreach (var prop in _buildings[key].Props)
+            {
+                prop.Sprite.QueueFree();
+                prop.Shadow.QueueFree();
+            }
             _buildings.Remove(key);
         }
         foreach (var (key, (column, row)) in wanted)
@@ -142,29 +171,101 @@ public sealed class VillageActors
                 old.Sprite.Position = _ground.Foot(x, y);
                 VillageGround.CastShadow(old.Shadow, _shadow, old.Scale, ShadowAlpha());
                 old.Shadow.Position = old.Sprite.Position;
+                foreach (var prop in old.Props)
+                {
+                    prop.Sprite.Position = _ground.Foot(prop.X, prop.Y);
+                    Cast(prop.Sprite, prop.Shadow, prop.Scale);
+                }
                 continue;
             }
+            var house = !key.Ruin && key.Type.IsHouse();
             var id = key.Ruin ? -1 - key.Id : key.Id;
-            var look = BuildingLook.For(id);
-            var (art, scale) = key switch
+            IsoArt art;
+            float scale;
+            bool flipped;
+            Color tint;
+            if (house)
             {
-                { Ruin: true } => ArtOf("ruin", 7f),
-                { Overbuilt: true } => ArtOf("house_overbuild", 8f),
-                _ => ArtOf(key.Type, id),
-            };
+                var look = VillageHouseLook.For(_seed, id);
+                (art, scale) = key.Overbuilt ? ArtOf("house_overbuild", 8f) : HouseOf(key.Type, id);
+                scale *= look.Size;
+                (flipped, tint) = (look.FlipH, new Color(look.Red, look.Green, look.Blue));
+            }
+            else
+            {
+                var look = BuildingLook.For(id);
+                (art, scale) = key.Ruin ? ArtOf("ruin", 7f) : ArtOf(key.Type, id);
+                (flipped, tint) = (look.FlipH, new Color(look.Red, look.Green, look.Blue));
+            }
             // 同じ点に建つ廃墟は、上の建物より先に足して後ろにする（Y ソートで同じ高さなら木の順）
             var (sprite, shadow) = NewPicture(key.Ruin ? "VillageRuin" : "VillageBuilding", scale);
-            ShowArt(sprite, art, look.FlipH);
-            ShowArt(shadow, art, look.FlipH);
-            sprite.Modulate = new Color(look.Red, look.Green, look.Blue);
-            sprite.Position = shadow.Position = _ground.Foot(x, y);
-            VillageGround.CastShadow(shadow, _shadow, scale, ShadowAlpha());
+            ShowArt(sprite, art, flipped);
+            ShowArt(shadow, art, flipped);
+            sprite.Modulate = tint;
+            sprite.Position = _ground.Foot(x, y);
+            Cast(sprite, shadow, scale);
             if (key.Ruin)
             {
                 sprite.Position += new Vector2(0f, -0.01f);
             }
-            _buildings[key] = (sprite, shadow, scale, art);
+            _buildings[key] = (sprite, shadow, scale, art, house ? PropsAround(id, x, y) : []);
         }
+    }
+
+    // 作り置きの家の絵があれば、その中の 1 枚を種類の幅に合わせる。無ければ種類の 1 枚
+    private (IsoArt Art, float Scale) HouseOf(BuildingType type, int id)
+    {
+        var (name, metres) = type switch
+        {
+            BuildingType.HouseHut => ("hut", 7f),
+            BuildingType.HouseTimber => ("house_timber", 7f),
+            _ => ("house_brick", 8f),
+        };
+        if (!_variants.TryGetValue(name, out var names))
+        {
+            // 承認されなかった番号は抜けるので、続き番号とは限らない
+            _variants[name] = names = [.. Enumerable.Range(1, MaxPictures).Select(number => $"{name}_{number:00}").Where(IsoArt.Exists)];
+        }
+        var art = Picture(names.Count == 0 ? name : names[VillageHouseLook.PictureOf(_seed, id, names.Count)])
+            ?? throw new InvalidOperationException($"家の絵が無い: {name}");
+        return (art, metres / art.Used.Size.X);
+    }
+
+    // 家のまわりの小物。水の上と、まだ納品していない絵の小物は置かない
+    private List<Prop> PropsAround(int id, double x, double y)
+    {
+        var props = new List<Prop>();
+        foreach (var place in VillageHouseLook.PropsOf(_seed, id))
+        {
+            var (name, metres) = PropArt[place.Kind];
+            if (_ground.IsWater(x + place.X, y + place.Y) || Picture(name) is not { } art)
+            {
+                continue;
+            }
+            var scale = metres / art.Used.Size.X;
+            var (sprite, shadow) = NewPicture("VillageProp", scale);
+            ShowArt(sprite, art, place.FlipH);
+            ShowArt(shadow, art, place.FlipH);
+            sprite.Position = _ground.Foot(x + place.X, y + place.Y);
+            Cast(sprite, shadow, scale);
+            props.Add(new Prop(sprite, shadow, scale, x + place.X, y + place.Y));
+        }
+        return props;
+    }
+
+    private IsoArt? Picture(string name)
+    {
+        if (!_pictures.TryGetValue(name, out var art))
+        {
+            _pictures[name] = art = IsoArt.Exists(name) ? IsoArt.Load(name) : null;
+        }
+        return art;
+    }
+
+    private void Cast(Sprite2D sprite, Sprite2D shadow, float scale)
+    {
+        shadow.Position = sprite.Position;
+        VillageGround.CastShadow(shadow, _shadow, scale, ShadowAlpha());
     }
 
     /// <summary>太陽の影の向きと濃さ。建物の影をすぐ直し、人と印の影は次の <see cref="Process"/> で直す。</summary>
@@ -172,10 +273,13 @@ public sealed class VillageActors
     {
         _shadow = shadow;
         _daylight = daylight;
-        foreach (var (sprite, drawn, scale, _) in _buildings.Values)
+        foreach (var (sprite, drawn, scale, _, props) in _buildings.Values)
         {
-            drawn.Position = sprite.Position;
-            VillageGround.CastShadow(drawn, shadow, scale, ShadowAlpha());
+            Cast(sprite, drawn, scale);
+            foreach (var prop in props)
+            {
+                Cast(prop.Sprite, prop.Shadow, prop.Scale);
+            }
         }
     }
 

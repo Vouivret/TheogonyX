@@ -161,6 +161,8 @@ public sealed class VillageGround
         BuildNear();
     }
 
+    public bool IsWater(double x, double y) => _terrain.WaterEdge(x, y) <= 0;
+
     /// <summary>格子の点の高さを、まわりとつないで読む（人の足元に毎フレーム使う）。</summary>
     public float HeightAt(double x, double y)
     {
