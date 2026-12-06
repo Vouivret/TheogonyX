@@ -16,6 +16,7 @@
 | TS-oracle-prayer-005 | AC-oracle-pair-041 | 同じシード・同じ手札で同じ祈りの記号になる（決定性） | 受け入れ条件のとおり | 受け入れ条件のとおり | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/OraclePrayerTests.cs` |
 | TS-oracle-prayer-006 | AC-oracle-pair-042 | 次の祈りの年がセーブ（字の状態）で戻り、負の年は拒む | 受け入れ条件のとおり | 受け入れ条件のとおり | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/OraclePrayerTests.cs` |
 | TS-oracle-prayer-007 | AC-oracle-pair-043 | 祈りの文の応答の検証と頼みの組み立て | 受け入れ条件のとおり | 受け入れ条件のとおり | 受け入れ条件のとおり | 廃止 | — |
+| TS-oracle-prayer-010 | AC-oracle-pair-046 | 見守る家族の困りごとの記号が、手札にあれば祈りの先頭に混ざり、無ければ混ざらない | 受け入れ条件のとおり | 依頼で祈る | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/WatchedFamilyTests.cs` |
 | TS-oracle-prayer-009 | AC-oracle-pair-045 | 引用符が「」」に崩れた応答（小さな LLM がよく出す）から、文字列の項目を拾って読める（`AiText`） | 受け入れ条件のとおり | 応答を読む | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/OraclePrayerTests.cs` |
 | TS-oracle-prayer-008 | （仕様書の「祈りの言葉と語彙の見せ方」） | 依頼の吹き出しに祈りの文が出て、日々の祈りが予言者の吹き出しに出る。方言帳に知っている言葉が並ぶ | Godot 4.7.2 と Ollama が動く | 下の手順 | 下の手順のとおり | 廃止 | — |
 

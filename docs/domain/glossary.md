@@ -139,6 +139,7 @@
 | つがい | `Resident.PartnerId` | 同じ地域で組んだ 2 人の住人。子供をもうけ、死ぬまで続く | Partner | 夫婦、カップル |
 | 子供 | | 大人の年齢（16 歳）より若い住人。タスクを選ばず、つがいにならない | Child | |
 | 家名 | `ResidentName.LineagePrefix`・`LineageSuffix` | 住人の名前の 2 つ目の部分 | Lineage | 苗字 |
+| 見守る家族 | `WatchedFamily`・`FamilyName`・`TimeControl.ChosenFamily` | プレイヤーが見守る、家名が同じ住人の集まり。出来事が年表に必ず残り、困りごとが祈りに混ざる（[人の欲求と健康](agent-needs.md)） | Watched family | 一族 |
 | ホスト | | シミュレーションと描画を行う PC 側のゲーム | Host | サーバー（画面上） |
 | コンパニオン | | ホストに接続するモバイルの神託インターフェース | Companion | リモコン |
 | 語の字 | `ScriptRadical` | 星ごとにシードで作る人の字 1 つ。1 字が 1 語（名詞・動詞・方角）を表す。コード上の名前は部品の字の名残（[神と人の文字](script-decipher.md)の 7） | Word glyph | 部品（2026-10-18 から） |

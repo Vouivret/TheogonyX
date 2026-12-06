@@ -471,6 +471,30 @@ public static class GameDataLoader
         return oracleAi;
     }
 
+    /// <summary>見守る家族の困りごと（rules.json の <c>watchedFamily</c>。plan/feat-oracle-ripple.md の段 5）。</summary>
+    public static WatchedFamilyRules ParseWatchedFamily(string rulesJson, DreamRules dreamRules, NeedsRules needs)
+    {
+        ArgumentNullException.ThrowIfNull(dreamRules);
+        var section = Parse<WatchedFamilySection>(rulesJson, "rules.json").WatchedFamily
+            ?? throw new InvalidDataException("見守る家族の定義が無い: file=rules.json key=watchedFamily");
+        WatchedFamilyRules family;
+        try
+        {
+            family = section.Deserialize<WatchedFamilyRules>(StrictOptions)
+                ?? throw new InvalidDataException("見守る家族の定義が空: file=rules.json key=watchedFamily");
+            family.Validate([.. dreamRules.Symbols.Select(symbol => symbol.Id)], needs);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("見守る家族の定義を読めない: file=rules.json key=watchedFamily", ex);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new InvalidDataException("見守る家族の定義の値が範囲外: file=rules.json key=watchedFamily", ex);
+        }
+        return family;
+    }
+
     public static HistoryRules ParseHistory(string rulesJson)
     {
         var section = Parse<HistorySection>(rulesJson, "rules.json").History
@@ -677,6 +701,8 @@ public static class GameDataLoader
         int PrayerMinWords, int PrayerMaxWords, int DailyPrayerYears);
 
     private sealed record HistorySection(JsonElement? History);
+
+    private sealed record WatchedFamilySection(JsonElement? WatchedFamily);
 
     private sealed record DeckSection(JsonElement? Deck);
 

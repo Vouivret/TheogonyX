@@ -35,7 +35,8 @@ public static class SaveGame
             timeControl.Prophet,
             prophet.Script?.Capture(),
             timeControl.Population?.Copy(),
-            [.. timeControl.Gods.Select(god => god.Capture())]);
+            [.. timeControl.Gods.Select(god => god.Capture())],
+            timeControl.ChosenFamily);
     }
 
     /// <summary>
@@ -53,7 +54,7 @@ public static class SaveGame
         {
             scriptState.Restore(script);
         }
-        timeControl.Restore(data.World, data.Dogmas, data.Civilization, data.Residents, data.History, data.Chapter, data.Prophet, data.Population, data.Gods);
+        timeControl.Restore(data.World, data.Dogmas, data.Civilization, data.Residents, data.History, data.Chapter, data.Prophet, data.Population, data.Gods, data.WatchedFamily);
         prophet.Restore(data.RequestId, data.AnsweredYears);
         prophet.Deck.Restore(data.Deck);
         prophet.RestoreFaith(data.Faith.Value, data.Faith.RecentYears);

@@ -134,6 +134,18 @@ public sealed class TimeControl
         }
     }
 
+    /// <summary>プレイヤーが選んで見守る家族（plan/feat-oracle-ripple.md の段 5）。選んでいなければ null。</summary>
+    public FamilyName? ChosenFamily { get; private set; }
+
+    /// <summary>住人 <paramref name="residentId"/> の家族を見守る。前に選んだ家族と置き換わる。その住人がいなければ何もしない。</summary>
+    public void WatchFamilyOf(int residentId)
+    {
+        if (Residents?.People.FirstOrDefault(person => person.Id == residentId) is { } person)
+        {
+            ChosenFamily = FamilyName.Of(person.Name);
+        }
+    }
+
     /// <summary>直前の跳躍・1 年の進みで、信者がいなくなって忘れられた教え（ログに出す）。</summary>
     public IReadOnlyList<Dogma> ForgottenDogmas { get; private set; } = [];
 
@@ -383,6 +395,7 @@ public sealed class TimeControl
         History?.RestartChapter(initial.Year, initial.ChaosLevel);
         Civilization = _civilizationSetup is null ? null : Civilization?.Recreate(World, _dogmas, _civilizationSetup.Rules);
         Residents = Residents?.Recreate();
+        ChosenFamily = null;
         ResidentEvents = [];
         ForgottenDogmas = [];
         ProphetMoves = [];
@@ -401,9 +414,11 @@ public sealed class TimeControl
     /// <param name="population">人のまとまり。人のまとまりの計算をしないなら無視する。null なら始まりの群れから始める。</param>
     /// <param name="history">年表の行（古い順）。年表を残さないなら無視する。null なら年表を空にする。</param>
     /// <param name="chapter">年表の今の章の始まり。年表を残さないなら無視する。null なら今の年・カオス度から始める。</param>
+    /// <param name="chosenFamily">選んで見守る家族。null なら選んでいない。</param>
     public void Restore(
         WorldState world, IEnumerable<Dogma> dogmas, Civilization civilization, Residents residents, IEnumerable<HistoryEntry>? history = null,
-        ChapterStart? chapter = null, ProphetState? prophet = null, Population? population = null, IReadOnlyList<NpcGodState>? gods = null)
+        ChapterStart? chapter = null, ProphetState? prophet = null, Population? population = null, IReadOnlyList<NpcGodState>? gods = null,
+        FamilyName? chosenFamily = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(dogmas);
@@ -421,6 +436,7 @@ public sealed class TimeControl
         }
         Civilization = _civilizationSetup is null ? null : civilization.Copy();
         Residents = _civilizationSetup?.Needs is null ? null : residents.Copy();
+        ChosenFamily = Residents is null ? null : chosenFamily;
         Population = InitialPopulation() is { } initialPopulation ? population?.Copy() ?? initialPopulation : null;
         History = History is null ? null : new History(history ?? [], History.Rules, chapter ?? new ChapterStart(world.Year, world.ChaosLevel));
         ResidentEvents = [];
@@ -464,6 +480,7 @@ public sealed class TimeControl
             {
                 var yearEvents = new List<ResidentEvent>();
                 var yearBorn = new List<InventionEvent>();
+                var watched = WatchedFamily.Resolve(ChosenFamily, residents, Prophet?.Region);
                 if (setup is not null && civilization is not null)
                 {
                     var firstNewBuildingId = civilization.NextBuildingId;
@@ -620,6 +637,10 @@ public sealed class TimeControl
                 }
                 events.AddRange(yearEvents);
                 history?.AddResidentEvents(yearEvents);
+                if (residents is not null)
+                {
+                    RecordWatchedFamily(watched, yearEvents, exiles.Where(exile => exile.Year == World.Year), residents);
+                }
                 history?.AdvanceChapters(World.Year, World.ChaosLevel);
             };
         var wasDestroyed = World.IsDestroyed;
@@ -643,6 +664,28 @@ public sealed class TimeControl
             history?.CloseChapter(World.Year, World.ChaosLevel);
         }
         State = World.IsDestroyed ? TimeControlState.Destroyed : next;
+    }
+
+    // 見守る家族の、その年の出来事を年表に残す。選んだ家族が絶えたら「絶えた」を残して選びを外す（plan/feat-oracle-ripple.md の段 5）
+    private void RecordWatchedFamily(FamilyName? watched, List<ResidentEvent> yearEvents, IEnumerable<Exile> yearExiles, Residents residents)
+    {
+        if (watched is not null)
+        {
+            foreach (var entry in WatchedFamily.EntriesOf(watched, yearEvents, yearExiles, residents))
+            {
+                History?.Add(entry);
+            }
+        }
+        if (ChosenFamily is not { } chosen || residents.People.Any(person => chosen.Includes(person.Name)))
+        {
+            return;
+        }
+        // TODO(AI_UNSURE): 絶えたら選びを外し、予言者の地域の家族に戻す。年の初めから絶えていた（読み込んだセーブ）ときは行を残さない
+        if (watched == chosen && yearEvents.LastOrDefault(item => item.Type == ResidentEventType.Died && chosen.Includes(item.Resident.Name)) is { } last)
+        {
+            History?.Add(new HistoryEntry(last.Year, HistoryEventType.FamilyEnded, Name: last.Resident.Name, Epithet: last.Resident.Epithet));
+        }
+        ChosenFamily = null;
     }
 
     // 地域の住人のうち、条件に当たる教えを信じている人の割合（住人がいなければ 0）

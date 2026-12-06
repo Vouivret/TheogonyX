@@ -351,6 +351,14 @@
   "history": {
     "maxEntries": 200
   },
+  "watchedFamily": {
+    "troubles": [
+      { "need": "Hunger", "threshold": 0.6, "symbolId": "SYM_TREE" },
+      { "need": "Health", "threshold": 30.0, "symbolId": "SYM_FIRE" },
+      { "need": "Shelter", "threshold": 0.6, "symbolId": "SYM_EARTH" },
+      { "need": "Sanity", "threshold": 30.0, "symbolId": "SYM_METAL" }
+    ]
+  },
   "camera": {
     "zoomSteps": [0.0625, 0.125, 0.25, 0.5, 1.0, 2.0, 3.0, 4.0],
     "startZoom": 1.0,

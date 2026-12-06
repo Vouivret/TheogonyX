@@ -77,7 +77,11 @@ public sealed class ResidentView
     private readonly Node2D _iconRow;
     private readonly PanelContainer _infoPanel;
     private readonly Label _infoLabel;
+    private readonly Button _watchButton;
     private int? _selectedId;
+
+    /// <summary>「この家族を見守る」で家族を選んだ（セーブに残す）。</summary>
+    public event System.Action? FamilyWatched;
 
     /// <param name="owner">ノードを探すためのシーンの根。</param>
     public ResidentView(Node owner, TimeControl timeControl, CivilizationRules rules, NeedsRules needs, AmbienceView ambience, int seed, ResidentIconSettings icons)
@@ -120,7 +124,21 @@ public sealed class ResidentView
             MouseFilter = Control.MouseFilterEnum.Ignore,
             ThemeTypeVariation = "Bubble",
         };
-        _infoPanel.AddChild(_infoLabel);
+        // 欄の下に「この家族を見守る」（plan/feat-oracle-ripple.md の段 5）。欄はクリックを通すが、ボタンは受け取る
+        _watchButton = new Button { Name = "WatchFamily", Text = Tr("RESIDENT_WATCH_FAMILY") };
+        _watchButton.Pressed += () =>
+        {
+            if (_selectedId is { } id)
+            {
+                _timeControl.WatchFamilyOf(id);
+                ShowInfo();
+                FamilyWatched?.Invoke();
+            }
+        };
+        var infoRows = new VBoxContainer { Name = "ResidentRows", MouseFilter = Control.MouseFilterEnum.Ignore };
+        infoRows.AddChild(_infoLabel);
+        infoRows.AddChild(_watchButton);
+        _infoPanel.AddChild(infoRows);
         owner.GetNode<Node>("Hud").AddChild(_infoPanel);
         Refresh();
     }
@@ -363,9 +381,13 @@ public sealed class ResidentView
         var friend = FriendOf(person) is { } friendId && friendId != person.PartnerId && _walkers.TryGetValue(friendId, out var close)
             ? string.Format(culture, Tr("RESIDENT_INFO_FRIEND"), ResidentText.NameOf(close.Resident.Name, close.Resident.Epithet))
             : null;
+        var family = FamilyName.Of(person.Name);
+        var watched = WatchedFamily.Resolve(_timeControl.ChosenFamily, _timeControl.Residents, _timeControl.Prophet?.Region) == family;
+        _watchButton.Visible = _timeControl.ChosenFamily != family;
         _infoLabel.Text = string.Join('\n', new[]
         {
             ResidentText.NameOf(person.Name, person.Epithet),
+            watched ? Tr("RESIDENT_INFO_WATCHED") : null,
             partner,
             friend,
             string.Format(culture, Tr("RESIDENT_INFO_LOWER_NEEDS"), person.Hunger, person.Shelter),
