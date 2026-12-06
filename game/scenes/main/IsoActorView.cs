@@ -7,27 +7,22 @@ using TheogonyX.Core;
 namespace TheogonyX.Scenes.Main;
 
 /// <summary>
-/// 斜め見下ろしの地図（<see cref="IsoMapView"/>）の上に、建物・廃墟・住人・墓・予言者・CPU の神・焚き火・読みの跡・碑を出す層（plan/feat-iso-view.md 段 2）。
-/// 位置と動きの計算は、今の地図の各 View が持つ絵（<c>Actors</c> の下のノード）のままで、ここはそれを毎フレーム写し取って、
-/// <see cref="IsoProjection"/> で画面の点にする。シミュレーションにも歩き方にも関わらない見た目だけの層。
-/// 前後は斜めの列の番号で決め（<see cref="IsoChunk"/> と同じ番号の体系）、予言者と印は手前に出す。
-/// 絵は今のドット絵を <see cref="ArtScale"/> 倍・最近傍で置く。建物・廃墟・住人・予言者は、納品した手描きふうの絵（<see cref="IsoArt"/>）に替える（段 3）。
-/// 手描きふうの予言者は 1 枚の絵なので、コマ送りはせず、静止させる。
-/// 住人の頭の上の印は、ドット絵の代わりに <see cref="IsoIconBadge"/> を描く。
+/// 斜め見下ろしの地域の地図（<see cref="IsoMapView"/>）の上に、地域ごとの村の印（<see cref="VillageMarks"/>）・予言者の印・墓・焚き火・読みの跡・碑を出す層
+/// （plan/feat-iso-view.md 段 2、plan/feat-real-scale.md の段 3）。建物・廃墟・住人・予言者は、この大きさでは描かない（村の地図で見る）。
+/// 墓・焚き火・読みの跡の位置と動きは、今の地図の各 View が持つ絵（<c>Actors</c> の下のノード）のままで、ここはそれを毎フレーム写し取って、
+/// <see cref="IsoProjection"/> で画面の点にする。シミュレーションにも関わらない見た目だけの層。
+/// 前後は斜めの列の番号で決め（<see cref="IsoChunk"/> と同じ番号の体系）、予言者の印は手前に出す。
 /// 地下の層を見ている間は、今の断面の地図と同じく、碑の印だけを出して押せるようにする（ほかの地上の物は出さない）。
-/// TODO(AI_UNSURE): 半透明の濃さ（<c>SeeThroughAlpha</c>）、焚き火の光の輪の大きさと強さ、影の濃さは、AI が画面を見て仮に決めた（人間が写真を見て決め直す）。
+/// TODO(AI_UNSURE): 村の印の家の大きさと寄せ方、予言者の印の置き方、焚き火の光の輪の大きさと強さ、影の濃さは、AI が画面を見て仮に決めた（人間が写真を見て決め直す）。
+/// 墓・焚き火・読みの跡を地域の地図に残すことも仮（段 3 の決めごとは、建物・予言者・住人だけ）。
 /// </summary>
 public sealed class IsoActorView : IMapAnchor
 {
     /// <summary>今のドット絵を何倍で置くか（2026-12-02 に人間が決めた）。</summary>
     public const float ArtScale = 2.5f;
 
-    // 予言者・印・吹き出しの起点のような、いつも手前に出す物の ZIndex（地面の帯の番号 × 3 はこれより小さい）
+    // 予言者の印のような、いつも手前に出す物の ZIndex（地面の帯の番号 × 3 はこれより小さい）
     private const int FrontZ = 3500;
-
-    // 隠している建物を半透明にするときの濃さ
-    private const float SeeThroughAlpha = 0.4f;
-    private const float FadeSpeed = 10f;
 
     // 1 マスの高さ（px）。今の地図の 16 px の 1 マスが、新しい地図の 1 マス
     private const float Tile = WorldScreen.TileSize;
@@ -45,28 +40,48 @@ public sealed class IsoActorView : IMapAnchor
     private static readonly StringName ShadowName = "Shadow";
     private static readonly StringName ResidentsName = "Residents";
 
+    private static readonly string[] HiddenNames = ["Building", "Ruin", "Scaffold", "ConstructionLog", "Resident", "NeedIcons", "Prophet", "GodProphet"];
+
     private static readonly Color ShadowColor = new(0.03f, 0.05f, 0.04f);
 
-    // 手描きふうの絵の影の、自分の絵と重なる所を抜くマテリアル（絵と左右の向きごと）
+    // 村の印の家 1 軒の画面の幅（HUD の座標。寄っても大きくしない印）と、家の数ごとの、足元の寄せ方（家の幅の倍数）
+    private const float MarkHouseHud = 22f;
+
+    private static readonly Vector2[][] MarkLayouts =
+    [
+        [new(0f, 0.1f)],
+        [new(-0.42f, -0.05f), new(0.42f, 0.2f)],
+        [new(0f, -0.25f), new(-0.52f, 0.18f), new(0.52f, 0.24f)],
+    ];
+
+    // 村の印は、森の中でも見えるよう、この列の数だけ手前の物として前後を決める
+    private const float MarkForward = 4f;
+
+    // 地域の村の印が無いとき、予言者の印と吹き出しを置く高さの余白（HUD の座標）
+    private const float PinHud = 33f;
+
+    // 村の印の影の、自分の絵と重なる所を抜くマテリアル（絵ごと）
     private readonly Shader _artShadowShader = GD.Load<Shader>("res://scenes/main/iso_art_shadow.gdshader");
-    private readonly Dictionary<(IsoArt Art, bool Flipped), ShaderMaterial> _artShadows = [];
+    private readonly Dictionary<IsoArt, ShaderMaterial> _artShadows = [];
 
     private readonly IsoMapView _iso;
+    private readonly TimeControl _timeControl;
+    private readonly IReadOnlyList<int> _houseSteps;
     private readonly Node _actors;
     private readonly Vector2 _origin;
-    private readonly ResidentView _residents;
     private readonly CarvingView _carvings;
-    private readonly Func<int?> _speaker;
     private readonly Node2D _root;
     private readonly Dictionary<ulong, Proxy> _proxies = [];
     private readonly List<Proxy> _roots = [];
+    private readonly IsoArt _hut = IsoArt.Load("hut");
+    private readonly IsoArt _ruin = IsoArt.Load("ruin");
 
-    // 今の地図の絵のファイル名から、替わりに置く手描きふうの絵を引く
-    private readonly Dictionary<string, IsoArt> _art = [];
+    // 地域の村の印（地域の番号から）。家 1 軒ずつの絵と影と、足元の地図の座標
+    private readonly Dictionary<int, (VillageMark Mark, List<(Sprite2D House, Sprite2D Shadow, IsoArt Art, Vector2 Offset)> Houses)> _villages = [];
+    private readonly List<IsoProphetPin> _pins = [];
     private readonly HashSet<ulong> _seen = [];
     private readonly HashSet<ulong> _ignored = [];
     private ulong _residentsLayer;
-    private readonly List<Proxy> _targets = [];
     private Rect2 _viewRect;
     private float _camColumn;
     private int _frame;
@@ -75,29 +90,15 @@ public sealed class IsoActorView : IMapAnchor
     private string _carvingSignature = string.Empty;
 
     /// <param name="owner">ノードを探すためのシーンの根。</param>
-    /// <param name="speaker">いま吹き出しで話している住人の ID。</param>
-    public IsoActorView(Node owner, IsoMapView iso, ResidentView residents, CarvingView carvings, Func<int?> speaker)
+    /// <param name="houseSteps">村の印の家の数を増やす建物の数（<see cref="VillageMarks.Of"/>）。</param>
+    public IsoActorView(Node owner, IsoMapView iso, TimeControl timeControl, CarvingView carvings, IReadOnlyList<int> houseSteps)
     {
         _iso = iso;
-        _residents = residents;
+        _timeControl = timeControl;
+        _houseSteps = houseSteps;
         _carvings = carvings;
-        _speaker = speaker;
         _actors = owner.GetNode<Sprite2D>("%Prophet").GetParent();
         _origin = owner.GetNode<TileMapLayer>("%Terrain").Position;
-        _art[BuildingView.TexturePaths[BuildingType.HouseHut]] = IsoArt.Load("hut");
-        _art[BuildingView.TexturePaths[BuildingType.HouseTimber]] = IsoArt.Load("house_timber");
-        _art[BuildingView.TexturePaths[BuildingType.HouseBrick]] = IsoArt.Load("house_brick");
-        _art[BuildingView.TexturePaths[BuildingType.Workshop]] = IsoArt.Load("workshop");
-        _art[BuildingView.TexturePaths[BuildingType.Shrine]] = IsoArt.Load("shrine");
-        _art[BuildingView.RuinTexturePath] = IsoArt.Load("ruin");
-        _art[BuildingView.OverbuiltHouseTexturePath] = IsoArt.Load("house_overbuild");
-        // 住人の絵は、今のドット絵の番号と 1 対 1（1 番目は resident、ほかは resident_番号）
-        for (var index = 0; index < ResidentView.DollPaths.Count; index++)
-        {
-            _art[ResidentView.DollPaths[index]] = IsoArt.Load(index == 0 ? "resident" : $"resident_{index + 1}");
-        }
-        _art[AmbienceView.IdleTexturePath] = IsoArt.Load("prophet");
-        _art[AmbienceView.FallenTexturePath] = IsoArt.Load("prophet_fallen");
         _root = new Node2D { Name = "Actors", YSortEnabled = true, TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
         iso.ActorRoot.AddChild(_root);
         _glow = new Sprite2D
@@ -111,16 +112,38 @@ public sealed class IsoActorView : IMapAnchor
             TextureFilter = CanvasItem.TextureFilterEnum.Linear,
         };
         _root.AddChild(_glow);
+        SyncVillages();
     }
 
-    /// <summary>斜め見下ろしの地図が出ていて、建物・人の位置をこちらの座標で求めるか。</summary>
+    /// <summary>地表を描き直した後に呼ぶ。村の印を、いまの建物と廃墟に合わせる。</summary>
+    public void Refresh(TileType[,] _) => SyncVillages();
+
+    /// <summary>予言者の印の地図の座標（マスの中心の列と行。整数がマスの中心）。追いかけるときに画面の真ん中にする。</summary>
+    public (double Column, double Row) ProphetSpot()
+    {
+        var tile = SpotOf(_timeControl.Prophet?.Region ?? 0);
+        return (tile.X - 0.5, tile.Y - 0.5);
+    }
+
+    /// <summary>斜め見下ろしの地図が出ていて、吹き出しの位置をこちらの座標で求めるか。</summary>
     public bool Active => _iso is { Failed: false, Visible: true, Covered: false };
 
-    /// <summary>今の地図の座標の足元から <paramref name="height"/> px（今の地図の絵の高さ）上の点の、HUD の座標。吹き出しの起点に使う。</summary>
+    /// <summary>
+    /// 吹き出しの起点。地域の地図では人を描かないので、今の地図の座標の足元がある地域の村の印を足元にする。
+    /// <paramref name="height"/> が 0 より大きければ、その上の予言者の印の頭の点。
+    /// </summary>
     public Vector2 HudPoint(Vector2 foot, float height)
     {
-        var tile = (foot - _origin) / Tile;
-        return _iso.ToHud(tile.X, tile.Y, height * ArtScale);
+        var world = _iso.Terrain.World;
+        var tile = ((foot - _origin) / Tile).Floor();
+        var column = (((int)tile.X % world.Width) + world.Width) % world.Width;
+        var spot = SpotOf(world.RegionAt(column, Math.Clamp((int)tile.Y, 0, world.Height - 1)));
+        var view = _iso.TileToView(spot.X, spot.Y, _iso.GroundHeight(spot.X, spot.Y));
+        if (height <= 0)
+        {
+            return _iso.ViewToHud(view);
+        }
+        return _iso.ViewToHud(view - new Vector2(0f, RoofOf(world.RegionAt((int)spot.X, (int)spot.Y)))) - new Vector2(0f, PinHud);
     }
 
     /// <summary>HUD の座標の点に映る地面のマスの中心を、今の地図の座標（px）にする（地域のクリックに使う）。</summary>
@@ -130,11 +153,8 @@ public sealed class IsoActorView : IMapAnchor
         return _origin + (new Vector2((float)picked.X, (float)picked.Y) * Tile);
     }
 
-    /// <summary>今の地図の座標（px）の点が、斜め見下ろしの地図の上のマスの中心か。</summary>
-    public Vector2 TileOf(Vector2 world) => (world - _origin) / Tile;
-
-    /// <summary>毎フレーム呼ぶ。今の地図の絵を写して、位置・前後・光・影・半透明を決める。映っていない絵は何もしない。</summary>
-    public void Process(double delta)
+    /// <summary>毎フレーム呼ぶ。村の印と予言者の印を置き、今の地図の絵を写して、位置・前後・光・影を決める。映っていない絵は何もしない。</summary>
+    public void Process()
     {
         _root.Visible = Active;
         if (!Active)
@@ -171,14 +191,12 @@ public sealed class IsoActorView : IMapAnchor
             }
         }
         SyncMarks();
-        SeeThrough((float)delta);
+        PlaceVillages();
         ShowGlow();
     }
 
-    /// <summary>
-    /// HUD の座標の左ボタンの押下。印と住人を選ぶ。見えている物だけを選べる（手前の丘や不透明な建物に隠れた住人は選べない）。
-    /// </summary>
-    /// <returns>印か住人に当たったか。</returns>
+    /// <summary>HUD の座標の左ボタンの押下。碑の印を押すと拓本を開く。</summary>
+    /// <returns>印に当たったか。</returns>
     public bool HandleClick(Vector2 hud)
     {
         foreach (var (node, carving, local, _) in _marks)
@@ -190,40 +208,148 @@ public sealed class IsoActorView : IMapAnchor
                 return true;
             }
         }
+        return false;
+    }
 
-        // 地下では住人を選べない（今の断面の地図と同じく、選びも変えない）
-        if (_iso.IsUnderground)
+    // 地域の村の印を、いまの建物と廃墟に合わせる。変わっていない地域の印はそのまま
+    private void SyncVillages()
+    {
+        var civilization = _timeControl.Civilization;
+        var wanted = VillageMarks.Of(civilization?.Buildings ?? [], civilization?.Ruins ?? [], _houseSteps).ToDictionary(mark => mark.Region);
+        foreach (var region in _villages.Keys.Where(region => !wanted.TryGetValue(region, out var mark) || mark != _villages[region].Mark).ToList())
         {
-            return false;
+            foreach (var (house, shadow, _, _) in _villages[region].Houses)
+            {
+                house.QueueFree();
+                shadow.QueueFree();
+            }
+            _villages.Remove(region);
         }
+        foreach (var mark in wanted.Values.Where(mark => !_villages.ContainsKey(mark.Region)))
+        {
+            var art = mark.Ruined ? _ruin : _hut;
+            var houses = new List<(Sprite2D, Sprite2D, IsoArt, Vector2)>();
+            foreach (var offset in MarkLayouts[Math.Clamp(mark.Houses, 1, MarkLayouts.Length) - 1])
+            {
+                var house = new Sprite2D
+                {
+                    Name = $"VillageMark{mark.Region}",
+                    Texture = art.Texture,
+                    Centered = false,
+                    Offset = -art.Anchor,
+                    ZAsRelative = false,
+                    TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps,
+                };
+                var shadow = new Sprite2D
+                {
+                    Name = $"VillageMarkShadow{mark.Region}",
+                    Texture = art.Texture,
+                    Centered = false,
+                    Offset = -art.Anchor,
+                    RegionEnabled = true,
+                    RegionRect = new Rect2(0f, 0f, art.Texture.GetWidth(), art.Anchor.Y),
+                    ZAsRelative = false,
+                    TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps,
+                    Material = ArtShadowMaterial(art),
+                };
+                _root.AddChild(house);
+                _root.AddChild(shadow);
+                houses.Add((house, shadow, art, offset));
+            }
+            _villages[mark.Region] = (mark, houses);
+        }
+    }
 
-        var ground = _iso.PickTile(hud);
-        Proxy? hit = null;
-        foreach (var proxy in _roots.Where(proxy => proxy.ResidentId is not null))
+    // 地域の印の地図の座標（マス (列 c, 行 r) が c から c + 1 を占める）。村の印があればその 2 × 2 の中心、無ければ地域の真ん中にいちばん近い陸
+    private Vector2 SpotOf(int region)
+    {
+        if (_villages.TryGetValue(region, out var village))
         {
-            if (!HudRect(proxy).HasPoint(hud))
+            return new Vector2(village.Mark.Column + 1f, village.Mark.Row + 1f);
+        }
+        var world = _iso.Terrain.World;
+        var size = world.RegionSize;
+        var rect = (Column: world.Grid.ColumnOf(region) * size, Row: world.Grid.BandOf(region) * size, Width: size, Height: size);
+        var middle = new Vector2(rect.Column + (size / 2f), rect.Row + (size / 2f));
+        return LandSpot.Nearest(world, rect, middle) is { } land ? land : middle;
+    }
+
+    // 村の印の家 1 軒の幅（地図の中の長さ）。画面で同じ大きさになるよう、地図の拡大の倍率を打ち消す
+    private float MarkWidth => MarkHouseHud / _iso.Scale;
+
+    // 地域の村の印の屋根の高さ（地図の中の長さ）。印が無ければ 0
+    private float RoofOf(int region) => _villages.TryGetValue(region, out var village)
+        ? village.Houses.Max(house =>
+            (((house.Art.Anchor.Y - house.Art.Used.Position.Y) / house.Art.Used.Size.X) - house.Offset.Y) * MarkWidth)
+        : 0f;
+
+    // 村の印と予言者の印を、カメラに近いほうの 1 周に置く
+    private void PlaceVillages()
+    {
+        var sun = _iso.Sun;
+        foreach (var (region, (mark, houses)) in _villages)
+        {
+            var tile = SpotOf(region);
+            var view = _iso.TileToView(tile.X, tile.Y, _iso.GroundHeight(tile.X, tile.Y), out var turns);
+            var visible = _viewRect.Grow(60f).HasPoint(view);
+            var x = tile.X + (turns * _iso.Terrain.World.Width);
+            var light = sun.LightAt(x, tile.Y);
+            foreach (var (house, shadow, art, offset) in houses)
             {
-                continue;
-            }
-            // 手前の地面に隠れている（その点に映る地面が、住人の足元より手前にある）
-            var circumference = _iso.Terrain.World.Width;
-            var groundX = ground.X + (MathF.Round((proxy.Tile.X - (float)ground.X) / circumference) * circumference);
-            if (groundX + ground.Y > proxy.Tile.X + proxy.Tile.Y + 0.7f)
-            {
-                continue;
-            }
-            // 手前の、隠している不透明な建物に隠れている
-            if (_roots.Any(other => other.IsBuilding && other.Alpha > 0.85f && (other.Depth > proxy.Depth + 0.3f || other.Band > proxy.Band) && HudRect(other).HasPoint(hud)))
-            {
-                continue;
-            }
-            if (hit is null || proxy.Depth > hit.Depth)
-            {
-                hit = proxy;
+                SetVisible(house, visible);
+                SetVisible(shadow, visible && sun.Daylight > 0.02f);
+                if (!visible)
+                {
+                    continue;
+                }
+                var foot = view + (offset * MarkWidth);
+                house.Scale = Vector2.One * (MarkWidth / art.Used.Size.X);
+                var band = (int)MathF.Ceiling(x + tile.Y + (offset.Y * MarkWidth / IsoTerrain.HalfHeight) + MarkForward - ((IsoTerrain.Sub + 1f) / IsoTerrain.Sub));
+                house.Position = foot;
+                house.ZIndex = (band * 3) + 2;
+                house.Modulate = light;
+                var k = sun.ShadowVector(tile.Y) * house.Scale.Y;
+                shadow.Transform = new Transform2D(new Vector2(house.Scale.X, 0f), -k, foot);
+                shadow.ZIndex = ((band + (sun.FallsForward(tile.Y) ? 3 : 0)) * 3) + 1;
+                shadow.Modulate = new Color(ShadowColor, 0.36f * sun.Daylight);
             }
         }
-        _residents.Select(hit?.ResidentId);
-        return hit is not null;
+        PlacePins();
+    }
+
+    // 予言者の印。プレイヤーの予言者が最初で、続けて CPU の神の予言者。同じ地域にいれば横に並べる
+    private void PlacePins()
+    {
+        List<(int Region, Color Fill)> prophets = [];
+        if (_timeControl.Prophet is { } player)
+        {
+            prophets.Add((player.Region, GamePalette.Of(_timeControl.World.IsDestroyed ? "ash" : "sun")));
+        }
+        prophets.AddRange(_timeControl.Gods.Select(god => (god.Prophet.Region, GamePalette.Of("magic"))));
+        while (_pins.Count < prophets.Count)
+        {
+            var pin = new IsoProphetPin { Name = $"ProphetPin{_pins.Count}", ZAsRelative = false };
+            _pins.Add(pin);
+            _root.AddChild(pin);
+        }
+        for (var index = 0; index < _pins.Count; index++)
+        {
+            var pin = _pins[index];
+            pin.Visible = index < prophets.Count;
+            if (!pin.Visible)
+            {
+                continue;
+            }
+            var (region, fill) = prophets[index];
+            var tile = SpotOf(region);
+            var shared = prophets.Take(index).Count(other => other.Region == region);
+            pin.Fill = fill;
+            pin.Scale = Vector2.One / _iso.Scale;
+            pin.Position = _iso.TileToView(tile.X, tile.Y, _iso.GroundHeight(tile.X, tile.Y))
+                - new Vector2(-shared * 22f / _iso.Scale, RoofOf(region));
+            // プレイヤーの予言者の印を、いちばん手前にする
+            pin.ZIndex = FrontZ + prophets.Count - index;
+        }
     }
 
     // 地下の層では、地上の物の写しと焚き火の光を隠す。地上に戻ると、次のフレームで写し直す
@@ -231,6 +357,15 @@ public sealed class IsoActorView : IMapAnchor
     {
         _roots.Clear();
         _glow.Visible = false;
+        foreach (var (house, shadow, _, _) in _villages.Values.SelectMany(village => village.Houses))
+        {
+            SetVisible(house, false);
+            SetVisible(shadow, false);
+        }
+        foreach (var pin in _pins)
+        {
+            SetVisible(pin, false);
+        }
         foreach (var proxy in _proxies.Values)
         {
             SetVisible(proxy.Node, false);
@@ -294,9 +429,20 @@ public sealed class IsoActorView : IMapAnchor
         }
     }
 
-    // 写さないもの（影・明かり・絵でないもの）
-    private static bool IsIgnored(Node child) =>
-        child is PointLight2D or DirectionalLight2D || child is not (Sprite2D or Node2D or ColorRect) || (child is Sprite2D && child.Name == ShadowName);
+    // 写さないもの（影・明かり・絵でないもの）と、この大きさでは描かないもの（建物・建てる演出・住人と欲求の印・予言者）
+    private static bool IsIgnored(Node child)
+    {
+        if (child is PointLight2D or DirectionalLight2D || child is not (Sprite2D or Node2D or ColorRect) || (child is Sprite2D && child.Name == ShadowName))
+        {
+            return true;
+        }
+        if (child.Name == ResidentsName)
+        {
+            return false;
+        }
+        var name = child.Name.ToString();
+        return HiddenNames.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal));
+    }
 
     private static void SetVisible(CanvasItem node, bool visible)
     {
@@ -318,20 +464,9 @@ public sealed class IsoActorView : IMapAnchor
         var name = source.Name.ToString();
         var proxy = new Proxy(node, parent)
         {
-            IsBuilding = parent is null && name.StartsWith("Building", StringComparison.Ordinal),
-            ResidentId = parent is null && name.StartsWith("Resident", StringComparison.Ordinal)
-                && int.TryParse(name.AsSpan("Resident".Length), out var residentId) ? residentId : null,
-            Front = parent is null
-                && (name.StartsWith("Prophet", StringComparison.Ordinal) || name.StartsWith("GodProphet", StringComparison.Ordinal) || name == "NeedIcons"),
             Casts = parent is null && source is Sprite2D && !name.Contains("Flame", StringComparison.Ordinal),
             IsFlame = parent is null && name == "CampfireFlame",
-            IsNeedRow = parent is null && name == "NeedIcons",
-            Replaceable = parent is null
-                && (name.StartsWith("Building", StringComparison.Ordinal) || name.StartsWith("Ruin", StringComparison.Ordinal)
-                    || name.StartsWith("Resident", StringComparison.Ordinal)
-                    || name.StartsWith("Prophet", StringComparison.Ordinal) || name.StartsWith("GodProphet", StringComparison.Ordinal)),
-            Kind = name.StartsWith("Building", StringComparison.Ordinal) || name.StartsWith("Ruin", StringComparison.Ordinal) ? 1
-                : name.StartsWith("Mark", StringComparison.Ordinal) ? 2 : 0,
+            IsMark = parent is null && name.StartsWith("Mark", StringComparison.Ordinal),
         };
         if (proxy.Casts)
         {
@@ -439,7 +574,7 @@ public sealed class IsoActorView : IMapAnchor
     }
 
     // 絵・コマ・向きが変わったときだけ書く。足元（絵の下辺の中央）の、絵の原点からの位置も求め直す
-    private void CopySprite(Proxy proxy, Sprite2D copy, Sprite2D source)
+    private static void CopySprite(Proxy proxy, Sprite2D copy, Sprite2D source)
     {
         var texture = source.Texture;
         if (proxy.Texture != texture || proxy.Hframes != source.Hframes || proxy.Offset != source.Offset || proxy.Centered != source.Centered)
@@ -448,10 +583,7 @@ public sealed class IsoActorView : IMapAnchor
             proxy.Hframes = source.Hframes;
             proxy.Offset = source.Offset;
             proxy.Centered = source.Centered;
-            proxy.Art = proxy.Replaceable ? ArtFor(texture) : null;
-            var badge = IsoIconBadge.NameOf(texture);
-            copy.Texture = proxy.Art is null && badge is null ? texture : null;
-            ShowBadge(proxy, copy, badge);
+            copy.Texture = texture;
             copy.Hframes = source.Hframes;
             copy.Vframes = source.Vframes;
             copy.Offset = source.Offset;
@@ -465,7 +597,6 @@ public sealed class IsoActorView : IMapAnchor
                 var topLeft = source.Centered ? source.Offset - (size / 2f) : source.Offset;
                 proxy.FootLocal = topLeft + new Vector2(size.X / 2f, size.Y);
             }
-            ShowArt(proxy, copy);
         }
         if (copy.Frame != source.Frame)
         {
@@ -474,65 +605,8 @@ public sealed class IsoActorView : IMapAnchor
         if (copy.FlipH != source.FlipH)
         {
             copy.FlipH = source.FlipH;
-            ShowArt(proxy, copy);
         }
     }
-
-    // 頭の上の印は、写しの子の札として描く（写しの位置と大きさは今の印のまま）
-    private static void ShowBadge(Proxy proxy, Sprite2D copy, string? name)
-    {
-        if (name is null)
-        {
-            if (proxy.Badge is not null)
-            {
-                proxy.Badge.Visible = false;
-            }
-            return;
-        }
-        if (proxy.Badge is null)
-        {
-            proxy.Badge = new IsoIconBadge { Name = "Badge" };
-            copy.AddChild(proxy.Badge);
-        }
-        proxy.Badge.Visible = true;
-        proxy.Badge.SetIcon(name);
-    }
-
-    private IsoArt? ArtFor(Texture2D? texture)
-    {
-        var diffuse = texture is CanvasTexture lit ? lit.DiffuseTexture : texture;
-        return diffuse is not null && _art.TryGetValue(diffuse.ResourcePath, out var art) ? art : null;
-    }
-
-    // 手描きふうの絵は、写しの子の絵として置く。写しの大きさ（今のドット絵の座標）はそのままなので、仕事の印などの子は今の位置に出る
-    private static void ShowArt(Proxy proxy, Sprite2D copy)
-    {
-        if (proxy.Art is not { } art)
-        {
-            if (proxy.ArtSprite is not null)
-            {
-                proxy.ArtSprite.Visible = false;
-            }
-            return;
-        }
-        if (proxy.ArtSprite is null)
-        {
-            proxy.ArtSprite = new Sprite2D { Name = "Art", Centered = false, TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps };
-            copy.AddChild(proxy.ArtSprite);
-            copy.MoveChild(proxy.ArtSprite, 0);
-        }
-        var sprite = proxy.ArtSprite;
-        sprite.Visible = true;
-        sprite.Texture = art.Texture;
-        sprite.FlipH = copy.FlipH;
-        sprite.Offset = ArtOffset(art, copy.FlipH);
-        sprite.Position = proxy.FootLocal;
-        sprite.Scale = Vector2.One * (art.MapPerPixel / ArtScale);
-    }
-
-    // 絵の左上の、足元から見た位置（絵の px）。左右を反転すると、基準点も反対側になる
-    private static Vector2 ArtOffset(IsoArt art, bool flipped) =>
-        new(-(flipped ? art.Texture.GetWidth() - art.Anchor.X : art.Anchor.X), -art.Anchor.Y);
 
     // いちばん上の層の絵を、地面の点から画面の点にする。映る範囲の外なら false（何も写さない）
     private bool PlaceRoot(Proxy proxy, CanvasItem item, Color layerModulate)
@@ -575,13 +649,9 @@ public sealed class IsoActorView : IMapAnchor
                 // 足元の位置を先に求めるため、絵の大きさを写しておく
                 CopySprite(proxy, (Sprite2D)node, source);
             }
-            // 欲求の印の列は、今の地図では住人の頭の上の点にある。地面の点として読むと斜めの地図では横へずれるので、
-            // 住人の足元を地面の点にして、そこから画面の上へ持ち上げる
-            var body = proxy.IsNeedRow && _residents.SelectedId is { } selected ? _residents.BodyOf(selected) : null;
-            proxy.Lift = body is { } resident ? (resident.Height + 1f) * ArtScale : 0f;
-            var tile = ((body?.Foot ?? global + (proxy.FootLocal * scale).Rotated(rotation)) - _origin) / Tile;
-            // 建物は 2 × 2 マスの中心に足元を置く。今の地図の足元は 2 × 2 の下の辺の中央なので、1 マス奥にする。印は 1 マスの中心（今は下の辺の中央）
-            tile.Y -= proxy.Kind == 1 ? 1f : proxy.Kind == 2 ? 0.5f : 0f;
+            var tile = (global + (proxy.FootLocal * scale).Rotated(rotation) - _origin) / Tile;
+            // 読みの跡の印は 1 マスの中心に足元を置く（今は下の辺の中央）
+            tile.Y -= proxy.IsMark ? 0.5f : 0f;
             proxy.BaseTile = tile;
             proxy.Height = _iso.Terrain.HeightAt(tile.X, tile.Y);
         }
@@ -595,15 +665,13 @@ public sealed class IsoActorView : IMapAnchor
             var column = proxy.BaseTile.X + (turns * circumference);
             proxy.Tile = new Vector2(column, proxy.BaseTile.Y);
             proxy.Depth = column + proxy.BaseTile.Y;
-            var view = new Vector2((column - proxy.BaseTile.Y) * IsoTerrain.HalfWidth, ((column + proxy.BaseTile.Y - 1f) * IsoTerrain.HalfHeight) - proxy.Height - proxy.Lift);
+            var view = new Vector2((column - proxy.BaseTile.Y) * IsoTerrain.HalfWidth, ((column + proxy.BaseTile.Y - 1f) * IsoTerrain.HalfHeight) - proxy.Height);
             proxy.ViewFoot = view;
             Set(node, view - (proxy.FootLocal * scale * ArtScale).Rotated(rotation), rotation, scale * ArtScale);
-            // 絵が足元より手前にはみ出すぶん（小屋の丸い床）は、手前の地面の帯に隠れないよう、帯を手前にする
-            var front = proxy.Art is { } art ? MathF.Max(0f, art.Used.End.Y - art.Anchor.Y) * art.MapPerPixel * scale.Y / IsoTerrain.HalfHeight : 0f;
-            var band = (int)MathF.Ceiling(proxy.Depth + front - ((IsoTerrain.Sub + 1f) / IsoTerrain.Sub));
+            var band = (int)MathF.Ceiling(proxy.Depth - ((IsoTerrain.Sub + 1f) / IsoTerrain.Sub));
             proxy.Band = band;
             node.ZAsRelative = false;
-            var z = proxy.Front ? FrontZ : (band * 3) + 2;
+            var z = (band * 3) + 2;
             if (node.ZIndex != z)
             {
                 node.ZIndex = z;
@@ -649,7 +717,7 @@ public sealed class IsoActorView : IMapAnchor
         }
         var final = new Color(
             local.R * layerModulate.R * proxy.Light.R, local.G * layerModulate.G * proxy.Light.G, local.B * layerModulate.B * proxy.Light.B,
-            local.A * layerModulate.A * proxy.Alpha);
+            local.A * layerModulate.A);
         if (node.Modulate != final)
         {
             node.Modulate = final;
@@ -657,11 +725,6 @@ public sealed class IsoActorView : IMapAnchor
         if (node.SelfModulate != item.SelfModulate)
         {
             node.SelfModulate = item.SelfModulate;
-        }
-        // 絵そのものにだけ掛かる色（CPU の神の予言者の見分け）は、子の手描きふうの絵にも掛ける
-        if (proxy.ArtSprite is { } handArt && handArt.SelfModulate != item.SelfModulate)
-        {
-            handArt.SelfModulate = item.SelfModulate;
         }
         if (proxy.Shadow is { Visible: true } shadow)
         {
@@ -689,11 +752,6 @@ public sealed class IsoActorView : IMapAnchor
             return;
         }
         var copy = (Sprite2D)proxy.Node;
-        if (proxy.Art is { } art)
-        {
-            PlaceArtShadow(proxy, shadow, art, copy.FlipH, scale);
-            return;
-        }
         if (shadow.Texture != copy.Texture)
         {
             shadow.Texture = copy.Texture;
@@ -709,106 +767,21 @@ public sealed class IsoActorView : IMapAnchor
         shadow.ZIndex = ShadowZ(proxy);
     }
 
-    // 手描きふうの絵の影。足元より上だけを倒す
-    private void PlaceArtShadow(Proxy proxy, Sprite2D shadow, IsoArt art, bool flipped, Vector2 scale)
+    // 手描きふうの絵（村の印）の影の、自分の絵と重なる所を抜くマテリアル
+    private ShaderMaterial ArtShadowMaterial(IsoArt art)
     {
-        if (shadow.Texture != art.Texture)
-        {
-            shadow.Texture = art.Texture;
-            shadow.Hframes = 1;
-            shadow.RegionEnabled = true;
-            shadow.RegionRect = new Rect2(0f, 0f, art.Texture.GetWidth(), art.Anchor.Y);
-            shadow.TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps;
-        }
-        shadow.Centered = false;
-        shadow.Offset = ArtOffset(art, flipped);
-        shadow.FlipH = flipped;
-        var size = scale * art.MapPerPixel;
-        var k = _iso.Sun.ShadowVector(proxy.Tile.Y) * size.Y;
-        shadow.Transform = new Transform2D(new Vector2(size.X, 0f), -k, proxy.ViewFoot);
-        shadow.ZIndex = ShadowZ(proxy);
-        var material = ArtShadowMaterial(art, flipped);
-        if (shadow.Material != material)
-        {
-            shadow.Material = material;
-        }
-    }
-
-    private ShaderMaterial ArtShadowMaterial(IsoArt art, bool flipped)
-    {
-        if (!_artShadows.TryGetValue((art, flipped), out var material))
+        if (!_artShadows.TryGetValue(art, out var material))
         {
             material = new ShaderMaterial { Shader = _artShadowShader };
             material.SetShaderParameter("anchor", art.Anchor);
-            material.SetShaderParameter("mirrored", flipped ? -1f : 1f);
-            _artShadows[(art, flipped)] = material;
+            material.SetShaderParameter("mirrored", 1f);
+            _artShadows[art] = material;
         }
         return material;
     }
 
     // 影の重なり順。手前へ倒れる影は手前の地面の帯に隠れないよう帯を手前にし、奥へ倒れる影は影を落とす絵より後ろにする
     private int ShadowZ(Proxy proxy) => ((proxy.Band + (_iso.Sun.FallsForward(proxy.Tile.Y) ? 3 : 0)) * 3) + 1;
-
-    // 絵の外枠（地図の中の画面の座標）
-    private static Rect2 ViewRect(Proxy proxy)
-    {
-        if (proxy.Art is { } art)
-        {
-            var perPixel = proxy.Node.Scale / ArtScale * art.MapPerPixel;
-            var left = art.Used.Position.X - art.Anchor.X;
-            if (((Sprite2D)proxy.Node).FlipH)
-            {
-                left = -left - art.Used.Size.X;
-            }
-            return new Rect2(proxy.ViewFoot + (new Vector2(left, art.Used.Position.Y - art.Anchor.Y) * perPixel), art.Used.Size * perPixel).Abs();
-        }
-        if (proxy.Node is not Sprite2D { Texture: { } texture } sprite)
-        {
-            return new Rect2(proxy.Node.Position, Vector2.Zero);
-        }
-        var size = new Vector2(texture.GetWidth() / (float)Math.Max(1, sprite.Hframes), texture.GetHeight() / (float)Math.Max(1, sprite.Vframes));
-        var topLeft = sprite.Centered ? sprite.Offset - (size / 2f) : sprite.Offset;
-        return new Rect2(sprite.Position + (topLeft * sprite.Scale), size * sprite.Scale).Abs();
-    }
-
-    private Rect2 HudRect(Proxy proxy)
-    {
-        var rect = ViewRect(proxy);
-        return new Rect2(_iso.ViewToHud(rect.Position), rect.Size * _iso.Scale);
-    }
-
-    // 高い建物が、予言者・選んだ住人・話している住人を隠すとき、その建物を半透明にする
-    private void SeeThrough(float delta)
-    {
-        _targets.Clear();
-        var selected = _residents.SelectedId;
-        var speaker = _speaker();
-        foreach (var proxy in _roots)
-        {
-            if (proxy.Node is Sprite2D && (proxy.Front || (proxy.ResidentId is { } id && (id == selected || id == speaker))))
-            {
-                _targets.Add(proxy);
-            }
-        }
-        foreach (var building in _roots)
-        {
-            if (!building.IsBuilding)
-            {
-                continue;
-            }
-            var rect = ViewRect(building);
-            var hides = false;
-            foreach (var target in _targets)
-            {
-                if ((target.Depth + 0.01f < building.Depth || (!target.Front && target.Band < building.Band)) && rect.Intersects(ViewRect(target)))
-                {
-                    hides = true;
-                    break;
-                }
-            }
-            building.Alpha = Mathf.MoveToward(building.Alpha, hides ? SeeThroughAlpha : 1f, FadeSpeed * delta);
-        }
-    }
 
     // 夜の焚き火: 足元に加算の光の輪を出す（PointLight2D は使わない）。環境光が暗いぶん、色を強くして打ち消す
     private void ShowGlow()
@@ -904,35 +877,12 @@ public sealed class IsoActorView : IMapAnchor
 
         public Sprite2D? Shadow { get; set; }
 
-        public bool IsBuilding { get; init; }
-
-        /// <summary>手描きふうの絵に替える対象（建物・廃墟・住人・予言者）。</summary>
-        public bool Replaceable { get; init; }
-
-        public IsoArt? Art { get; set; }
-
-        public Sprite2D? ArtSprite { get; set; }
-
-        public bool Front { get; init; }
-
         public bool Casts { get; init; }
 
         public bool IsFlame { get; init; }
 
-        /// <summary>選んだ住人の欲求の印の列。</summary>
-        public bool IsNeedRow { get; init; }
-
-        /// <summary>地面の点から、画面の上へ持ち上げる長さ（欲求の印の列だけ）。</summary>
-        public float Lift { get; set; }
-
-        public IsoIconBadge? Badge { get; set; }
-
-        public int? ResidentId { get; init; }
-
-        /// <summary>1 は建物・廃墟、2 は印、0 はそれ以外（足元の置き方が違う）。</summary>
-        public int Kind { get; init; }
-
-        public float Alpha { get; set; } = 1f;
+        /// <summary>読みの跡の印か（足元の置き方が違う）。</summary>
+        public bool IsMark { get; init; }
 
         public Vector2 Tile { get; set; }
 

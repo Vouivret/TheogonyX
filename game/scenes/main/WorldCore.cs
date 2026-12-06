@@ -307,7 +307,9 @@ public partial class WorldCore : Node2D
             var elapsed = TimeProvider.System.GetElapsedTime(started).TotalMilliseconds;
             GD.Print(FormattableString.Invariant($"event=iso_map_built seed={seed} chunks={_iso.BuiltChunks} durationMs={elapsed:F0}"));
             _screen!.TerrainDrawn += _iso.Refresh;
-            _isoActors = new IsoActorView(this, _iso, _residents!, _carvings!, () => _voice?.SpeakerId);
+            _isoActors = new IsoActorView(this, _iso, timeControl, _carvings!, cameraSettings.Village.MarkHouseSteps);
+            _screen.TerrainDrawn += _isoActors.Refresh;
+            _camera.ProphetSpot = _isoActors.ProphetSpot;
             _layout!.Iso = _isoActors;
             _isoDemo = IsoDemo.TryCreate(args, this, timeControl, _screen, _camera, _ambience!, _iso);
         }
@@ -357,7 +359,7 @@ public partial class WorldCore : Node2D
             _iso.Covered = _village is { Covering: true };
         }
         _iso?.Process(delta, _camera is { IsoInput: false, VillageInput: false } camera ? camera.CenterTile() : null);
-        _isoActors?.Process(delta);
+        _isoActors?.Process();
         _village?.Process(delta);
         if (_isoActors is not null)
         {

@@ -216,9 +216,6 @@ public sealed class ProphetVoiceView
         return key.ToString();
     }
 
-    /// <summary>いま吹き出しで話している住人の ID。</summary>
-    public int? SpeakerId => _speakerId;
-
     // 住人の吹き出しを、話している住人の頭の上に置く。住人がいなくなったか、住人の絵が出ていない視点（星の視点）では出さない。
     // 星の視点では予言者の吹き出しも出さない
     private void PlaceResidentBubble()

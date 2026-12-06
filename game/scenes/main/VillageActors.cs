@@ -9,7 +9,7 @@ namespace TheogonyX.Scenes.Main;
 /// <summary>
 /// 村の地図の建物・廃墟・住人・予言者（CPU の神の予言者も）・墓・読みの跡。建物は文明の値のマスの位置に、本物の大きさで置き、建った・崩れた物だけを足し引きする。
 /// 人と印は、今の地図の絵（<c>Actors</c> の下のノード）の位置・向き・見え方を毎フレーム写し取る（位置は今も見た目だけで、歩き方は変えない）。
-/// この地域の外にいるものは出さない。予言者は木や建物に隠れないよう手前に出し、選んだ住人の欲求の印を頭の上に出す。
+/// この地域の外にいるものは出さない。予言者は木や建物に隠れないよう手前に出す。暮らしの段では全住人の行動の印を、どの段でも選んだ住人の欲求の印を、頭の上に出す。
 /// TODO(AI_UNSURE): 建物の幅（小屋 6〜8 m、木の家 7 m、れんがの家・建て増し 8 m、工房 8.5 m、祠 6.5 m、廃墟 7 m）、座った予言者の高さ 1.2 m、
 /// 墓と読みの跡の今のドット絵の 1 px を 0.1 m にすること、欲求の印の画面の大きさ、住人のクリックを受ける最小の広さは、AI が写真に合わせて仮に決めた。
 /// </summary>
@@ -41,6 +41,9 @@ public sealed class VillageActors
     // 今映っている住人の、絵と、足元の村の座標
     private readonly Dictionary<int, (Sprite2D Sprite, IsoArt Art, double X, double Y)> _residents = [];
     private readonly HashSet<ulong> _seen = [];
+
+    // 今映っている住人の、行動の印の名前
+    private readonly Dictionary<int, string> _tasks = [];
     private readonly Node2D _front;
     private readonly Node2D _icons;
     private Node2D? _needRow;
@@ -226,12 +229,14 @@ public sealed class VillageActors
         return new Rect2(sprite.Position + (new Vector2(left, art.Used.Position.Y - art.Anchor.Y) * sprite.Scale), art.Used.Size * sprite.Scale).Abs();
     }
 
-    /// <summary>毎フレーム呼ぶ。今の地図の住人・予言者・墓・読みの跡を写し、選んだ住人の欲求の印を出す。</summary>
+    /// <summary>毎フレーム呼ぶ。今の地図の住人・予言者・墓・読みの跡を写し、頭の上の印を出す。</summary>
     /// <param name="scale">画面の長さ 1 が、HUD の座標でいくつか。</param>
-    public void Process(float scale, int? selected)
+    /// <param name="showTasks">全住人の行動の印を出すか（暮らしの段）。</param>
+    public void Process(float scale, int? selected, bool showTasks)
     {
         _seen.Clear();
         _residents.Clear();
+        _tasks.Clear();
         _needRow = null;
         ProphetFoot = null;
         Mirror(_actors, shown: true);
@@ -244,36 +249,47 @@ public sealed class VillageActors
                 _people.Remove(id);
             }
         }
-        ShowNeedIcons(scale, selected);
+        ShowBadges(scale, selected, showTasks);
     }
 
-    // 選んだ住人の欲求の印（今の地図の印の列）を、頭の上に、画面で決まった大きさの札にして並べる
-    private void ShowNeedIcons(float scale, int? selected)
+    // 頭の上の印を、画面で決まった大きさの札にする。行動の印は頭のすぐ上、選んだ住人の欲求の印（今の地図の印の列）はその上に横に並べる
+    private void ShowBadges(float scale, int? selected, bool showTasks)
     {
-        List<string> names = [];
-        if (_needRow is { } row && selected is { } id && _residents.ContainsKey(id))
+        var size = BadgeHud / scale;
+        var used = 0;
+        void Place(int resident, string name, float across, int row)
         {
-            names = [.. row.GetChildren().OfType<Sprite2D>().Select(icon => IsoIconBadge.NameOf(icon.Texture)).OfType<string>()];
-        }
-        while (_icons.GetChildCount() < names.Count)
-        {
-            _icons.AddChild(new IsoIconBadge());
-        }
-        for (var index = 0; index < _icons.GetChildCount(); index++)
-        {
-            var badge = _icons.GetChild<IsoIconBadge>(index);
-            badge.Visible = index < names.Count;
-            if (!badge.Visible)
+            if (used == _icons.GetChildCount())
             {
-                continue;
+                _icons.AddChild(new IsoIconBadge());
             }
-            var (sprite, art, _, _) = _residents[selected!.Value];
-            var rect = RectOf(sprite, art);
-            var size = BadgeHud / scale;
-            badge.SetIcon(names[index]);
+            var badge = _icons.GetChild<IsoIconBadge>(used++);
+            var (sprite, art, _, _) = _residents[resident];
+            badge.Visible = true;
+            badge.SetIcon(name);
             // 札の絵は 12 × 12 の座標
             badge.Scale = Vector2.One * (size / 12f);
-            badge.Position = new Vector2(sprite.Position.X + ((index - (names.Count / 2f)) * size), rect.Position.Y - size);
+            badge.Position = new Vector2(sprite.Position.X + ((across - 0.5f) * size), RectOf(sprite, art).Position.Y - ((row + 1) * size));
+        }
+        if (showTasks)
+        {
+            foreach (var (resident, name) in _tasks)
+            {
+                Place(resident, name, 0f, 0);
+            }
+        }
+        if (_needRow is { } needs && selected is { } id && _residents.ContainsKey(id))
+        {
+            var names = needs.GetChildren().OfType<Sprite2D>().Select(icon => IsoIconBadge.NameOf(icon.Texture)).OfType<string>().ToList();
+            var above = showTasks && _tasks.ContainsKey(id) ? 1 : 0;
+            for (var index = 0; index < names.Count; index++)
+            {
+                Place(id, names[index], index - ((names.Count - 1) / 2f), above);
+            }
+        }
+        for (; used < _icons.GetChildCount(); used++)
+        {
+            _icons.GetChild<IsoIconBadge>(used).Visible = false;
         }
     }
 
@@ -375,6 +391,14 @@ public sealed class VillageActors
             && int.TryParse(name.AsSpan("Resident".Length), out var resident))
         {
             _residents[resident] = (sprite, hand.Art, x, y);
+            foreach (var child in source.GetChildren())
+            {
+                if (child is Sprite2D { Visible: true } icon && IsoIconBadge.NameOf(icon.Texture) is { } task)
+                {
+                    _tasks[resident] = task;
+                    break;
+                }
+            }
         }
     }
 

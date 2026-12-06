@@ -20,7 +20,9 @@ public sealed record CameraSettings(
 /// <param name="TileMeters">星の 1 マスを、村の地図で何 m にするか。</param>
 /// <param name="SurroundMeters">村の外に、見た目だけで続ける幅（m）。</param>
 /// <param name="ViewMeters">ズームの段ごとの、画面の横（基準の 960）に入る長さ（m）。引いた段から順に、村全体・寄り・暮らし。</param>
-public sealed record VillageSettings(double TileMeters, double SurroundMeters, IReadOnlyList<double> ViewMeters);
+/// <param name="MarkHouseSteps">地域の地図の村の印で、家の数を 1 つ増やす建物の数（小さい順に 2 つまで）。</param>
+public sealed record VillageSettings(
+    double TileMeters, double SurroundMeters, IReadOnlyList<double> ViewMeters, IReadOnlyList<int> MarkHouseSteps);
 
 /// <summary>
 /// 斜め見下ろしの地図の調整値（docs/domain/camera-views.md の「斜め見下ろしの地図」）。見た目だけ。

@@ -153,7 +153,7 @@ public sealed class BuildingView
         var scaffold = new Node2D { Name = "Scaffold", Position = foot, ZIndex = 0 };
         var frame = new ColorRect { Color = new Color(0.55f, 0.38f, 0.2f), Position = new Vector2(-14, -22), Size = new Vector2(28, 22), PivotOffset = new Vector2(14, 22), Scale = new Vector2(1, 0.05f) };
         scaffold.AddChild(frame);
-        var log = new ColorRect { Color = new Color(0.4f, 0.26f, 0.13f), Size = new Vector2(7, 3), Position = source };
+        var log = new ColorRect { Name = "ConstructionLog", Color = new Color(0.4f, 0.26f, 0.13f), Size = new Vector2(7, 3), Position = source };
         _actors.AddChild(scaffold);
         _actors.AddChild(log);
         house.Modulate = house.Modulate with { A = 0f };

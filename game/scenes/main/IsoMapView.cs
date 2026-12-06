@@ -40,6 +40,7 @@ public sealed class IsoMapView
     private readonly TerrainRules _terrainRules;
     private readonly IsoSettings _settings;
     private readonly IReadOnlyList<double> _nearSteps;
+    private readonly IReadOnlyList<int> _markSteps;
     private readonly int _seed;
 
     private readonly SubViewport _viewport;
@@ -84,6 +85,7 @@ public sealed class IsoMapView
         _ambienceRules = ambienceRules;
         _terrainRules = terrainRules;
         _settings = camera.Iso;
+        _markSteps = camera.Village.MarkHouseSteps;
         _nearSteps = [.. camera.ZoomSteps.Where(step => step >= CameraZoom.TownFromZoom)];
         _seed = seed;
         _scale = _zoomFrom = _zoomTo = ScaleOf(_nearSteps[0]);
@@ -496,15 +498,11 @@ public sealed class IsoMapView
         }
     }
 
-    // 建物と廃墟の 2 × 2 マスの左上（建物の下の地面を平らにする）
+    // 村の印の 2 × 2 マスの左上（印の下の地面を平らにする）
     private List<(int Column, int Row)> PadsOf()
     {
         var civilization = _timeControl.Civilization;
-        return
-        [
-            .. (civilization?.Ruins ?? []).Select(ruin => (ruin.Column, ruin.Row)),
-            .. (civilization?.Buildings ?? []).Select(building => (building.Column, building.Row)),
-        ];
+        return [.. VillageMarks.Of(civilization?.Buildings ?? [], civilization?.Ruins ?? [], _markSteps).Select(mark => (mark.Column, mark.Row))];
     }
 
     private TileType?[] AnomaliesOf(RegionalWorld world) =>

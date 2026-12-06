@@ -94,6 +94,9 @@ public sealed class CameraView
     /// <summary>村の地図に入力を渡しているか。このときの <see cref="HandleInput"/> にも、HUD の座標の入力をそのまま渡す。</summary>
     public bool VillageInput => _village is { Active: true };
 
+    /// <summary>斜め見下ろしの地図で予言者を追いかけるときに、画面の真ん中にするマス（地域の地図の予言者の印）。</summary>
+    public System.Func<(double Column, double Row)>? ProphetSpot { get; set; }
+
     /// <summary>村の地図をつなぐ。斜め見下ろしの地図のいちばん寄った段から、さらに寄ると移る。</summary>
     public void AttachVillage(VillageView village) => _village = village;
 
@@ -173,8 +176,10 @@ public sealed class CameraView
         Apply();
         if (IsoInput)
         {
-            // 斜め見下ろしの地図では、そのマスを画面の真ん中にする（整数がマスの中心）
-            _iso!.CenterOn(((point.X - _bounds.Position.X) / WorldScreen.TileSize) - 0.5, ((point.Y - _bounds.Position.Y) / WorldScreen.TileSize) - 0.5);
+            // 斜め見下ろしの地図では予言者を描かないので、予言者の印のマスを画面の真ん中にする
+            var (column, row) = ProphetSpot?.Invoke()
+                ?? (((point.X - _bounds.Position.X) / WorldScreen.TileSize) - 0.5, ((point.Y - _bounds.Position.Y) / WorldScreen.TileSize) - 0.5);
+            _iso!.CenterOn(column, row);
         }
     }
 

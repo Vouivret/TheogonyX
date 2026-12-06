@@ -358,7 +358,7 @@
       "treeDensity": { "grassland": 0.07, "jungle": 0.9, "atZeroForest": 0.35 },
       "sun": { "sunriseSecond": 8.4, "sunsetSecond": 3.6, "noonTiltDegrees": 25.0, "poleTiltDegrees": 35.0, "minElevationDegrees": 14.0 }
     },
-    "village": { "tileMeters": 25.0, "surroundMeters": 1000.0, "viewMeters": [600.0, 160.0, 50.0] }
+    "village": { "tileMeters": 25.0, "surroundMeters": 1000.0, "viewMeters": [600.0, 160.0, 50.0], "markHouseSteps": [3, 6] }
   },
   "crowd": {
     "count": 10000,
