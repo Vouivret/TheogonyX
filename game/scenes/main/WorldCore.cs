@@ -322,7 +322,8 @@ public partial class WorldCore : Node2D
         }
     }
 
-    // 画面の確認用の起動引数（Godot の --write-movie と合わせて使う）: --demo-jumps=N（100 年跳躍を N 回）、--demo-region=R（地域 R の引き出しを開く）
+    // 画面の確認用の起動引数（Godot の --write-movie と合わせて使う）: --demo-jumps=N（100 年跳躍を N 回）、--demo-years=N（1 年ずつ N 年進める）、--demo-region=R（地域 R の引き出しを開く）、
+    // --demo-teach=地域:記号:種別:読み（その地域の住人全員が教えを信じる。例: 5:SYM_TREE:Destruction:Clear）。引数は書いた順に行う
     private void ApplyDemoArgs(string[] args, TimeControl timeControl)
     {
         foreach (var arg in args)
@@ -335,11 +336,52 @@ public partial class WorldCore : Node2D
                 }
                 _screen!.Refresh();
             }
+            else if (arg.StartsWith("--demo-years=", StringComparison.Ordinal) && int.TryParse(arg.AsSpan("--demo-years=".Length), out var years))
+            {
+                // 1 年進めるのは自動進行中だけなので、止まっていれば自動進行を始め、進めた後に止め直す
+                var stopped = timeControl.State == TimeControlState.Stopped && timeControl.CanDo(TimeControlAction.StartAutoPlay);
+                if (stopped)
+                {
+                    timeControl.StartAutoPlay();
+                }
+                for (var i = 0; i < years && timeControl.CanDo(TimeControlAction.AdvanceOneYear); i++)
+                {
+                    timeControl.AdvanceOneYear();
+                }
+                if (stopped && timeControl.CanDo(TimeControlAction.Pause))
+                {
+                    timeControl.Pause();
+                }
+                _screen!.Refresh();
+            }
             else if (arg.StartsWith("--demo-region=", StringComparison.Ordinal) && int.TryParse(arg.AsSpan("--demo-region=".Length), out var region))
             {
                 _region?.Show(region);
             }
+            else if (arg.StartsWith(DemoTeachArg, StringComparison.Ordinal))
+            {
+                DemoTeach(arg[DemoTeachArg.Length..], timeControl);
+            }
         }
+    }
+
+    private const string DemoTeachArg = "--demo-teach=";
+
+    // 確認用: 地域の住人全員に教えを信じさせ、教えが立ったことを年表に残す。形が合わなければ警告を出して何もしない
+    private void DemoTeach(string value, TimeControl timeControl)
+    {
+        var parts = value.Split(':');
+        if (parts.Length != 4 || !int.TryParse(parts[0], out var region)
+            || !Enum.TryParse<DogmaType>(parts[2], out var type) || !Enum.TryParse<OracleReading>(parts[3], out var reading))
+        {
+            GD.PushWarning("event=demo_teach_ignored reason=bad_format");
+            return;
+        }
+        var dogma = new Dogma(parts[1], type, 1f, reading);
+        var count = timeControl.AdoptMisreading(dogma, region, 1.0, region);
+        timeControl.History?.Add(new HistoryEntry(timeControl.World.Year, HistoryEventType.DogmaFormed, dogma.TargetSymbolId, type, Reading: reading));
+        GD.Print($"event=demo_teach region={region} symbolId={dogma.TargetSymbolId} dogmaType={type} count={count}");
+        _screen!.Refresh();
     }
 
     public override void _Process(double delta)
