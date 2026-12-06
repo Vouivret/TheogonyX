@@ -1,0 +1,11 @@
+id: hearth_0_lit
+file: game/assets/iso/hearth_0_lit.png
+style: painted
+footprint: [1, 1]
+height: 0.6
+fit: height
+stand: center
+prompt: "a small stone age campfire on bare ground, a ring of rough rocks around burning logs with bright orange flames"
+negative: "people, villagers, house, hut, trees, ground plate, dirt base, stone base platform, soil block, square tile under the object, smoke cloud filling the frame"
+candidates: 3
+note: 集いの火（plan/feat-oracle-ripple.md）。高さは仮。

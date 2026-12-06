@@ -1,0 +1,11 @@
+id: hearth_1_lit
+file: game/assets/iso/hearth_1_lit.png
+style: painted
+footprint: [1, 1]
+height: 0.9
+fit: height
+stand: center
+prompt: "a bronze age hearth, a low round fire pit built of stacked flat stones with burning logs and bright orange flames inside"
+negative: "people, villagers, house, hut, trees, ground plate, dirt base, stone base platform, soil block, square tile under the object, smoke cloud filling the frame"
+candidates: 3
+note: 集いの火（plan/feat-oracle-ripple.md）。高さは仮。

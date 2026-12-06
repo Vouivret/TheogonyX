@@ -1,0 +1,12 @@
+id: hearth_2_out
+file: game/assets/iso/hearth_2_out.png
+style: painted_town
+footprint: [1, 1]
+height: 1.4
+fit: height
+stand: center
+base: hearth_2_lit
+prompt: "put the fire completely out: remove every flame, fire and glow, leave only black charcoal and grey ash, everything cold and dark; keep the same wrought iron fire bowl on three legs, dark iron"
+negative: "people, villagers, house, hut, trees, flames, fire, glowing embers, smoke, ground plate, dirt base, stone base platform, soil block, square tile under the object"
+candidates: 3
+note: 集いの火（plan/feat-oracle-ripple.md）。高さは仮。 base の絵と見本が 3 枚に収まるよう style は painted_town。
