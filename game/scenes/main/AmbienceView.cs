@@ -105,6 +105,9 @@ public sealed class AmbienceView
     }
 
     /// <summary>焚き火が灯っている間（夕方から明け方）。住人が眠る時刻に使う。</summary>
+    /// <summary>夜の焚き火の明るさ（昼は 0）。</summary>
+    public float FireBrightness => CampfireLight.Brightness(_cycleSeconds, _timeControl.World, _rules);
+
     public bool IsNight => CampfireLight.Brightness(_cycleSeconds, _timeControl.World, _rules) > 0f;
 
     /// <summary>夜の深さ（0〜1）。焚き火の明るさと同じく、夕方から灯って夜にいちばん強くなり、朝に 0 に戻る。星が崩壊すると 0。</summary>

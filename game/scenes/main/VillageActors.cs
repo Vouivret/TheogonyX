@@ -518,8 +518,8 @@ public sealed class VillageActors
         TickConstructions(delta);
         FadeBuildings(selected, delta);
         ShowGlow(_glow, _fire);
-        // 集いの火は、燃えていれば夜だけ光る（昼の明るさが下がるほど強く）
-        ShowGlow(_hearthGlow, _hearth is { } hearth ? (hearth.X, hearth.Y, 1f - _daylight) : null);
+        // 集いの火は、燃えていれば夜だけ光る（予言者の焚き火と同じ明るさ）
+        ShowGlow(_hearthGlow, _hearth is { } hearth ? (hearth.X, hearth.Y, _residentView.FireBrightness) : null);
         ShowBadges(scale, selected, showTasks);
     }
 
@@ -709,6 +709,11 @@ public sealed class VillageActors
             sprite.Rotation = (MathF.Sin(phase) * roll) + (gait.Direction * lean);
         }
         sprite.Modulate = source.Modulate * source.SelfModulate;
+        if (isHearth && hand.Art is not null)
+        {
+            // 今の地図の仮の絵では消えた火を灰色にしているが、手描きふうの絵はそのままの色で描く
+            sprite.Modulate = new Color(1f, 1f, 1f, sprite.Modulate.A);
+        }
         if (isResident || name.Contains("Prophet", StringComparison.Ordinal))
         {
             // 夜は環境光で暗くなるので、人（住人と予言者）は見えるところまで明るくする

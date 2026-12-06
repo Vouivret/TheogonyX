@@ -44,6 +44,8 @@ public sealed class ResidentView
     private const float ChildScale = 0.7f;
     private const float CoupleGap = 3f; // 並んで寝るつがいの、建物のそばの点からのずれ（px）
     private const float RingRadius = 18f; // 祭壇を囲む輪の半径（px）
+    private const int HearthSearchSteps = 8; // 集いの火の場所を、地域の真ん中から半マスずつ外へ探す回数
+    private const float HearthClearTiles = 0.8f; // 集いの火を、建物と廃墟の中心からこのマス数より離す（村の地図で約 20 m）
     private const float FriendGap = 10f; // 親しい人の近くを歩くときの、その人の足元からの広がり（px）
 
     // 精神崩壊中の住人は、絵に色を掛けて見分ける（狂乱は赤く、自閉・絶望は灰色に）
@@ -486,6 +488,9 @@ public sealed class ResidentView
     /// <summary>集いの火の定義（無ければ集いの火を出さない）。村の地図が手描きふうの絵に替えるときに使う。</summary>
     public GatheringFireRules? FireRules => _fireRules;
 
+    /// <summary>夜の焚き火の明るさ（昼は 0、夜は 1 まで）。村の地図が、集いの火の光の輪の強さに使う。</summary>
+    public float FireBrightness => _ambience.FireBrightness;
+
     /// <summary>燃えている集いの火の仮の絵。村の地図が、光の輪を出すかを見分けるのに使う。</summary>
     public Texture2D LitHearthTexture => _hearthLit;
 
@@ -521,6 +526,7 @@ public sealed class ResidentView
                 _hearths[region] = sprite;
             }
             var fire = FireOf(region);
+            sprite.Position = HearthFoot(region);
             sprite.Texture = GatheringFire.IsLit(fire) ? _hearthLit : _hearthOut;
             sprite.Modulate = GatheringFire.IsLit(fire) ? Colors.White : Stone;
             // 仮の絵は 1 枚なので、時代と火の具合の高さの違いは大きさで出す（石器のふつうの火が 1 倍）
@@ -534,19 +540,46 @@ public sealed class ResidentView
             ? (HearthFoot(region) - _terrainOrigin) / WorldScreen.TileSize
             : null;
 
-    /// <summary>地域の集いの火の足元（地図の座標）。地域の真ん中で、海なら地域の中のいちばん近い陸のマスの中心。</summary>
+    /// <summary>
+    /// 地域の集いの火の足元（地図の座標）。地域の真ん中から半マスずつ外へ探し、海岸でない陸で、建物と廃墟の中心から離れた最初の点。
+    /// 見つからなければ、地域の真ん中（海なら地域の中のいちばん近い陸のマスの中心）。
+    /// </summary>
     public Vector2 HearthFoot(int region)
     {
         var size = WorldScreen.TileSize;
-        var center = CenterOf(region);
-        var point = (center - _terrainOrigin) / size;
-        var world = _timeControl.Planet;
-        if (world is null || LandSpot.IsInland(world, (int)Mathf.Floor(point.X), (int)Mathf.Floor(point.Y)))
-        {
-            return center;
-        }
         var rect = _rules.Layout.TileRect(region, _rules.Rows);
-        return LandSpot.Nearest(world, rect, point) is { } land ? _terrainOrigin + new Vector2(Mathf.Floor(land.X * size), Mathf.Floor(land.Y * size)) : center;
+        var center = new Vector2(rect.Column + (rect.Width / 2f), rect.Row + (rect.Height / 2f));
+        var world = _timeControl.Planet;
+        var civilization = _timeControl.Civilization;
+        var taken = (civilization?.Buildings ?? []).Where(building => building.Region == region)
+            .Select(building => new Vector2(building.Column + 1, building.Row + 1))
+            .Concat((civilization?.Ruins ?? []).Where(ruin => ruin.Region == region).Select(ruin => new Vector2(ruin.Column + 1, ruin.Row + 1)))
+            .ToList();
+        for (var ring = 0; ring <= HearthSearchSteps; ring++)
+        {
+            for (var dy = -ring; dy <= ring; dy++)
+            {
+                for (var dx = -ring; dx <= ring; dx++)
+                {
+                    if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != ring)
+                    {
+                        continue;
+                    }
+                    var point = center + (new Vector2(dx, dy) * 0.5f);
+                    if (point.X < rect.Column || point.X >= rect.Column + rect.Width || point.Y < rect.Row || point.Y >= rect.Row + rect.Height
+                        || (world is not null && !LandSpot.IsInland(world, (int)Mathf.Floor(point.X), (int)Mathf.Floor(point.Y)))
+                        || taken.Any(spot => spot.DistanceTo(point) < HearthClearTiles))
+                    {
+                        continue;
+                    }
+                    return _terrainOrigin + new Vector2(Mathf.Floor(point.X * size), Mathf.Floor(point.Y * size));
+                }
+            }
+        }
+        var middle = _terrainOrigin + (center * size);
+        return world is not null && LandSpot.Nearest(world, rect, center) is { } land
+            ? _terrainOrigin + new Vector2(Mathf.Floor(land.X * size), Mathf.Floor(land.Y * size))
+            : middle;
     }
 
     // 集いの火を囲む輪の中の順番（ID の順）と、輪の人数。同じ地域で、その年に集まる日の、読みの印の無い人で数える
@@ -775,7 +808,9 @@ public sealed class ResidentView
                     case GatherSpot.Scattered:
                         return view.RandomPointIn(Resident.Region, id, _step + 1);
                     default:
-                        return hearth + new Vector2((CrowdHash.Next01(view._seed, id, _step) - 0.5f) * 16f, (CrowdHash.Next01(view._seed, id, _step + 1) - 0.5f) * 16f);
+                        // 火のまわり（輪の 2 倍の広さ）に散らばる。集いの火の定義が無ければ、今までどおり地域の真ん中の 16 px の中
+                        var spread = view._fireRules is { } rules ? rules.RingRadius * 4f : 16f;
+                        return hearth + new Vector2((CrowdHash.Next01(view._seed, id, _step) - 0.5f) * spread, (CrowdHash.Next01(view._seed, id, _step + 1) - 0.5f) * spread);
                 }
             }
             // 親しい人がいれば、その人の近くを歩く（見た目だけ）
