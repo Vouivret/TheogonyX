@@ -271,6 +271,11 @@
     "inventionBaseChance": 0.001,
     "inventionSpreadChance": 0.01
   },
+  "gatheringFire": {
+    "metres": [0.6, 0.9, 1.4, 2.0],
+    "richScale": 1.4,
+    "ringRadius": 18.0
+  },
   "ripple": {
     "woodScarceForestAtOrBelow": 30.0,
     "woodRichForestAtOrAbove": 70.0,

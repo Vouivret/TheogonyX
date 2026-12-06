@@ -305,7 +305,7 @@ public sealed class AmbienceView
     }
 
     // 仮の薪: 交差した 2 本の丸太。
-    private static Image CreatePlaceholderWood()
+    internal static Image CreatePlaceholderWood()
     {
         var size = WorldScreen.TileSize;
         var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
@@ -315,7 +315,7 @@ public sealed class AmbienceView
     }
 
     // 仮の炎: 外側が橙、内側が黄。
-    private static Image CreatePlaceholderFlame()
+    internal static Image CreatePlaceholderFlame()
     {
         var size = WorldScreen.TileSize;
         var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);

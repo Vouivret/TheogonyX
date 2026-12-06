@@ -251,6 +251,30 @@ public static class GameDataLoader
     }
 
     /// <summary>神託の連鎖（木と火）の定義（plan/feat-oracle-ripple.md）。rules.json に <c>ripple</c> が無ければ null（連鎖を計算しない）。</summary>
+    /// <summary>集いの火の見た目の調整値（`gatheringFire`）。無ければ null（集いの火を出さない）。</summary>
+    public static GatheringFireRules? ParseGatheringFire(string rulesJson)
+    {
+        if (Parse<GatheringFireSection>(rulesJson, "rules.json").GatheringFire is not { } section)
+        {
+            return null;
+        }
+        try
+        {
+            var rules = section.Deserialize<GatheringFireRules>(StrictOptions)
+                ?? throw new InvalidDataException("集いの火の定義が空: file=rules.json key=gatheringFire");
+            rules.Validate();
+            return rules;
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("集いの火の定義を読めない: file=rules.json key=gatheringFire", ex);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new InvalidDataException("集いの火の定義の値が範囲外: file=rules.json key=gatheringFire", ex);
+        }
+    }
+
     public static RippleRules? ParseRipple(string rulesJson)
     {
         if (Parse<RippleSection>(rulesJson, "rules.json").Ripple is not { } section)
@@ -680,6 +704,8 @@ public static class GameDataLoader
     private sealed record NeedsSection(JsonElement? Needs);
 
     private sealed record RippleSection(JsonElement? Ripple);
+
+    private sealed record GatheringFireSection(JsonElement? GatheringFire);
 
     private sealed record InventionFile(IReadOnlyList<InventionDef>? Inventions);
 

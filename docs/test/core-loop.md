@@ -21,6 +21,10 @@
 | TS-core-loop-010 | AC-core-loop-010 | 具合ごとの家のまわりの小物 | 受け入れ条件のとおり | 小物を選ぶ | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/RippleTests.cs` |
 | TS-core-loop-011 | AC-core-loop-011 | 物の具合の年表の行の保存 | 受け入れ条件のとおり | 書いて読み戻す | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/SaveDataTests.cs` |
 | TS-core-loop-013 | AC-core-loop-012 | 森林量の境の戻りの余裕 | 受け入れ条件のとおり | 具合を求める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/RippleTests.cs` |
+| TS-core-loop-014 | AC-core-loop-013 | 集いの火の絵の名前 | 受け入れ条件のとおり | 絵の名前を求める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/GatheringFireTests.cs` |
+| TS-core-loop-015 | AC-core-loop-014 | 表に無い時代と、集いの火の高さ | 受け入れ条件のとおり | 絵の名前と高さを求める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/GatheringFireTests.cs` |
+| TS-core-loop-016 | AC-core-loop-015 | 「集まる」日の行き先と、火が燃えているか | 受け入れ条件のとおり | 行き先を求める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/GatheringFireTests.cs` |
+| TS-core-loop-017 | なし（見た目） | 集いの火が地図に出て、火の具合で姿と集まり方が変わる | `game/` を Godot 4.7.2 で開く | 下の手順 | 下の手順のとおり | 手動 | — |
 | TS-core-loop-012 | なし（見た目） | 村の地図で、具合の違いが見える | `game/` を Godot 4.7.2 で開く | 下の手順 | 下の手順のとおり | 手動 | — |
 
 ## 手動テストの手順
@@ -34,5 +38,13 @@
    - 起動の引数で代えてもよい: 上の引数に `--village=9 --village-zoom=1` を足すと、教えを下さない場合に比べて、家のそばの薪の山が消えている（2026-12-06 に確かめた。村に入るのは、ほかの確認用の引数を済ませた後）。
 5. 出力パネルにエラー・警告が無いことを確かめる。
 
+### TS-core-loop-017
+1. 起動の引数 `-- --iso-seed=7 --demo-jumps=1 --demo-teach=9:SYM_FIRE:Worship:Revere --demo-years=1 --village=9 --village-zoom=2 --village-at=150,150` で起動し、村の真ん中に燃えている集いの火が、池でなく平らな地面の上に出ることを確かめる（2026-12-07 に確かめた）。
+2. `--demo-teach=9:SYM_FIRE:Taboo:Avoid` に替えて起動し、火が消えた姿（仮の絵では灰色の薪）になることを確かめる（2026-12-07 に確かめた）。
+3. 豊かな火の地域で「集まる」日の住人が火を囲んで輪になること、乏しい火の地域で火に寄らないことを確かめる（未確認。地域 9 は住人が 9 人で、集まる日の人が 1 人しか映らなかった）。
+4. 夜に、燃えている集いの火のまわりが光ることを確かめる（未確認）。
+5. 手描きふうの絵（`hearth_<時代>_lit` / `hearth_<時代>_out`）が納品されたら、時代ごとに姿が替わることを確かめる（未確認。絵は発注中）。
+6. 出力パネルにエラーが無いことを確かめる。
+
 ## 対象外
-- 焚き火を囲む輪（集まる人の動き）は、この段では作っていない（plan の未決）。
+- なし（焚き火を囲む輪は、2026-12-07 に集いの火として作った。TS-core-loop-017）。

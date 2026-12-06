@@ -86,6 +86,10 @@ public sealed class VillageActors
     private bool _synced;
     private readonly Sprite2D _glow;
     private (double X, double Y, float Alpha)? _fire;
+
+    // 集いの火（docs/domain/core-loop.md）の夜の光の輪と、燃えている集いの火の足元
+    private readonly Sprite2D _hearthGlow;
+    private (double X, double Y)? _hearth;
     private Color _ambient = Colors.White;
     private float _boost = 1f;
 
@@ -154,6 +158,9 @@ public sealed class VillageActors
             TextureFilter = CanvasItem.TextureFilterEnum.Linear,
         };
         ground.Root.AddChild(_glow);
+        _hearthGlow = (Sprite2D)_glow.Duplicate();
+        _hearthGlow.Name = "VillageHearthGlow";
+        ground.Root.AddChild(_hearthGlow);
         _icons = new Node2D { Name = "VillageNeedIcons", ZAsRelative = false, ZIndex = VillageGround.ActorZ + 1 };
         ground.Root.AddChild(_icons);
 
@@ -376,6 +383,21 @@ public sealed class VillageActors
         return props;
     }
 
+    // 集いの火の手描きふうの絵と、絵の 1 px の長さ（m）。絵がまだ無ければ null（今の地図の仮の絵を写す）
+    private (IsoArt Art, float Scale)? HearthArtOf(int region)
+    {
+        if (_residentView.FireRules is not { } rules)
+        {
+            return null;
+        }
+        var supplies = _timeControl.Supplies;
+        var fire = supplies is not null && region < supplies.Count ? supplies[region].Fire : SupplyLevel.Normal;
+        var era = _timeControl.RegionEra(region);
+        return Picture(GatheringFire.ArtName(era, fire, rules)) is { } art
+            ? (art, GatheringFire.MetresOf(era, fire, rules) / Tall(art))
+            : null;
+    }
+
     private IsoArt? Picture(string name)
     {
         if (!_pictures.TryGetValue(name, out var art))
@@ -465,6 +487,7 @@ public sealed class VillageActors
     {
         _prophetBody = null;
         _fire = null;
+        _hearth = null;
         _seen.Clear();
         _residents.Clear();
         _tasks.Clear();
@@ -482,7 +505,9 @@ public sealed class VillageActors
         }
         TickConstructions(delta);
         FadeBuildings(selected, delta);
-        ShowGlow();
+        ShowGlow(_glow, _fire);
+        // 集いの火は、燃えていれば夜だけ光る（昼の明るさが下がるほど強く）
+        ShowGlow(_hearthGlow, _hearth is { } hearth ? (hearth.X, hearth.Y, 1f - _daylight) : null);
         ShowBadges(scale, selected, showTasks);
     }
 
@@ -585,7 +610,7 @@ public sealed class VillageActors
     private static bool IsMirrored(string name) =>
         name.StartsWith("Resident", StringComparison.Ordinal) || name.StartsWith("Prophet", StringComparison.Ordinal)
         || name.StartsWith("GodProphet", StringComparison.Ordinal) || name.StartsWith("Grave", StringComparison.Ordinal) || name.StartsWith("Campfire", StringComparison.Ordinal)
-        || name.StartsWith("Mark", StringComparison.Ordinal);
+        || name.StartsWith("Mark", StringComparison.Ordinal) || name.StartsWith("Hearth", StringComparison.Ordinal);
 
     private void Mirror(Sprite2D source, bool shown)
     {
@@ -615,6 +640,17 @@ public sealed class VillageActors
         {
             hand = (_residentArt[pick.Name], _personScale);
             childArt = pick.Child;
+        }
+        var hearthRegion = 0;
+        var isHearth = name.StartsWith("Hearth", StringComparison.Ordinal) && int.TryParse(name.AsSpan("Hearth".Length), out hearthRegion);
+        if (isHearth && HearthArtOf(hearthRegion) is { } hearthArt)
+        {
+            // 今の地図では仮の絵を大きさで時代と具合に合わせているので、その分は戻して、手描きふうの絵の高さにする
+            hand = (hearthArt.Art, hearthArt.Scale / MathF.Max(source.Scale.Y, 0.01f));
+        }
+        if (isHearth && source.Texture == _residentView.LitHearthTexture)
+        {
+            _hearth = (x, y);
         }
         if (!_people.TryGetValue(id, out var proxy))
         {
@@ -688,18 +724,18 @@ public sealed class VillageActors
     }
 
     // 夜の焚き火の光の輪（足元の地面の円なので、画面では横長の楕円）。環境光が暗いぶん、色を強くして打ち消す
-    private void ShowGlow()
+    private void ShowGlow(Sprite2D glow, (double X, double Y, float Alpha)? light)
     {
-        if (_fire is not { } fire || fire.Alpha <= 0.01f)
+        if (light is not { } fire || fire.Alpha <= 0.01f)
         {
-            _glow.Visible = false;
+            glow.Visible = false;
             return;
         }
-        _glow.Visible = true;
-        _glow.Position = _ground.Foot(fire.X, fire.Y) + new Vector2(0f, -0.4f);
-        _glow.Scale = new Vector2(GlowMetres * 2f, GlowMetres) / _glow.Texture.GetWidth();
+        glow.Visible = true;
+        glow.Position = _ground.Foot(fire.X, fire.Y) + new Vector2(0f, -0.4f);
+        glow.Scale = new Vector2(GlowMetres * 2f, GlowMetres) / glow.Texture.GetWidth();
         var strength = fire.Alpha * 1.3f;
-        _glow.Modulate = new Color(
+        glow.Modulate = new Color(
             strength / MathF.Max(_ambient.R, 0.12f), 0.62f * strength / MathF.Max(_ambient.G, 0.12f), 0.28f * strength / MathF.Max(_ambient.B, 0.12f), 1f);
     }
 

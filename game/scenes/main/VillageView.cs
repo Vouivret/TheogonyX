@@ -420,7 +420,7 @@ public sealed class VillageView : IMapAnchor
         }
         else
         {
-            _ground!.Build(VillageActors.Pads(_timeControl, _terrain.Projection, Region));
+            _ground!.Build(PadsWithHearth());
             _people!.SyncBuildings();
         }
         ApplyLayer();
@@ -442,7 +442,7 @@ public sealed class VillageView : IMapAnchor
         _viewport.AddChild(_ground.Root);
         _viewport.AddChild(_ground.Shadows);
         _viewport.AddChild(_ground.Actors);
-        _ground.Build(VillageActors.Pads(_timeControl, _terrain.Projection, Region));
+        _ground.Build(PadsWithHearth());
         _people = new VillageActors(_owner, _timeControl, _ground, _terrain.Projection, Region, _seed, _residents);
         _people.SyncBuildings();
         _markSignature = null;
@@ -519,6 +519,17 @@ public sealed class VillageView : IMapAnchor
             holder.Position = new Vector2((float)screenX, (float)screenY);
             holder.Scale = Vector2.One * MathF.Max(MarkMetresPerDot, MinMarkHud / (local.Size.X * _scale));
         }
+    }
+
+    // 建物と廃墟の中心に、集いの火の場所を足す（火のまわりも水と草木をどけて平らにする）
+    private List<(double X, double Y)> PadsWithHearth()
+    {
+        var pads = VillageActors.Pads(_timeControl, _terrain!.Projection, Region);
+        if (_residents.HearthTile(Region) is { } tile)
+        {
+            pads.Add(_terrain.Projection.ToMeters(tile.X, tile.Y));
+        }
+        return pads;
     }
 
     // 建物の集まりの真ん中にいちばん近い建物（無ければ村の真ん中）

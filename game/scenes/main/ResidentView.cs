@@ -63,6 +63,12 @@ public sealed class ResidentView
     private readonly Vector2 _terrainOrigin;
     private readonly Dictionary<int, Walker> _walkers = [];
     private readonly Dictionary<int, Sprite2D> _graves = [];
+
+    // 集いの火（docs/domain/core-loop.md）。住人のいる地域ごとに 1 つ。定義が無ければ出さない
+    private readonly GatheringFireRules? _fireRules;
+    private readonly Dictionary<int, Sprite2D> _hearths = [];
+    private readonly Texture2D _hearthLit;
+    private readonly Texture2D _hearthOut;
     private readonly Texture2D[] _dolls;
     private readonly Texture2D _graveTexture;
     private readonly ResidentIconSettings _icons;
@@ -84,9 +90,19 @@ public sealed class ResidentView
     public event System.Action? FamilyWatched;
 
     /// <param name="owner">ノードを探すためのシーンの根。</param>
-    public ResidentView(Node owner, TimeControl timeControl, CivilizationRules rules, NeedsRules needs, AmbienceView ambience, int seed, ResidentIconSettings icons)
+    public ResidentView(
+        Node owner, TimeControl timeControl, CivilizationRules rules, NeedsRules needs, AmbienceView ambience, int seed, ResidentIconSettings icons,
+        GatheringFireRules? fireRules = null)
     {
         _timeControl = timeControl;
+        _fireRules = fireRules;
+        // 集いの火の仮の絵: 燃えている火は今の焚き火の薪に炎を重ね、消えた火は薪だけを灰色にする
+        var wood = AmbienceView.CreatePlaceholderWood();
+        var lit = AmbienceView.CreatePlaceholderWood();
+        var flame = AmbienceView.CreatePlaceholderFlame();
+        lit.BlendRect(flame, new Rect2I(0, 0, flame.GetWidth(), flame.GetHeight()), Vector2I.Zero);
+        _hearthLit = ImageTexture.CreateFromImage(lit);
+        _hearthOut = ImageTexture.CreateFromImage(wood);
         _icons = icons;
         _rules = rules;
         _needs = needs;
@@ -254,6 +270,8 @@ public sealed class ResidentView
                 _ => Colors.White,
             };
         }
+
+        SyncHearths(people);
 
         var graves = residents?.Graves ?? [];
         var shownGraves = graves.Select(grave => grave.ResidentId).ToHashSet();
@@ -458,6 +476,83 @@ public sealed class ResidentView
         return _terrainOrigin + (nearest is { } center ? new Vector2(Mathf.Floor(center.X * size), Mathf.Floor(center.Y * size)) : point);
     }
 
+    /// <summary>集いの火の定義（無ければ集いの火を出さない）。村の地図が手描きふうの絵に替えるときに使う。</summary>
+    public GatheringFireRules? FireRules => _fireRules;
+
+    /// <summary>燃えている集いの火の仮の絵。村の地図が、光の輪を出すかを見分けるのに使う。</summary>
+    public Texture2D LitHearthTexture => _hearthLit;
+
+    // 地域の火の具合（まだ求めていなければふつう）
+    private SupplyLevel FireOf(int region) =>
+        _timeControl.Supplies is { } supplies && region >= 0 && region < supplies.Count ? supplies[region].Fire : SupplyLevel.Normal;
+
+    // 住人のいる地域ごとに集いの火を置き、時代と火の具合で姿を替える。住人がいなくなった地域の火は消す
+    private void SyncHearths(IReadOnlyList<Resident> people)
+    {
+        if (_fireRules is not { } rules)
+        {
+            return;
+        }
+        var regions = people.Select(person => person.Region).ToHashSet();
+        foreach (var region in _hearths.Keys.Where(region => !regions.Contains(region)).ToList())
+        {
+            _hearths[region].QueueFree();
+            _hearths.Remove(region);
+        }
+        foreach (var region in regions)
+        {
+            if (!_hearths.TryGetValue(region, out var sprite))
+            {
+                sprite = new Sprite2D
+                {
+                    Name = $"Hearth{region}",
+                    Centered = false,
+                    Offset = new Vector2(-WorldScreen.TileSize / 2f, -WorldScreen.TileSize),
+                    Position = HearthFoot(region),
+                };
+                _layer.AddChild(sprite);
+                _hearths[region] = sprite;
+            }
+            var fire = FireOf(region);
+            sprite.Texture = GatheringFire.IsLit(fire) ? _hearthLit : _hearthOut;
+            sprite.Modulate = GatheringFire.IsLit(fire) ? Colors.White : Stone;
+            // 仮の絵は 1 枚なので、時代と火の具合の高さの違いは大きさで出す（石器のふつうの火が 1 倍）
+            sprite.Scale = Vector2.One * (GatheringFire.MetresOf(_timeControl.RegionEra(region), fire, rules) / rules.Metres[0]);
+        }
+    }
+
+    /// <summary>地域の集いの火の足元（星のマスの座標）。集いの火が無い地域なら null。村の地図が、火のまわりの地面を平らにするのに使う。</summary>
+    public Vector2? HearthTile(int region) =>
+        _fireRules is not null && _timeControl.Residents?.People.Any(person => person.Region == region) == true
+            ? (HearthFoot(region) - _terrainOrigin) / WorldScreen.TileSize
+            : null;
+
+    /// <summary>地域の集いの火の足元（地図の座標）。地域の真ん中で、海なら地域の中のいちばん近い陸のマスの中心。</summary>
+    public Vector2 HearthFoot(int region)
+    {
+        var size = WorldScreen.TileSize;
+        var center = CenterOf(region);
+        var point = (center - _terrainOrigin) / size;
+        var world = _timeControl.Planet;
+        if (world is null || LandSpot.IsInland(world, (int)Mathf.Floor(point.X), (int)Mathf.Floor(point.Y)))
+        {
+            return center;
+        }
+        var rect = _rules.Layout.TileRect(region, _rules.Rows);
+        return LandSpot.Nearest(world, rect, point) is { } land ? _terrainOrigin + new Vector2(Mathf.Floor(land.X * size), Mathf.Floor(land.Y * size)) : center;
+    }
+
+    // 集いの火を囲む輪の中の順番（ID の順）と、輪の人数。同じ地域で、その年に集まる日の、読みの印の無い人で数える
+    private (int Rank, int Count) HearthSlot(Resident person)
+    {
+        var ring = (_timeControl.Residents?.People ?? [])
+            .Where(other => other.Region == person.Region && other.Task == ResidentTask.Gather && MarkOf(other) is null)
+            .Select(other => other.Id)
+            .Order()
+            .ToList();
+        return (Mathf.Max(0, ring.IndexOf(person.Id)), Mathf.Max(1, ring.Count));
+    }
+
     private Vector2 CenterOf(int region)
     {
         var size = WorldScreen.TileSize;
@@ -632,7 +727,21 @@ public sealed class ResidentView
             }
             if (Resident.Task == ResidentTask.Gather)
             {
-                return view.CenterOf(Resident.Region) + new Vector2((CrowdHash.Next01(view._seed, id, _step) - 0.5f) * 16f, (CrowdHash.Next01(view._seed, id, _step + 1) - 0.5f) * 16f);
+                // 集いの火があれば、火の具合で行き先を替える（豊かなら輪、乏しければ地域の中に散らばる）
+                var fire = view._fireRules is null ? SupplyLevel.Normal : view.FireOf(Resident.Region);
+                var hearth = view._fireRules is null ? view.CenterOf(Resident.Region) : view.HearthFoot(Resident.Region);
+                switch (GatheringFire.SpotOf(fire))
+                {
+                    case GatherSpot.Ring:
+                        var (rank, count) = view.HearthSlot(Resident);
+                        var radius = view._fireRules!.RingRadius;
+                        var angle = (rank + 0.25f) / count * Mathf.Tau;
+                        return hearth + new Vector2(Mathf.Floor(Mathf.Cos(angle) * radius), Mathf.Floor(Mathf.Sin(angle) * radius * 0.6f) + 2f);
+                    case GatherSpot.Scattered:
+                        return view.RandomPointIn(Resident.Region, id, _step + 1);
+                    default:
+                        return hearth + new Vector2((CrowdHash.Next01(view._seed, id, _step) - 0.5f) * 16f, (CrowdHash.Next01(view._seed, id, _step + 1) - 0.5f) * 16f);
+                }
             }
             // 親しい人がいれば、その人の近くを歩く（見た目だけ）
             if (view.FriendOf(Resident) is { } friendId && view._walkers.TryGetValue(friendId, out var friend) && friend.Resident.Region == Resident.Region)
