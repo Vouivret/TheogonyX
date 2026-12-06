@@ -170,6 +170,22 @@ public sealed class VillageGround
             || (dx < _terrain.RiverSpread + CoarseStep && dy < VillageTerrain.RiverReach + CoarseStep);
     }
 
+    /// <summary>(x, y) からいちばん近い木（<paramref name="minimum"/> m より離れた木だけ）の村の座標。木が無ければ null。</summary>
+    public (double X, double Y)? NearestPlant(double x, double y, double minimum)
+    {
+        (double X, double Y)? best = null;
+        var bestDistance = double.MaxValue;
+        foreach (var plant in _terrain.Plants())
+        {
+            var distance = ((plant.X - x) * (plant.X - x)) + ((plant.Y - y) * (plant.Y - y));
+            if (distance >= minimum * minimum && distance < bestDistance)
+            {
+                (best, bestDistance) = ((plant.X, plant.Y), distance);
+            }
+        }
+        return best;
+    }
+
     public bool IsWater(double x, double y) => _terrain.WaterEdge(x, y) <= 0;
 
     /// <summary>格子の点の高さを、まわりとつないで読む（人の足元に毎フレーム使う）。</summary>

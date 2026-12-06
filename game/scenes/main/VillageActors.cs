@@ -13,6 +13,7 @@ namespace TheogonyX.Scenes.Main;
 /// 家は、作り置きの絵（<c>&lt;種類&gt;_NN</c>。無ければ種類の 1 枚）から星のシードと建物の番号で選び、反転・大きさ・色味を揺らして、まわりに小物を置く（<see cref="VillageHouseLook"/>）。
 /// 予言者と選んだ住人を手前から隠す建物は、半透明にする。
 /// 夜は、焚き火の足元に加算の光の輪を出し（置き場所は今の地図と同じ。新しく決めない）、人は見えるよう明るくする。
+/// 新しく建つ家（一度に 2 軒まで）は、丸太が近くの木から 2 回運ばれて足場が積み上がり、家が現れる（今の地図の建てる演出に合わせる。長さ 1 秒ずつ。仮）。
 /// TODO(AI_UNSURE): 光の輪の半径 14 m、夜に人を明るくする下限（環境光の明るさの 0.5 倍）、半透明の濃さ 0.4 と、半透明になるまでの 0.25 秒、建物の幅（小屋・木の家 7 m、れんがの家・建て増し 8 m、工房 8.5 m、祠 6.5 m、廃墟 7 m）、小物の幅（<see cref="PropArt"/>）、座った予言者の高さ 1.2 m、
 /// 墓と読みの跡の今のドット絵の 1 px を 0.1 m にすること、欲求の印の画面の大きさ、住人のクリックを受ける最小の広さは、AI が写真に合わせて仮に決めた。
 /// </summary>
@@ -31,6 +32,10 @@ public sealed class VillageActors
 
     // 建物の下の辺の中央（今の地図の足元）から、2 × 2 マスの中心までのマス数
     private const float BuildingCentre = 1f;
+
+    // 建てる演出（今の地図と同じ。丸太が木のある所から 2 回運ばれて足場が積み上がり、家が現れる）。一度に 2 軒までの建築だけ見せる
+    private const int MaxAnimated = 2;
+    private const float ConstructLeg = 1f;
 
     // 夜の焚き火の光の輪の、地面での半径（m）と、夜に人（住人・予言者）が見えるよう明るくする下限（環境光の明るさのこの割合まで）
     private const float GlowMetres = 14f;
@@ -77,6 +82,8 @@ public sealed class VillageActors
     private readonly Node2D _icons;
     private Node2D? _needRow;
     private (Sprite2D Sprite, IsoArt Art)? _prophetBody;
+    private readonly List<Construction> _constructions = [];
+    private bool _synced;
     private readonly Sprite2D _glow;
     private (double X, double Y, float Alpha)? _fire;
     private Color _ambient = Colors.White;
@@ -99,6 +106,23 @@ public sealed class VillageActors
     private sealed record Placed(Sprite2D Sprite, Sprite2D Shadow, float Scale, IsoArt Art, List<Prop> Props)
     {
         public float See { get; set; } = 1f;
+
+        // 建ち上がった割合（1 が建ち終わり）
+        public float Built { get; set; } = 1f;
+    }
+
+    // 建っている最中の家の、足場と丸太の運び
+    private sealed class Construction(Placed placed, VillageScaffold scaffold, (double X, double Y) site, (double X, double Y)? source)
+    {
+        public Placed Placed { get; } = placed;
+
+        public VillageScaffold Scaffold { get; } = scaffold;
+
+        public (double X, double Y) Site { get; } = site;
+
+        public (double X, double Y)? Source { get; } = source;
+
+        public float Elapsed { get; set; }
     }
 
     // 家のまわりの小物 1 つ（足元の村の座標を持つ）
@@ -201,6 +225,10 @@ public sealed class VillageActors
             }
             _buildings.Remove(key);
         }
+        // 新しく建った家が少数のときだけ、建てる演出を見せる（読み込み・跳躍で一度に増えたときと、村を作った最初は省く）
+        var fresh = wanted.Keys.Where(key => !_buildings.ContainsKey(key) && !key.Ruin && key.Type.IsHouse()).ToList();
+        var animate = _synced && fresh.Count is > 0 and <= MaxAnimated;
+        _synced = true;
         foreach (var (key, (column, row)) in wanted)
         {
             var (x, y) = _projection.ToMeters(column + BuildingCentre, row + BuildingCentre);
@@ -247,7 +275,60 @@ public sealed class VillageActors
             {
                 sprite.Position += new Vector2(0f, -0.01f);
             }
-            _buildings[key] = new Placed(sprite, shadow, scale, art, house ? PropsAround(id, x, y) : []);
+            var placed = new Placed(sprite, shadow, scale, art, house ? PropsAround(id, x, y) : []);
+            _buildings[key] = placed;
+            if (animate && fresh.Contains(key))
+            {
+                Construct(placed, x, y);
+            }
+        }
+    }
+
+    private void Construct(Placed placed, double x, double y)
+    {
+        var scaffold = new VillageScaffold { Name = "VillageScaffold", Position = placed.Sprite.Position };
+        _ground.Actors.AddChild(scaffold);
+        placed.Built = 0f;
+        _constructions.Add(new Construction(placed, scaffold, (x, y), _ground.NearestPlant(x, y, 12)));
+    }
+
+    // 建てる演出を進める。家は足場が建ち上がるまで隠し、その後に現れる
+    private void TickConstructions(float delta)
+    {
+        foreach (var work in _constructions.ToList())
+        {
+            work.Elapsed += delta;
+            var elapsed = work.Elapsed;
+            var placed = work.Placed;
+            if (!GodotObject.IsInstanceValid(placed.Sprite) || !_buildings.ContainsValue(placed))
+            {
+                work.Scaffold.QueueFree();
+                _constructions.Remove(work);
+                continue;
+            }
+            var trip = Math.Clamp(elapsed % ConstructLeg / ConstructLeg, 0f, 1f);
+            var building = elapsed < ConstructLeg * 2f;
+            work.Scaffold.Visible = building;
+            work.Scaffold.Position = placed.Sprite.Position;
+            work.Scaffold.Progress = building ? Mathf.Lerp(0.05f, 1f, Math.Min(elapsed / (ConstructLeg * 2f), 1f)) : 1f;
+            work.Scaffold.LogOffset = building && work.Source is { } source
+                ? new Vector2((float)(source.X - work.Site.X), (float)(source.Y - work.Site.Y)) * (1f - trip)
+                : null;
+            placed.Built = Math.Clamp((elapsed - (ConstructLeg * 2f)) / ConstructLeg, 0f, 1f);
+            var shown = placed.Built > 0f;
+            placed.Shadow.Visible &= shown;
+            foreach (var prop in placed.Props)
+            {
+                prop.Sprite.Visible = placed.Built >= 1f;
+                prop.Shadow.Visible &= placed.Built >= 1f;
+            }
+            if (elapsed >= ConstructLeg * 3f)
+            {
+                placed.Built = 1f;
+                placed.Shadow.Visible = true;
+                work.Scaffold.QueueFree();
+                _constructions.Remove(work);
+            }
         }
     }
 
@@ -399,6 +480,7 @@ public sealed class VillageActors
                 _people.Remove(id);
             }
         }
+        TickConstructions(delta);
         FadeBuildings(selected, delta);
         ShowGlow();
         ShowBadges(scale, selected, showTasks);
@@ -431,7 +513,7 @@ public sealed class VillageActors
                 covers = building.Sprite.Position.Y > footY[index] && rect.Intersects(targets[index]);
             }
             building.See = Mathf.MoveToward(building.See, covers ? SeeThrough : 1f, delta / SeeSeconds);
-            building.Sprite.Modulate = building.Sprite.Modulate with { A = building.See };
+            building.Sprite.Modulate = building.Sprite.Modulate with { A = building.See * building.Built };
         }
     }
 
