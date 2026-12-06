@@ -365,6 +365,13 @@ public partial class WorldCore : Node2D
                 {
                     timeControl.Pause();
                 }
+                // 年表は件数に上限があり死亡の行で埋まるので、進めた間に残った木と火の具合の行をログにも出す
+                var from = timeControl.World.Year - years;
+                foreach (var entry in timeControl.History?.Entries.Where(entry => entry.Year > from
+                    && entry.Type is HistoryEventType.SupplyScarce or HistoryEventType.SupplyRich) ?? [])
+                {
+                    GD.Print($"event=demo_{(entry.Type == HistoryEventType.SupplyScarce ? "supply_scarce" : "supply_rich")} year={entry.Year} region={entry.Region} symbolId={entry.SymbolId} dogmaType={entry.DogmaType}");
+                }
                 _screen!.Refresh();
             }
             else if (arg.StartsWith("--demo-region=", StringComparison.Ordinal) && int.TryParse(arg.AsSpan("--demo-region=".Length), out var region))

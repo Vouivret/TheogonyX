@@ -51,7 +51,7 @@
 年を進めた状態の画面を、動画の書き出しで 1 コマずつ見るための引数（`--` の後ろに付ける）。
 
 - `--demo-jumps=N`: 起動後に 100 年跳躍を N 回行う。
-- `--demo-years=N`: 起動後に 1 年ずつ N 年進める。
+- `--demo-years=N`: 起動後に 1 年ずつ N 年進める。進めた間に年表に残った木と火の具合の行（乏しく・豊かになった）を、`event=demo_supply_scarce` / `event=demo_supply_rich` としてログにも出す（年表は件数に上限があり、ほかの行で埋まるため）。
 - `--demo-region=R`: 地域 R の情報の引き出しを開く。
 - `--demo-teach=地域:記号:種別:読み`: その地域の住人全員が教えを信じ、教えが立ったことを年表に残す（例: `--demo-teach=5:SYM_TREE:Destruction:Clear`。種別は `DogmaType`、読みは `OracleReading` の名前）。引数は書いた順に行うので、`--demo-jumps` より前に書くと、教えの後に年が進む。
 - `--old-map`: 斜め見下ろしの地図を作らず、今までの地図で起動する。
