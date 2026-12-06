@@ -275,7 +275,7 @@ public sealed class VillageView : IMapAnchor
         ApplySun();
         if (_layer == 0)
         {
-            _people!.Process(_scale, _residents.SelectedId, showTasks: _step == _settings.Village.ViewMeters.Count - 1);
+            _people!.Process(_scale, _residents.SelectedId, showTasks: _step >= 1);
         }
         SyncMarks();
         Show();
