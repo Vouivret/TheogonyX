@@ -14,6 +14,7 @@ namespace TheogonyX.Scenes.Main;
 /// 予言者と選んだ住人を手前から隠す建物は、半透明にする。
 /// 夜は、焚き火の足元に加算の光の輪を出し（置き場所は今の地図と同じ。新しく決めない）、人は見えるよう明るくする。
 /// 新しく建つ家（一度に 2 軒まで）は、丸太が近くの木から 2 回運ばれて足場が積み上がり、家が現れる（今の地図の建てる演出に合わせる。長さ 1 秒ずつ。仮）。
+/// 住人は、歩くときに小さく弾み、走るときは速く大きく弾んで前へ傾く（揺れの大きさは仮）。
 /// TODO(AI_UNSURE): 光の輪の半径 14 m、夜に人を明るくする下限（環境光の明るさの 0.5 倍）、半透明の濃さ 0.4 と、半透明になるまでの 0.25 秒、建物の幅（小屋・木の家 7 m、れんがの家・建て増し 8 m、工房 8.5 m、祠 6.5 m、廃墟 7 m）、小物の幅（<see cref="PropArt"/>）、座った予言者の高さ 1.2 m、
 /// 墓と読みの跡の今のドット絵の 1 px を 0.1 m にすること、欲求の印の画面の大きさ、住人のクリックを受ける最小の広さは、AI が写真に合わせて仮に決めた。
 /// </summary>
@@ -36,6 +37,15 @@ public sealed class VillageActors
     // 建てる演出（今の地図と同じ。丸太が木のある所から 2 回運ばれて足場が積み上がり、家が現れる）。一度に 2 軒までの建築だけ見せる
     private const int MaxAnimated = 2;
     private const float ConstructLeg = 1f;
+
+    // 歩きの揺れ: 1 秒の回数・上下の弾み（m）・左右の傾き（rad）、走るときの前への傾き（rad）
+    private const float WalkHz = 1.8f;
+    private const float WalkBounce = 0.05f;
+    private const float WalkRoll = 0.04f;
+    private const float RunHz = 3.2f;
+    private const float RunBounce = 0.16f;
+    private const float RunRoll = 0.08f;
+    private const float RunLean = 0.2f;
 
     // 夜の焚き火の光の輪の、地面での半径（m）と、夜に人（住人・予言者）が見えるよう明るくする下限（環境光の明るさのこの割合まで）
     private const float GlowMetres = 14f;
@@ -82,6 +92,7 @@ public sealed class VillageActors
     private readonly Node2D _icons;
     private Node2D? _needRow;
     private (Sprite2D Sprite, IsoArt Art)? _prophetBody;
+    private double _time;
     private readonly List<Construction> _constructions = [];
     private bool _synced;
     private readonly Sprite2D _glow;
@@ -486,6 +497,7 @@ public sealed class VillageActors
     public void Process(float scale, int? selected, bool showTasks, float delta)
     {
         _prophetBody = null;
+        _time += delta;
         _fire = null;
         _hearth = null;
         _seen.Clear();
@@ -688,6 +700,14 @@ public sealed class VillageActors
         sprite.Position = position;
         sprite.Scale = Vector2.One * scale;
         sprite.Rotation = source.GlobalRotation;
+        if (isResident && _residentView.GaitOf(resident) is { } gait && MathF.Abs(source.GlobalRotation) < 0.01f)
+        {
+            // 歩きの揺れ（上下の弾みと左右の傾き）。走るときは速く・大きく、進む向きへ少し前に傾ける
+            var (frequency, bounce, roll, lean) = gait.Running ? (RunHz, RunBounce, RunRoll, RunLean) : (WalkHz, WalkBounce, WalkRoll, 0f);
+            var phase = (float)((_time * frequency) + (resident * 0.37)) * MathF.Tau;
+            sprite.Position -= new Vector2(0f, MathF.Abs(MathF.Sin(phase)) * bounce);
+            sprite.Rotation = (MathF.Sin(phase) * roll) + (gait.Direction * lean);
+        }
         sprite.Modulate = source.Modulate * source.SelfModulate;
         if (isResident || name.Contains("Prophet", StringComparison.Ordinal))
         {

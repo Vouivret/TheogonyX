@@ -103,7 +103,7 @@
     "secondsPerYear": 600.0
   },
   "ambience": {
-    "cycleSeconds": 12.0,
+    "cycleSeconds": 120.0,
     "cycleColors": ["#FFFFFF", "#D27D2C", "#30346D", "#DEEED6"],
     "chaosColor": "red",
     "destroyedColor": "blood"

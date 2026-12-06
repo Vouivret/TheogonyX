@@ -18,7 +18,6 @@ public sealed class ResidentView
 {
     private const int DollWidth = 10;
     private const int DollHeight = 14;
-    private const float WalkSpeed = 8f; // 1 秒に進む px
     private const float RampageSpeedFactor = 3f;
     private const float PauseSeconds = 1.5f;
     private const float ArrivedDistance = 0.5f;
@@ -57,6 +56,9 @@ public sealed class ResidentView
     private readonly CivilizationRules _rules;
     private readonly NeedsRules _needs;
     private readonly AmbienceView _ambience;
+
+    // 地図の 1 px が、村の地図でいくつか（m）。歩く速さを m/s で決めるのに使う
+    private readonly float _metresPerPixel;
     private readonly uint _seed;
     private readonly SubViewport _viewport;
     private readonly Node2D _layer;
@@ -92,8 +94,9 @@ public sealed class ResidentView
     /// <param name="owner">ノードを探すためのシーンの根。</param>
     public ResidentView(
         Node owner, TimeControl timeControl, CivilizationRules rules, NeedsRules needs, AmbienceView ambience, int seed, ResidentIconSettings icons,
-        GatheringFireRules? fireRules = null)
+        GatheringFireRules? fireRules = null, float tileMeters = 25f)
     {
+        _metresPerPixel = tileMeters / WorldScreen.TileSize;
         _timeControl = timeControl;
         _fireRules = fireRules;
         // 集いの火の仮の絵: 燃えている火は今の焚き火の薪に炎を重ね、消えた火は薪だけを灰色にする
@@ -200,6 +203,10 @@ public sealed class ResidentView
         var names = child ? ChildArtNames : AdultArtNames;
         return (names[id % names.Count], child);
     }
+
+    /// <summary>住人の今の動き（村の地図の揺れに使う）。動いていない・描いていなければ null。向きは行き先が右（+1）か左（-1）か。</summary>
+    public (bool Running, float Direction)? GaitOf(int id) =>
+        _walkers.TryGetValue(id, out var walker) && walker.Moving ? (walker.Running, walker.Direction) : null;
 
     private bool IsChild(Resident person) => person.AgeIn(_timeControl.World.Year) < _needs.AdultAge;
 
@@ -596,6 +603,7 @@ public sealed class ResidentView
     private sealed class Walker(Sprite2D node, Resident resident)
     {
         private Vector2? _target;
+        private float _speed;
         private float _pause;
         private uint _step;
         private bool _wasNight;
@@ -603,6 +611,15 @@ public sealed class ResidentView
         private Sprite2D? _taskIcon;
 
         public Sprite2D Node { get; } = node;
+
+        /// <summary>今のフレームで歩いているか。</summary>
+        public bool Moving { get; private set; }
+
+        /// <summary>走っているか。</summary>
+        public bool Running { get; private set; }
+
+        /// <summary>行き先が右（+1）か左（-1）か。</summary>
+        public float Direction { get; private set; } = 1f;
 
         /// <summary>頭上の行動の印を替える（null なら消す）。夜に横になっている間は出さない。</summary>
         public void SetTaskIcon(Texture2D? texture)
@@ -648,6 +665,7 @@ public sealed class ResidentView
         {
             // 夜に横になっている間は、行動の印も一緒に倒れるので出さない
             _taskIcon?.Visible = Node.Rotation == 0f;
+            Moving = false;
             if (night != _wasNight)
             {
                 _wasNight = night;
@@ -669,8 +687,14 @@ public sealed class ResidentView
             {
                 SetCarrying(false);
             }
-            _target ??= night ? NightSpot(buildings, view) : DaySpot(buildings, view);
-            var speed = WalkSpeed * (Resident.Breakdown == BreakdownKind.Rampage ? RampageSpeedFactor : 1f);
+            if (_target is null)
+            {
+                _target = night ? NightSpot(buildings, view) : DaySpot(buildings, view);
+                Plan(view);
+            }
+            var speed = _speed * (Resident.Breakdown == BreakdownKind.Rampage ? RampageSpeedFactor : 1f);
+            Direction = _target.Value.X >= Node.Position.X ? 1f : -1f;
+            Moving = Node.Position.DistanceTo(_target.Value) > ArrivedDistance;
             Node.Position = Node.Position.MoveToward(_target.Value, speed * delta);
             if (Node.Position.DistanceTo(_target.Value) > ArrivedDistance)
             {
@@ -685,6 +709,17 @@ public sealed class ResidentView
             _target = null;
             _step++;
             _pause = PauseSeconds * (0.5f + CrowdHash.Next01(view._seed, (uint)Resident.Id, _step + 0x8000));
+        }
+
+        // 行き先を選んだとき、距離と今の昼か夜の残り時間から、歩くか走るかと速さを決める（見た目だけ。docs/domain/camera-views.md の「住人の歩き方」）
+        private void Plan(ResidentView view)
+        {
+            var meters = Node.Position.DistanceTo(_target!.Value) * view._metresPerPixel;
+            var individual = ResidentPace.Individual((int)view._seed, Resident.Id);
+            var (metresPerSecond, running) = ResidentPace.Choose(
+                meters, view._ambience.SecondsUntilChange, Resident.AgeIn(view._timeControl.World.Year), individual);
+            _speed = metresPerSecond / view._metresPerPixel;
+            Running = running || Resident.Breakdown == BreakdownKind.Rampage;
         }
 
         // その年のタスクの場所。祠・工房のタスクはその建物、集まるなら地域の真ん中、ほかは地域の中のどこか

@@ -113,6 +113,9 @@ public sealed class AmbienceView
     /// <summary>昼夜の周期を数え始めてからの経過秒。斜め見下ろしの地図の太陽も、この時計で動く。</summary>
     public double CycleSeconds => _cycleSeconds;
 
+    /// <summary>今の昼か夜があと何秒で替わるか。</summary>
+    public double SecondsUntilChange => CampfireLight.SecondsUntilChange(_cycleSeconds, _rules);
+
     /// <summary>画面の確認用: 昼夜の時計をこの秒で止める。</summary>
     public double? FixedCycleSeconds { get; set; }
 

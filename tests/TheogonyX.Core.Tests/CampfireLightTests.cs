@@ -13,6 +13,20 @@ public class CampfireLightTests
             TestRules.Ambience);
 
     [Theory]
+    [Trait("TS", "TS-ambience-007")]
+    [InlineData(0.0, 3.0)] // 青空から夕焼けまで
+    [InlineData(2.0, 1.0)]
+    [InlineData(3.5, 5.5)] // 夕焼けから朝まで（夜）
+    [InlineData(7.5, 1.5)]
+    [InlineData(9.0, 6.0)] // 朝から次の夕焼けまで
+    [InlineData(11.0, 4.0)]
+    [InlineData(16.5, 4.5)] // 12 秒で周期が戻る（4.5 秒の位置は夜）
+    public void SecondsUntilChange_昼と夜の境まで_残りの秒を返す(double seconds, double left)
+    {
+        Assert.Equal(left, CampfireLight.SecondsUntilChange(seconds, TestRules.Ambience), 0.001);
+    }
+
+    [Theory]
     [Trait("TS", "TS-visual-effects-001")]
     [InlineData(0.0)] // 青空
     [InlineData(1.5)]
