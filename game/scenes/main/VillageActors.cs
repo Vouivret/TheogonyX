@@ -12,7 +12,8 @@ namespace TheogonyX.Scenes.Main;
 /// この地域の外にいるものは出さない。予言者は木や建物に隠れないよう手前に出す。村全体より寄った段では全住人の行動の印を、どの段でも選んだ住人の欲求の印を、頭の上に出す。
 /// 家は、作り置きの絵（<c>&lt;種類&gt;_NN</c>。無ければ種類の 1 枚）から星のシードと建物の番号で選び、反転・大きさ・色味を揺らして、まわりに小物を置く（<see cref="VillageHouseLook"/>）。
 /// 予言者と選んだ住人を手前から隠す建物は、半透明にする。
-/// TODO(AI_UNSURE): 半透明の濃さ 0.4 と、半透明になるまでの 0.25 秒、建物の幅（小屋・木の家 7 m、れんがの家・建て増し 8 m、工房 8.5 m、祠 6.5 m、廃墟 7 m）、小物の幅（<see cref="PropArt"/>）、座った予言者の高さ 1.2 m、
+/// 夜は、焚き火の足元に加算の光の輪を出し（置き場所は今の地図と同じ。新しく決めない）、人は見えるよう明るくする。
+/// TODO(AI_UNSURE): 光の輪の半径 14 m、夜に人を明るくする下限（環境光の明るさの 0.5 倍）、半透明の濃さ 0.4 と、半透明になるまでの 0.25 秒、建物の幅（小屋・木の家 7 m、れんがの家・建て増し 8 m、工房 8.5 m、祠 6.5 m、廃墟 7 m）、小物の幅（<see cref="PropArt"/>）、座った予言者の高さ 1.2 m、
 /// 墓と読みの跡の今のドット絵の 1 px を 0.1 m にすること、欲求の印の画面の大きさ、住人のクリックを受ける最小の広さは、AI が写真に合わせて仮に決めた。
 /// </summary>
 public sealed class VillageActors
@@ -30,6 +31,10 @@ public sealed class VillageActors
 
     // 建物の下の辺の中央（今の地図の足元）から、2 × 2 マスの中心までのマス数
     private const float BuildingCentre = 1f;
+
+    // 夜の焚き火の光の輪の、地面での半径（m）と、夜に人（住人・予言者）が見えるよう明るくする下限（環境光の明るさのこの割合まで）
+    private const float GlowMetres = 14f;
+    private const float NightFloor = 0.5f;
 
     // 建物が予言者や選んだ住人を隠すときの不透明さと、半透明になるまでの秒数
     private const float SeeThrough = 0.4f;
@@ -72,6 +77,10 @@ public sealed class VillageActors
     private readonly Node2D _icons;
     private Node2D? _needRow;
     private (Sprite2D Sprite, IsoArt Art)? _prophetBody;
+    private readonly Sprite2D _glow;
+    private (double X, double Y, float Alpha)? _fire;
+    private Color _ambient = Colors.White;
+    private float _boost = 1f;
 
     /// <summary>予言者の足元の村の座標。この地域に予言者が映っていなければ null。</summary>
     public (double X, double Y)? ProphetFoot { get; private set; }
@@ -109,6 +118,18 @@ public sealed class VillageActors
         // 予言者と印は、建物や木より手前に出す（斜め見下ろしの地図と同じ）
         _front = new Node2D { Name = "VillageFront", ZAsRelative = false, ZIndex = VillageGround.ActorZ + 1 };
         ground.Root.AddChild(_front);
+        // 夜の焚き火: 足元に加算の光の輪を出す（PointLight2D は使わない）
+        _glow = new Sprite2D
+        {
+            Name = "VillageCampfireGlow",
+            Texture = IsoActorView.CreateGlow(),
+            Visible = false,
+            ZAsRelative = false,
+            ZIndex = VillageGround.ActorZ + 1,
+            Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add },
+            TextureFilter = CanvasItem.TextureFilterEnum.Linear,
+        };
+        ground.Root.AddChild(_glow);
         _icons = new Node2D { Name = "VillageNeedIcons", ZAsRelative = false, ZIndex = VillageGround.ActorZ + 1 };
         ground.Root.AddChild(_icons);
 
@@ -290,8 +311,10 @@ public sealed class VillageActors
     }
 
     /// <summary>太陽の影の向きと濃さ。建物の影をすぐ直し、人と印の影は次の <see cref="Process"/> で直す。</summary>
-    public void SetSun(Vector2 shadow, float daylight)
+    public void SetSun(Vector2 shadow, float daylight, Color ambient)
     {
+        _ambient = ambient;
+        _boost = MathF.Max(1f, NightFloor / MathF.Max(ambient.Luminance, 0.05f));
         _shadow = shadow;
         _daylight = daylight;
         foreach (var (sprite, drawn, scale, _, props) in _buildings.Values.Select(placed => (placed.Sprite, placed.Shadow, placed.Scale, placed.Art, placed.Props)))
@@ -360,6 +383,7 @@ public sealed class VillageActors
     public void Process(float scale, int? selected, bool showTasks, float delta)
     {
         _prophetBody = null;
+        _fire = null;
         _seen.Clear();
         _residents.Clear();
         _tasks.Clear();
@@ -376,6 +400,7 @@ public sealed class VillageActors
             }
         }
         FadeBuildings(selected, delta);
+        ShowGlow();
         ShowBadges(scale, selected, showTasks);
     }
 
@@ -477,7 +502,7 @@ public sealed class VillageActors
 
     private static bool IsMirrored(string name) =>
         name.StartsWith("Resident", StringComparison.Ordinal) || name.StartsWith("Prophet", StringComparison.Ordinal)
-        || name.StartsWith("GodProphet", StringComparison.Ordinal) || name.StartsWith("Grave", StringComparison.Ordinal)
+        || name.StartsWith("GodProphet", StringComparison.Ordinal) || name.StartsWith("Grave", StringComparison.Ordinal) || name.StartsWith("Campfire", StringComparison.Ordinal)
         || name.StartsWith("Mark", StringComparison.Ordinal);
 
     private void Mirror(Sprite2D source, bool shown)
@@ -546,9 +571,18 @@ public sealed class VillageActors
         sprite.Scale = Vector2.One * scale;
         sprite.Rotation = source.GlobalRotation;
         sprite.Modulate = source.Modulate * source.SelfModulate;
+        if (isResident || name.Contains("Prophet", StringComparison.Ordinal))
+        {
+            // 夜は環境光で暗くなるので、人（住人と予言者）は見えるところまで明るくする
+            sprite.Modulate = new Color(sprite.Modulate.R * _boost, sprite.Modulate.G * _boost, sprite.Modulate.B * _boost, sprite.Modulate.A);
+        }
         shadow.Position = position;
         VillageGround.CastShadow(shadow, _shadow, scale, ShadowAlpha());
-        shadow.Visible &= MathF.Abs(source.GlobalRotation) < 0.01f;
+        shadow.Visible &= MathF.Abs(source.GlobalRotation) < 0.01f && name != "CampfireFlame";
+        if (name == "CampfireFlame")
+        {
+            _fire = (x, y, source.Modulate.A);
+        }
         if (name == "Prophet")
         {
             ProphetFoot = (x, y);
@@ -569,6 +603,22 @@ public sealed class VillageActors
                 }
             }
         }
+    }
+
+    // 夜の焚き火の光の輪（足元の地面の円なので、画面では横長の楕円）。環境光が暗いぶん、色を強くして打ち消す
+    private void ShowGlow()
+    {
+        if (_fire is not { } fire || fire.Alpha <= 0.01f)
+        {
+            _glow.Visible = false;
+            return;
+        }
+        _glow.Visible = true;
+        _glow.Position = _ground.Foot(fire.X, fire.Y) + new Vector2(0f, -0.4f);
+        _glow.Scale = new Vector2(GlowMetres * 2f, GlowMetres) / _glow.Texture.GetWidth();
+        var strength = fire.Alpha * 1.3f;
+        _glow.Modulate = new Color(
+            strength / MathF.Max(_ambient.R, 0.12f), 0.62f * strength / MathF.Max(_ambient.G, 0.12f), 0.28f * strength / MathF.Max(_ambient.B, 0.12f), 1f);
     }
 
     private Color ShadowAlpha() => new(0f, 0f, 0f, 0.34f * _daylight);

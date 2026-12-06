@@ -549,7 +549,7 @@ public sealed class VillageView : IMapAnchor
             (ground.X - ground.Y) * (float)VillageProjection.Across, (ground.X + ground.Y) * (float)VillageProjection.Down)
             + new Vector2(0.05f, -0.16f);
         _ground!.SetSun(_sun, shadow, row, _settings.Iso.Sun, _world.Height);
-        _people?.SetSun(shadow, _sun.Daylight);
+        _people?.SetSun(shadow, _sun.Daylight, _ambience.LightColor);
         _modulate.Color = _ambience.LightColor;
     }
 

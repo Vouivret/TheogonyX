@@ -852,7 +852,7 @@ public sealed class IsoActorView : IMapAnchor
         node.ZIndex = (((int)MathF.Ceiling(tile.X + (turns * _iso.Terrain.World.Width) + tile.Y - ((IsoTerrain.Sub + 1f) / IsoTerrain.Sub))) * 3) + 2;
     }
 
-    private static ImageTexture CreateGlow()
+    internal static ImageTexture CreateGlow()
     {
         const int size = 128;
         var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
