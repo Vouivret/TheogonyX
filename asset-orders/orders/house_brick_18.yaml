@@ -1,0 +1,10 @@
+id: house_brick_18
+file: game/assets/iso/house_brick_18.png
+style: painted_town
+footprint: [2, 2]
+height: 1.5
+fit: footprint
+prompt: "a brick house with an attached stone barn and a long slate roof"
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 3
+note: 村の地図の家のばらつきを種類ごとに 20 枚へ増やす（2026-12-08。plan/feat-real-scale.md の決定 L）。高さは仮。 1 回目は高さが合わず、出た絵の高さに合わせて作り直す。

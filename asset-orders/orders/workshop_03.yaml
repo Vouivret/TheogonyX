@@ -1,0 +1,10 @@
+id: workshop_03
+file: game/assets/iso/workshop_03.png
+style: painted_town
+footprint: [2, 2]
+height: 1.8
+fit: footprint
+prompt: "a weaver's workshop shed with a wooden loom under a thatched roof on posts, open front"
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 2
+note: 村の地図の工房・祠のばらつき（2026-12-08。家と同じく作り置きから選ぶ）。高さは仮。

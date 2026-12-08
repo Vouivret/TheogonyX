@@ -1,0 +1,10 @@
+id: house_timber_09
+file: game/assets/iso/house_timber_09.png
+style: painted_town
+footprint: [2, 2]
+height: 2.3
+fit: footprint
+prompt: "a half-timbered house with a jettied gable facing the lower right and a steep brown tile roof"
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 2
+note: 村の地図の家のばらつきを種類ごとに 20 枚へ増やす（2026-12-08。plan/feat-real-scale.md の決定 L）。高さは仮。

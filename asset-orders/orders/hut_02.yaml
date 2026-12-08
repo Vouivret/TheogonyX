@@ -2,9 +2,9 @@ id: hut_02
 file: game/assets/iso/hut_02.png
 style: painted
 footprint: [2, 2]
-height: 0.5
+height: 1.0
 fit: footprint
-prompt: "an oval hut with a low domed roof of reeds and bundled grass, small dark doorway facing the lower right"
+prompt: "a low oval hut with walls of woven sticks and a thick reed thatched roof, small doorway facing the lower right"
 negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
 candidates: 3
-note: 村の地図の家のばらつき（plan/feat-real-scale.md の決定 L）。1 回目は高さの確認に落ちたので、形に合わせて高さを直し、候補 3 件で作り直す（2026-12-06）。高さは仮。
+note: 村の地図の家のばらつきを種類ごとに 20 枚へ増やす（2026-12-08。plan/feat-real-scale.md の決定 L）。高さは仮。 前の形で 2 回とも高さが合わず納品できなかったので、形を変えて作り直す。 1 回目は高さが合わず、出た絵の高さに合わせて作り直す。

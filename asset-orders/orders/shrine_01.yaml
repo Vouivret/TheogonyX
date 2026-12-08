@@ -1,0 +1,10 @@
+id: shrine_01
+file: game/assets/iso/shrine_01.png
+style: painted_town
+footprint: [2, 2]
+height: 2.0
+fit: footprint
+prompt: "a small wooden shrine with a curved roof on four pillars and a carved wooden figure inside"
+negative: "church, cross, temple of a real religion, ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 2
+note: 村の地図の工房・祠のばらつき（2026-12-08。家と同じく作り置きから選ぶ）。高さは仮。 現実の宗教の印は入れない。

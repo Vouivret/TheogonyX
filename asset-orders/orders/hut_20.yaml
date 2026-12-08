@@ -1,0 +1,10 @@
+id: hut_20
+file: game/assets/iso/hut_20.png
+style: painted
+footprint: [2, 2]
+height: 1.0
+fit: footprint
+prompt: "a round hut with a two layered thatched roof and a low clay wall circling the doorway"
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 3
+note: 村の地図の家のばらつきを種類ごとに 20 枚へ増やす（2026-12-08。plan/feat-real-scale.md の決定 L）。高さは仮。 1 回目は高さが合わず、出た絵の高さに合わせて作り直す。

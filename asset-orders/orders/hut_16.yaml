@@ -1,0 +1,10 @@
+id: hut_16
+file: game/assets/iso/hut_16.png
+style: painted
+footprint: [2, 2]
+height: 2.1
+fit: footprint
+prompt: "a small hut of wattle walls with a lean-to thatched roof and a fence of sticks beside it"
+negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
+candidates: 2
+note: 村の地図の家のばらつきを種類ごとに 20 枚へ増やす（2026-12-08。plan/feat-real-scale.md の決定 L）。高さは仮。
