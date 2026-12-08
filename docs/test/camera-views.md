@@ -32,7 +32,7 @@
 | TS-camera-views-029 | AC-camera-views-026 | 同じシードと番号の繰り返し、違うシード、多くの建物の番号での向き・大きさ・絵の番号・小物の数と種類と位置、絵が 0 通り | 受け入れ条件のとおり | 家の見た目と小物を求める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/VillageHouseLookTests.cs` |
 | TS-camera-views-030 | AC-camera-views-026 | 村の地図の家のばらつきと小物の見た目、絵が無いときの代わり | `game/` を Godot 4.7.2 で開く | `--village=地域` を付けて起動する | 下の手順のとおり | 手動 | — |
 | TS-camera-views-032 | AC-camera-views-029, 030, 031 | 村の地図の建物の半透明、焚き火と夜の光、建てる演出 | `game/` を Godot 4.7.2 で開く | `--village=地域` を付けて起動して操作する | 下の手順のとおり | 手動 | — |
-| TS-camera-views-033 | AC-camera-views-032 | 個人差の範囲と再現性、歩き・走り・走りの上限・残り時間なし、年寄り、個人差の掛かり方 | 受け入れ条件のとおり | 速さを求める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/ResidentPaceTests.cs` |
+| TS-camera-views-033 | AC-camera-views-032 | 個人差の範囲と再現性、歩き・走り・走りの上限・残り時間なし、年寄り、個人差の掛かり方、昼の行き先は遠くても歩く | 受け入れ条件のとおり | 速さを求める | 受け入れ条件のとおり | 自動 | `tests/TheogonyX.Core.Tests/ResidentPaceTests.cs` |
 | TS-camera-views-034 | AC-camera-views-032 | 村の地図で、住人が歩いたり走ったりする見た目 | `game/` を Godot 4.7.2 で開く | `--village=12 --iso-seed=7 --demo-jumps=6 --village-zoom=2 --iso-clock=90` で起動する | 下の手順のとおり | 手動 | — |
 | TS-camera-views-031 | AC-camera-views-027 | 川の上に建物の中心を置く。川をはさんで 60 m 離れた 2 軒 | 受け入れ条件のとおり | 川の上の点を建物の中心にする | 建物の中心から 20 m の中に水が無く、建物の横と前後で川が続いている | 自動 | `tests/TheogonyX.Core.Tests/VillageTests.cs` |
 | TS-camera-views-024 | （本物の縮尺の村の地図） | 村の地図の見た目（比率・霞・昼夜）と操作 | `game/` を Godot 4.7.2 で開く | `--village=地域` を付けて起動して操作する | 下の手順のとおり | 手動 | — |
@@ -46,7 +46,7 @@
 
 ### TS-camera-views-034
 1. 起動して 2 段目まで寄り、住人がゆっくり歩くこと（毎秒 1.3 m 前後。50 m の幅を 1 分ほどで横切る）。人ごとに速さが少し違うこと。
-2. 昼の終わりが近づく（`--iso-clock=25` のような、残り時間が短い時刻）と、遠くへ向かう住人が走り、走る住人が上下に大きく弾み、進む向きへ前に傾くこと。年寄りは走らないこと。
+2. 昼の間は、遠くへ向かう住人も走らずに歩くこと。夜になって寝る場所へ向かうとき、遠くの住人が走り、走る住人が上下に大きく弾み、進む向きへ前に傾くこと。年寄りは走らないこと。
 
 ### TS-camera-views-032
 1. 起動の引数 `-- --village=66 --iso-seed=7 --demo-jumps=6 --village-zoom=1 --village-at=100,137 --iso-clock=60` で起動し、焚き火の足元に光の輪が出ること。`--iso-clock=0`（昼）では出ないこと。夜に住人・予言者が見えること。

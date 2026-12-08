@@ -56,4 +56,16 @@ public class ResidentPaceTests
         Assert.Equal(1.17f, slow, Tolerance);
         Assert.Equal(1.43f, fast, Tolerance);
     }
+
+    [Theory]
+    [Trait("TS", "TS-camera-views-033")]
+    [InlineData(30)]
+    [InlineData(60)]
+    public void Choose_残り時間なし_昼の行き先は500m先でも歩く(int age)
+    {
+        var (actual, isRunning) = ResidentPace.Choose(500, null, age, 1f);
+
+        Assert.Equal(1.3f, actual, Tolerance);
+        Assert.False(isRunning);
+    }
 }

@@ -743,7 +743,7 @@ public sealed class ResidentView
             if (_target is null)
             {
                 _target = night ? NightSpot(buildings, view) : DaySpot(buildings, view);
-                Plan(view);
+                Plan(view, night);
             }
             var speed = _speed * (Resident.Breakdown == BreakdownKind.Rampage ? RampageSpeedFactor : 1f);
             Direction = _target.Value.X >= Node.Position.X ? 1f : -1f;
@@ -764,13 +764,13 @@ public sealed class ResidentView
             _pause = PauseSeconds * (0.5f + CrowdHash.Next01(view._seed, (uint)Resident.Id, _step + 0x8000));
         }
 
-        // 行き先を選んだとき、距離と今の昼か夜の残り時間から、歩くか走るかと速さを決める（見た目だけ。docs/domain/camera-views.md の「住人の歩き方」）
-        private void Plan(ResidentView view)
+        // 行き先を選んだとき、歩くか走るかと速さを決める。昼の行き先へは歩き、夜に寝る場所へは距離と夜の残り時間から決める（見た目だけ。docs/domain/camera-views.md の「住人の歩き方」）
+        private void Plan(ResidentView view, bool night)
         {
             var meters = Node.Position.DistanceTo(_target!.Value) * view._metresPerPixel;
             var individual = ResidentPace.Individual((int)view._seed, Resident.Id);
             var (metresPerSecond, running) = ResidentPace.Choose(
-                meters, view._ambience.SecondsUntilChange, Resident.AgeIn(view._timeControl.World.Year), individual);
+                meters, night ? view._ambience.SecondsUntilChange : null, Resident.AgeIn(view._timeControl.World.Year), individual);
             _speed = metresPerSecond / view._metresPerPixel;
             Running = running || Resident.Breakdown == BreakdownKind.Rampage;
         }
