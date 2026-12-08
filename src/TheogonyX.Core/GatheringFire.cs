@@ -61,5 +61,8 @@ public static class GatheringFire
         _ => GatherSpot.Around,
     };
 
+    /// <summary>夜に、地域の住人みんなが集いの火を囲んで寝るか（火が豊かなときだけ。ほかは今までどおり建物のそば）。</summary>
+    public static bool SleepsByFire(SupplyLevel fire) => fire == SupplyLevel.Rich;
+
     private static int EraOf(int era, GatheringFireRules rules) => Math.Clamp(era, 0, rules.Metres.Count - 1);
 }

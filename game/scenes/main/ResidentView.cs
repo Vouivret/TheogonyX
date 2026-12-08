@@ -44,6 +44,7 @@ public sealed class ResidentView
     private const float ChildScale = 0.7f;
     private const float CoupleGap = 3f; // 並んで寝るつがいの、建物のそばの点からのずれ（px）
     private const float RingRadius = 18f; // 祭壇を囲む輪の半径（px）
+    private const float NightRingGap = 3f; // TODO(AI_UNSURE): 夜に火を囲んで寝る人の、輪の上の隣との最小の間（px）。仮
     private const int HearthSearchSteps = 8; // 集いの火の場所を、地域の真ん中から半マスずつ外へ探す回数
     private const float HearthClearTiles = 0.8f; // 集いの火を、建物と廃墟の中心からこのマス数より離す（村の地図で約 20 m）
     private const float FriendGap = 10f; // 親しい人の近くを歩くときの、その人の足元からの広がり（px）
@@ -593,6 +594,25 @@ public sealed class ResidentView
         return (Mathf.Max(0, ring.IndexOf(person.Id)), Mathf.Max(1, ring.Count));
     }
 
+    // 夜に集いの火を囲んで寝る輪の中の順番（ID の順）と人数。同じ地域の住人みんなで数える
+    private (int Rank, int Count) NightRingSlot(Resident person)
+    {
+        var ring = (_timeControl.Residents?.People ?? [])
+            .Where(other => other.Region == person.Region)
+            .Select(other => other.Id)
+            .Order()
+            .ToList();
+        return (Mathf.Max(0, ring.IndexOf(person.Id)), Mathf.Max(1, ring.Count));
+    }
+
+    // 集いの火を囲む輪の上の点。人が多ければ、隣との間が NightRingGap より詰まらないよう輪を広げる
+    private Vector2 HearthRingPoint(int region, int rank, int count, float minGap)
+    {
+        var radius = Mathf.Max(_fireRules!.RingRadius, count * minGap / Mathf.Tau);
+        var angle = (rank + 0.25f) / count * Mathf.Tau;
+        return HearthFoot(region) + new Vector2(Mathf.Floor(Mathf.Cos(angle) * radius), Mathf.Floor(Mathf.Sin(angle) * radius * 0.6f) + 2f);
+    }
+
     private Vector2 CenterOf(int region)
     {
         var size = WorldScreen.TileSize;
@@ -802,9 +822,7 @@ public sealed class ResidentView
                 {
                     case GatherSpot.Ring:
                         var (rank, count) = view.HearthSlot(Resident);
-                        var radius = view._fireRules!.RingRadius;
-                        var angle = (rank + 0.25f) / count * Mathf.Tau;
-                        return hearth + new Vector2(Mathf.Floor(Mathf.Cos(angle) * radius), Mathf.Floor(Mathf.Sin(angle) * radius * 0.6f) + 2f);
+                        return view.HearthRingPoint(Resident.Region, rank, count, 0f);
                     case GatherSpot.Scattered:
                         return view.RandomPointIn(Resident.Region, id, _step + 1);
                     default:
@@ -825,6 +843,12 @@ public sealed class ResidentView
         // つがいは、ID の小さいほうで決めた同じ建物のそばに、左右に並んで寝る（建物が無ければ、ID の小さいほうの寝る点の左右）
         private Vector2 NightSpot(IReadOnlyList<Building> buildings, ResidentView view)
         {
+            // 火が豊かな地域では、住人みんなが集いの火を囲んで寝る（docs/domain/core-loop.md の「集いの火」）
+            if (view._fireRules is not null && GatheringFire.SleepsByFire(view.FireOf(Resident.Region)))
+            {
+                var (rank, count) = view.NightRingSlot(Resident);
+                return view.HearthRingPoint(Resident.Region, rank, count, NightRingGap);
+            }
             if (Resident.PartnerId is { } partnerId && view._walkers.TryGetValue(partnerId, out var partner))
             {
                 var anchor = Resident.Id < partnerId ? this : partner;

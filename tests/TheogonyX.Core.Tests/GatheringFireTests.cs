@@ -40,4 +40,14 @@ public sealed class GatheringFireTests
         Assert.Equal(spot, GatheringFire.SpotOf(fire));
         Assert.Equal(lit, GatheringFire.IsLit(fire));
     }
+
+    [Theory]
+    [Trait("TS", "TS-core-loop-018")]
+    [InlineData(SupplyLevel.Rich, true)]
+    [InlineData(SupplyLevel.Normal, false)]
+    [InlineData(SupplyLevel.Scarce, false)]
+    public void SleepsByFire_火の具合_豊かなときだけ夜に火を囲んで寝る(SupplyLevel fire, bool expected)
+    {
+        Assert.Equal(expected, GatheringFire.SleepsByFire(fire));
+    }
 }
