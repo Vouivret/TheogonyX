@@ -23,6 +23,7 @@ public sealed class VillageActors
     private const float PersonMetres = 1.7f;
     private const float ProphetMetres = 1.2f;
     private const float MetresPerDot = 0.1f;
+    private const float MinHearthPixels = 20f; // TODO(AI_UNSURE): 集いの火を引いた地図で描く最小の背（画面の論理 px）。仮
 
     // 欲求の印 1 つの画面の大きさと、住人のクリックを受ける最小の広さ（HUD の座標）
     private const float BadgeHud = 18f;
@@ -101,6 +102,7 @@ public sealed class VillageActors
     // 集いの火（docs/domain/core-loop.md）の夜の光の輪と、燃えている集いの火の足元
     private readonly Sprite2D _hearthGlow;
     private (double X, double Y)? _hearth;
+    private float _viewScale = 1f;
     private Color _ambient = Colors.White;
     private float _boost = 1f;
 
@@ -272,7 +274,8 @@ public sealed class VillageActors
             if (house)
             {
                 var look = VillageHouseLook.For(_seed, id);
-                (art, scale) = key.Overbuilt ? ArtOf("house_overbuild", 8f) : HouseOf(key.Type, id);
+                // 廃墟の上に建て増しした家も種類の絵で描く（廃墟の絵が後ろに残るので、建て増しの跡は見える）
+                (art, scale) = HouseOf(key.Type, id);
                 scale *= look.Size;
                 (flipped, tint) = (look.FlipH, new Color(look.Red, look.Green, look.Blue));
             }
@@ -499,6 +502,7 @@ public sealed class VillageActors
         _prophetBody = null;
         _time += delta;
         _fire = null;
+        _viewScale = scale;
         _hearth = null;
         _seen.Clear();
         _residents.Clear();
@@ -684,6 +688,10 @@ public sealed class VillageActors
             scale = hand.Scale * source.GlobalScale.Y / (childArt ? source.Scale.Y : 1f);
         }
         else
+            if (isHearth && Tall(art) * scale * _viewScale is var drawn && drawn > 0f && drawn < MinHearthPixels)
+            {
+                scale *= MinHearthPixels / drawn; // 引いた地図では本物の大きさだと点になるので、最小の背まで大きくする
+            }
         {
             foreach (var picture in new[] { sprite, shadow })
             {
