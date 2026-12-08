@@ -282,7 +282,7 @@ public sealed class VillageActors
             else
             {
                 var look = BuildingLook.For(id);
-                (art, scale) = key.Ruin ? ArtOf("ruin", 7f) : ArtOf(key.Type, id);
+                (art, scale) = key.Ruin ? ArtOf("ruin", 7f) : HouseOf(key.Type, id);
                 (flipped, tint) = (look.FlipH, new Color(look.Red, look.Green, look.Blue));
             }
             // 同じ点に建つ廃墟は、上の建物より先に足して後ろにする（Y ソートで同じ高さなら木の順）
@@ -353,13 +353,15 @@ public sealed class VillageActors
         }
     }
 
-    // 作り置きの家の絵があれば、その中の 1 枚を種類の幅に合わせる。無ければ種類の 1 枚
+    // 作り置きの家・工房・祠の絵があれば、その中の 1 枚を種類の幅に合わせる。無ければ種類の 1 枚
     private (IsoArt Art, float Scale) HouseOf(BuildingType type, int id)
     {
         var (name, metres) = type switch
         {
             BuildingType.HouseHut => ("hut", 7f),
             BuildingType.HouseTimber => ("house_timber", 7f),
+            BuildingType.Workshop => ("workshop", 8.5f),
+            BuildingType.Shrine => ("shrine", 6.5f),
             _ => ("house_brick", 8f),
         };
         if (!_variants.TryGetValue(name, out var names))
@@ -500,9 +502,9 @@ public sealed class VillageActors
     public void Process(float scale, int? selected, bool showTasks, float delta)
     {
         _prophetBody = null;
+        _viewScale = scale;
         _time += delta;
         _fire = null;
-        _viewScale = scale;
         _hearth = null;
         _seen.Clear();
         _residents.Clear();
@@ -686,12 +688,12 @@ public sealed class VillageActors
             ShowArt(shadow, art, source.FlipH);
             // 今の地図の絵の大きさの倍率を写す。子供の絵はもう背が低いので、今の地図で子供を縮めている分は戻す
             scale = hand.Scale * source.GlobalScale.Y / (childArt ? source.Scale.Y : 1f);
-        }
-        else
             if (isHearth && Tall(art) * scale * _viewScale is var drawn && drawn > 0f && drawn < MinHearthPixels)
             {
                 scale *= MinHearthPixels / drawn; // 引いた地図では本物の大きさだと点になるので、最小の背まで大きくする
             }
+        }
+        else
         {
             foreach (var picture in new[] { sprite, shadow })
             {
