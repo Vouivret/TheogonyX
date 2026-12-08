@@ -58,6 +58,7 @@ public sealed class VillageActors
 
     // 作り置きの家の絵に付ける番号の上限（2 桁）
     private const int MaxPictures = 99;
+    private const int RememberLimit = 8192;
 
     // 小物の絵の名前と、本物の幅（m）
     private static readonly Dictionary<VillageProp, (string Name, float Metres)> PropArt = new()
@@ -86,6 +87,8 @@ public sealed class VillageActors
     // 今映っている住人の、絵と、足元の村の座標
     private readonly Dictionary<int, (Sprite2D Sprite, IsoArt Art, double X, double Y)> _residents = [];
     private readonly HashSet<ulong> _seen = [];
+    private readonly Dictionary<ulong, string> _names = [];
+    private readonly Dictionary<ulong, string> _paths = [];
 
     // 今映っている住人の、行動の印の名前
     private readonly Dictionary<int, string> _tasks = [];
@@ -608,21 +611,40 @@ public sealed class VillageActors
         {
             var child = source.GetChild(index);
             // 住人の層は、そのまま通り抜ける
-            if (child is Node2D layer && child is not Sprite2D && child.Name == "Residents")
+            if (child is Node2D layer && child is not Sprite2D && NameOf(child) == "Residents")
             {
                 Mirror(layer, shown && layer.Visible);
                 continue;
             }
-            if (child is Node2D row && child.Name == "NeedIcons")
+            if (child is Node2D row && NameOf(child) == "NeedIcons")
             {
                 _needRow = shown && row.Visible ? row : null;
                 continue;
             }
-            if (child is Sprite2D sprite && IsMirrored(sprite.Name.ToString()))
+            if (child is Sprite2D sprite && IsMirrored(NameOf(sprite)))
             {
                 Mirror(sprite, shown && sprite.Visible);
             }
         }
+    }
+
+    // ノードの名前と絵のパスは、Godot から読むたびに文字列を作り、毎フレームの数百回でガベージコレクションの引っかかりになるので、インスタンス ID ごとに覚える（名前もパスも後から変えない）
+    private string NameOf(Node node) => Remember(_names, node.GetInstanceId(), node, static item => ((Node)item).Name.ToString());
+
+    private string PathOf(Texture2D texture) => Remember(_paths, texture.GetInstanceId(), texture, static item => ((Resource)item).ResourcePath);
+
+    private static string Remember(Dictionary<ulong, string> known, ulong id, GodotObject item, Func<GodotObject, string> read)
+    {
+        if (!known.TryGetValue(id, out var value))
+        {
+            // 消えたノードの分がたまり続けないよう、多くなったら覚え直す
+            if (known.Count >= RememberLimit)
+            {
+                known.Clear();
+            }
+            known[id] = value = read(item);
+        }
+        return value;
     }
 
     private static bool IsMirrored(string name) =>
@@ -649,8 +671,8 @@ public sealed class VillageActors
         }
         var id = source.GetInstanceId();
         var diffuse = texture is CanvasTexture lit ? lit.DiffuseTexture : texture;
-        var hand = diffuse is not null && _art.TryGetValue(diffuse.ResourcePath, out var found) ? found : default;
-        var name = source.Name.ToString();
+        var hand = diffuse is not null && _art.TryGetValue(PathOf(diffuse), out var found) ? found : default;
+        var name = NameOf(source);
         var resident = 0;
         var isResident = name.StartsWith("Resident", StringComparison.Ordinal) && int.TryParse(name.AsSpan("Resident".Length), out resident);
         var childArt = false;
@@ -673,7 +695,7 @@ public sealed class VillageActors
         if (!_people.TryGetValue(id, out var proxy))
         {
             proxy = NewPicture("VillagePerson", 1f);
-            if (source.Name.ToString() is var mirrored && (mirrored.StartsWith("Prophet", StringComparison.Ordinal) || mirrored.StartsWith("GodProphet", StringComparison.Ordinal)))
+            if (name.StartsWith("Prophet", StringComparison.Ordinal) || name.StartsWith("GodProphet", StringComparison.Ordinal))
             {
                 proxy.Sprite.Reparent(_front);
             }
@@ -747,9 +769,9 @@ public sealed class VillageActors
         if (hand.Art is not null && isResident)
         {
             _residents[resident] = (sprite, hand.Art, x, y);
-            foreach (var child in source.GetChildren())
+            for (var index = 0; index < source.GetChildCount(); index++)
             {
-                if (child is Sprite2D { Visible: true } icon && IsoIconBadge.NameOf(icon.Texture) is { } task)
+                if (source.GetChild(index) is Sprite2D { Visible: true, Texture: { } iconTexture } && IsoIconBadge.NameOfPath(PathOf(iconTexture)) is { } task)
                 {
                     _tasks[resident] = task;
                     break;

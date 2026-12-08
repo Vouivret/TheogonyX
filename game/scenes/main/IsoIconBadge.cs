@@ -37,7 +37,10 @@ public sealed partial class IsoIconBadge : Node2D
     private string _name = string.Empty;
 
     /// <summary>今の印の絵に当たる札の名前。印の絵でなければ null。</summary>
-    public static string? NameOf(Texture2D? texture) => texture is not null && Paths.TryGetValue(texture.ResourcePath, out var name) ? name : null;
+    public static string? NameOf(Texture2D? texture) => texture is not null ? NameOfPath(texture.ResourcePath) : null;
+
+    /// <summary>印の絵のパスに当たる札の名前。印の絵でなければ null。</summary>
+    public static string? NameOfPath(string path) => Paths.GetValueOrDefault(path);
 
     /// <summary>札の中身を替える。</summary>
     public void SetIcon(string name)
