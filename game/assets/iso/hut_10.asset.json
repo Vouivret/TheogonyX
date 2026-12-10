@@ -1,0 +1,46 @@
+{
+  "id": "hut_10",
+  "file": "game/assets/iso/hut_10.png",
+  "size": [
+    704,
+    675
+  ],
+  "anchor": [
+    352,
+    499
+  ],
+  "footprint": [
+    2,
+    2
+  ],
+  "height": 2.3,
+  "tile": [
+    352,
+    176
+  ],
+  "heightUnit": 176,
+  "source": {
+    "tool": "ai-game-asset-orchestrator",
+    "model": "qwen-image-edit-2511",
+    "weights": [
+      "qwen_image_edit_2511_fp8mixed.safetensors",
+      "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "qwen_image_vae.safetensors"
+    ],
+    "backgroundRemoval": "birefnet.safetensors",
+    "prompt": "Picture 1 and Picture 2 and Picture 3: sample sheets of painted texture swatches, used only as an art style reference. Copy their painting technique, brushwork, color palette and level of detail. Draw a new picture whose only subject is: Hand-painted detailed game object for a 2D isometric strategy game, smooth painterly shading, thin dark outline, soft even overhead light, primitive stone age settlement, earthy colors of straw, clay, brown wood and muted green, a round hut with mud walls and a tall pointed conical thatched roof with a small smoke hole at the peak, a woven mat hanging over the doorway facing the lower right. Show only this one object, whole and centered, with wide empty margins on every side. Soft even light from directly above. No cast shadow, no shadow on the ground, no dark ellipse under it, no ground, no grass, no base, no text. Plain solid flat magenta (#FF00FF) background.",
+    "negative": "pixel art, photo, 3d render, cast shadow, ground shadow, dark ellipse under object, strong directional light, ground, grass base, text, frame, ground plate, dirt base, stone base platform, soil block, square tile under the building, cast shadow, drop shadow, ground shadow, contact shadow, shadow under object, ground, grass, terrain, base, pedestal, border, frame, text, watermark, multiple objects, cropped, cut off",
+    "seed": 416612457,
+    "references": [
+      "game/assets/iso_demo/human/h_hut.png",
+      "game/assets/iso_demo/human/h_tree.png",
+      "game/assets/iso_demo/human/h_resident.png"
+    ],
+    "wholeReference": false,
+    "base": null,
+    "candidateId": "20261210-120400-f9b3-416612457",
+    "generatedAt": "2026-12-10T12:17:35",
+    "approvedAt": "2026-12-10T12:54:54",
+    "deliveredAt": "2026-12-10T13:08:55"
+  }
+}

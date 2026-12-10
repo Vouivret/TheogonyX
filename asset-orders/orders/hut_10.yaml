@@ -2,9 +2,9 @@ id: hut_10
 file: game/assets/iso/hut_10.png
 style: painted
 footprint: [2, 2]
-height: 1.0
+height: 2.3
 fit: footprint
-prompt: "a small square hut of rough planks with a thatched roof and a crooked doorway facing the lower right"
+prompt: "a round hut with mud walls and a tall pointed conical thatched roof with a small smoke hole at the peak, a woven mat hanging over the doorway facing the lower right"
 negative: "ground plate, dirt base, stone base platform, soil block, square tile under the building"
 candidates: 3
-note: 村の地図の家のばらつきを種類ごとに 20 枚へ増やす（2026-12-08。plan/feat-real-scale.md の決定 L）。高さは仮。 1 回目は高さが合わず、出た絵の高さに合わせて作り直す。 2 回目も高さが合わず、出た絵の高さに合わせて最後にもう一度作る。 3 回作って使える絵が出なかったので、納品しないまま打ち切った（2026-12-09）。
+note: 村の地図の家のばらつきを種類ごとに 20 枚へ増やす（2026-12-08。plan/feat-real-scale.md の決定 L）。高さは仮。 1 回目は高さが合わず、出た絵の高さに合わせて作り直す。 2 回目も高さが合わず、出た絵の高さに合わせて最後にもう一度作る。 3 回作って使える絵が出なかったので、納品しないまま打ち切った（2026-12-09）。 2026-12-10、20 枚にそろえるため、形をはっきり書き、前に出た絵の高さに合わせて作り直す。 2 回目は高さがばらついたので、出た絵の高さに合わせる。
