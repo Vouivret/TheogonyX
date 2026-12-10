@@ -5,7 +5,7 @@ footprint: [1, 1]
 height: 0.5
 fit: height
 stand: center
-whole_reference: game/assets/iso_demo/human/h_tree.png
+whole_reference: game/assets/iso_demo/human/h_dry_grass.png
 prompt: "a single small tuft of dry yellow grass and withered stems, nothing else in the image"
 negative: "ground tile, soil base, flowers, green grass, trees, diorama, village, houses, huts, tree"
-note: 地面に立つ物（今は IsoPropArt がコードで描く）。高さは仮。 1 回目（4 ステップ・見本帳）は小さな箱庭やアニメふうになったので、木の見本を丸ごと渡し、40 ステップで作る。
+note: 地面に立つ物（今は IsoPropArt がコードで描く）。高さは仮。 1 回目（4 ステップ・見本帳）は小さな箱庭やアニメふうになったので、木の見本を丸ごと渡し、40 ステップで作る。 2 回目（2026-12-11）は、人間が Gemini で作った枯れ草の見本（h_dry_grass.png）を丸ごと渡す。

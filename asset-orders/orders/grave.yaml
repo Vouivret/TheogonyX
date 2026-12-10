@@ -5,7 +5,7 @@ footprint: [1, 1]
 height: 0.6
 fit: height
 stand: center
-whole_reference: game/assets/iso_demo/human/h_tree.png
-prompt: "a small primitive grave marker, a low pile of rounded stones with one upright flat stone"
+whole_reference: game/assets/iso_demo/human/h_grave.png
+prompt: "a small primitive grave, a low ring of rounded stones around a patch of earth with one upright flat stone at the back"
 negative: "people, cross, tombstone with text, village, houses, huts, tree"
-note: 住人の墓（今は ResidentView がコードで描く）。高さは仮。 1 回目（4 ステップ・見本帳）は小さな箱庭やアニメふうになったので、木の見本を丸ごと渡し、40 ステップで作る。
+note: 住人の墓（今は ResidentView がコードで描く）。高さは仮。 1 回目（4 ステップ・見本帳）は小さな箱庭やアニメふうになったので、木の見本を丸ごと渡し、40 ステップで作る。 2 回目（2026-12-11）は、人間が Gemini で作った墓の見本（h_grave.png）を丸ごと渡す。

@@ -22,6 +22,9 @@ public sealed class VillageActors
 {
     private const float PersonMetres = 1.7f;
     private const float ProphetMetres = 1.2f;
+
+    // 墓の絵の高さ（m）。今の地図のドット絵の墓（8 ドット）と同じ高さにする
+    private const float GraveMetres = 0.8f;
     private const float MetresPerDot = 0.1f;
     private const float MinHearthPixels = 20f; // TODO(AI_UNSURE): 集いの火を引いた地図で描く最小の背（画面の論理 px）。仮
 
@@ -115,6 +118,8 @@ public sealed class VillageActors
     // 今の地図の絵のファイル名から、替わりに置く手描きふうの絵と、絵の 1 px の長さ（m）
     private readonly Dictionary<string, (IsoArt Art, float Scale)> _art = [];
 
+    private readonly (IsoArt Art, float Scale) _graveArt;
+
     // 住人の手描きふうの絵（名前ごと）と、絵の 1 px の長さ（m）。どの絵を使うかは住人の ID で選ぶ（ResidentView.HandArtOf）
     private readonly ResidentView _residentView;
     private readonly Dictionary<string, IsoArt> _residentArt = [];
@@ -191,6 +196,8 @@ public sealed class VillageActors
         var prophetScale = ProphetMetres / Tall(prophet);
         _art[AmbienceView.IdleTexturePath] = (prophet, prophetScale);
         _art[AmbienceView.FallenTexturePath] = (IsoArt.Load("prophet_fallen"), prophetScale);
+        var grave = IsoArt.Load("grave");
+        _graveArt = (grave, GraveMetres / Tall(grave));
     }
 
     /// <summary>この地域の建物と廃墟の中心（村の座標）。</summary>
@@ -687,6 +694,10 @@ public sealed class VillageActors
         {
             // 今の地図では仮の絵を大きさで時代と具合に合わせているので、その分は戻して、手描きふうの絵の高さにする
             hand = (hearthArt.Art, hearthArt.Scale / MathF.Max(source.Scale.Y, 0.01f));
+        }
+        if (name.StartsWith("Grave", StringComparison.Ordinal))
+        {
+            hand = _graveArt;
         }
         if (isHearth && source.Texture == _residentView.LitHearthTexture)
         {
