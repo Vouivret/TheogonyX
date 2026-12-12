@@ -1,0 +1,44 @@
+{
+  "id": "stump_02",
+  "file": "game/assets/iso/stump_02.png",
+  "size": [
+    352,
+    264
+  ],
+  "anchor": [
+    176,
+    176
+  ],
+  "footprint": [
+    1,
+    1
+  ],
+  "height": 1.0,
+  "tile": [
+    352,
+    176
+  ],
+  "heightUnit": 176,
+  "source": {
+    "tool": "ai-game-asset-orchestrator",
+    "model": "qwen-image-edit-2511",
+    "weights": [
+      "qwen_image_edit_2511_fp8mixed.safetensors",
+      "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "qwen_image_vae.safetensors"
+    ],
+    "backgroundRemoval": "birefnet.safetensors",
+    "prompt": "Picture 1: a drawing used as an art style reference. Copy its painting technique, linework, color palette and level of detail. Draw a new picture whose only subject is: Hand-painted detailed game object for a 2D isometric strategy game, smooth painterly shading, thin dark outline, soft even overhead light, primitive stone age settlement, earthy colors of straw, clay, brown wood and muted green, a single tall broken burnt tree trunk snapped off with a jagged splintered top, charred black wood, nothing else in the image. Show only this one object, whole and centered, with wide empty margins on every side. Soft even light from directly above. No cast shadow, no shadow on the ground, no dark ellipse under it, no ground, no grass, no base, no text. Plain solid flat magenta (#FF00FF) background.",
+    "negative": "pixel art, photo, 3d render, cast shadow, ground shadow, dark ellipse under object, strong directional light, ground, grass base, text, frame, ground tile, diorama, fire, flames, smoke, living tree, leaves, village, houses, huts, people, cast shadow, drop shadow, ground shadow, contact shadow, shadow under object, ground, grass, terrain, base, pedestal, border, frame, text, watermark, multiple objects, cropped, cut off",
+    "seed": 2313498542,
+    "references": [
+      "game/assets/iso/stump.png"
+    ],
+    "wholeReference": true,
+    "base": null,
+    "candidateId": "20261212-191119-6195-2313498542",
+    "generatedAt": "2026-12-12T19:31:08",
+    "approvedAt": "2026-12-12T20:42:33",
+    "deliveredAt": "2026-12-12T20:42:34"
+  }
+}

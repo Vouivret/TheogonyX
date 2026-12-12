@@ -1,0 +1,11 @@
+id: ice_shard_03
+file: game/assets/iso/ice_shard_03.png
+style: painted
+footprint: [1, 1]
+height: 0.9
+fit: height
+stand: center
+whole_reference: game/assets/iso/ice_shard.png
+prompt: "a small cluster of broken flat pale blue ice slabs tilted against each other, nothing else in the image"
+negative: "ground tile, snow base, diorama, glowing magic, people, village, houses, huts, tree, plants"
+note: 自然の物の描き分け（2026-12-12）。焦土と氷河で同じ絵が繰り返して見えるので、種類ごとに絵を増やす。今の絵を丸ごと見本に渡す（木の見本では木が描かれたため）。高さは仮。

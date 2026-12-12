@@ -1,0 +1,11 @@
+id: stump_02
+file: game/assets/iso/stump_02.png
+style: painted
+footprint: [1, 1]
+height: 1.0
+fit: height
+stand: center
+whole_reference: game/assets/iso/stump.png
+prompt: "a single tall broken burnt tree trunk snapped off with a jagged splintered top, charred black wood, nothing else in the image"
+negative: "ground tile, diorama, fire, flames, smoke, living tree, leaves, village, houses, huts, people"
+note: 自然の物の描き分け（2026-12-12）。焦土と氷河で同じ絵が繰り返して見えるので、種類ごとに絵を増やす。今の絵を丸ごと見本に渡す（木の見本では木が描かれたため）。高さは仮。
