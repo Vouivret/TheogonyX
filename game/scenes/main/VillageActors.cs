@@ -292,7 +292,7 @@ public sealed class VillageActors
             else
             {
                 var look = BuildingLook.For(id);
-                (art, scale) = key.Ruin ? ArtOf("ruin", 7f) : HouseOf(key.Type, id);
+                (art, scale) = key.Ruin ? VariantOf("ruin", 7f, id) : HouseOf(key.Type, id);
                 (flipped, tint) = (look.FlipH, new Color(look.Red, look.Green, look.Blue));
             }
             // 同じ点に建つ廃墟は、上の建物より先に足して後ろにする（Y ソートで同じ高さなら木の順）
@@ -374,6 +374,12 @@ public sealed class VillageActors
             BuildingType.Shrine => ("shrine", 6.5f),
             _ => ("house_brick", 8f),
         };
+        return VariantOf(name, metres, id);
+    }
+
+    // 作り置きの絵（<名前>_NN）があれば、その中から建物ごとに決まった 1 枚を幅に合わせる。無ければ <名前> の 1 枚
+    private (IsoArt Art, float Scale) VariantOf(string name, float metres, int id)
+    {
         if (!_variants.TryGetValue(name, out var names))
         {
             // 承認されなかった番号は抜けるので、続き番号とは限らない

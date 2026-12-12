@@ -1,0 +1,9 @@
+id: ruin_01
+file: game/assets/iso/ruin_01.png
+style: painted_town
+footprint: [2, 2]
+height: 1.0
+fit: footprint
+prompt: "the burnt remains of a small round hut, a ring of low charred mud wall and collapsed blackened roof poles, no roof"
+negative: "intact roof, smoke, fire, people, ground plate, dirt base, stone base platform, soil block, square tile under the building"
+note: 廃墟の描き分け（2026-12-12）。廃墟の絵が 1 枚だけで、滅びた村で同じ絵が並ぶので増やす。高さは仮。

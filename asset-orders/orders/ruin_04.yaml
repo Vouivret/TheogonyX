@@ -1,0 +1,9 @@
+id: ruin_04
+file: game/assets/iso/ruin_04.png
+style: painted_town
+footprint: [2, 2]
+height: 1.0
+fit: footprint
+prompt: "an old overgrown stone ruin, low broken grey stone walls covered with moss and creeping green vines, small bushes growing inside, no roof"
+negative: "intact roof, smoke, fire, people, ground plate, dirt base, stone base platform, soil block, square tile under the building"
+note: 廃墟の描き分け（2026-12-12）。廃墟の絵が 1 枚だけで、滅びた村で同じ絵が並ぶので増やす。高さは仮。

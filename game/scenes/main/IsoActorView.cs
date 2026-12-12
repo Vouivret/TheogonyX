@@ -74,7 +74,8 @@ public sealed class IsoActorView : IMapAnchor
     private readonly Dictionary<ulong, Proxy> _proxies = [];
     private readonly List<Proxy> _roots = [];
     private readonly IsoArt _hut = IsoArt.Load("hut");
-    private readonly IsoArt _ruin = IsoArt.Load("ruin");
+    // 廃墟の絵（ruin と、納品済みの描き分け ruin_NN）。村の印の家ごとに、地域と並びの番号から選ぶ
+    private readonly IsoArt[] _ruins = [IsoArt.Load("ruin"), .. Enumerable.Range(1, 9).Select(number => $"ruin_{number:00}").Where(IsoArt.Exists).Select(IsoArt.Load)];
 
     // 地域の村の印（地域の番号から）。家 1 軒ずつの絵と影と、足元の地図の座標
     private readonly Dictionary<int, (VillageMark Mark, List<(Sprite2D House, Sprite2D Shadow, IsoArt Art, Vector2 Offset)> Houses)> _villages = [];
@@ -227,10 +228,10 @@ public sealed class IsoActorView : IMapAnchor
         }
         foreach (var mark in wanted.Values.Where(mark => !_villages.ContainsKey(mark.Region)))
         {
-            var art = mark.Ruined ? _ruin : _hut;
             var houses = new List<(Sprite2D, Sprite2D, IsoArt, Vector2)>();
             foreach (var offset in MarkLayouts[Math.Clamp(mark.Houses, 1, MarkLayouts.Length) - 1])
             {
+                var art = mark.Ruined ? _ruins[(mark.Region + houses.Count) % _ruins.Length] : _hut;
                 var house = new Sprite2D
                 {
                     Name = $"VillageMark{mark.Region}",
