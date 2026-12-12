@@ -1,0 +1,11 @@
+id: rock_03
+file: game/assets/iso/rock_03.png
+style: painted
+footprint: [1, 1]
+height: 0.9
+fit: height
+stand: center
+whole_reference: game/assets/iso_demo/human/h_tree.png
+prompt: "a single tall angular grey rock with sharp edges and cracks, nothing else in the image"
+negative: "ground tile, diorama, base platform, houses, people, village, huts, tree, multiple rocks"
+note: 自然の物の描き分け（2026-12-12）。地図で同じ絵が繰り返して見えるので、種類ごとに絵を増やす。高さは仮。

@@ -1,0 +1,11 @@
+id: conifer_03
+file: game/assets/iso/conifer_03.png
+style: painted
+footprint: [1, 1]
+height: 3.2
+fit: height
+stand: center
+whole_reference: game/assets/iso_demo/human/h_tree.png
+prompt: "a single isolated wide fir tree standing alone, broad triangular drooping dark green branches reaching low, short brown trunk, nothing else in the image"
+negative: "ground tile, diorama, base platform, houses, people, multiple trees, broadleaf"
+note: 自然の物の描き分け（2026-12-12）。地図で同じ絵が繰り返して見えるので、種類ごとに絵を増やす。高さは仮。

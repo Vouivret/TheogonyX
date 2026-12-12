@@ -1,0 +1,44 @@
+{
+  "id": "conifer_03",
+  "file": "game/assets/iso/conifer_03.png",
+  "size": [
+    442,
+    651
+  ],
+  "anchor": [
+    221,
+    563
+  ],
+  "footprint": [
+    1,
+    1
+  ],
+  "height": 3.2,
+  "tile": [
+    352,
+    176
+  ],
+  "heightUnit": 176,
+  "source": {
+    "tool": "ai-game-asset-orchestrator",
+    "model": "qwen-image-edit-2511",
+    "weights": [
+      "qwen_image_edit_2511_fp8mixed.safetensors",
+      "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "qwen_image_vae.safetensors"
+    ],
+    "backgroundRemoval": "birefnet.safetensors",
+    "prompt": "Picture 1: a drawing used as an art style reference. Copy its painting technique, linework, color palette and level of detail. Draw a new picture whose only subject is: Hand-painted detailed game object for a 2D isometric strategy game, smooth painterly shading, thin dark outline, soft even overhead light, primitive stone age settlement, earthy colors of straw, clay, brown wood and muted green, a single isolated wide fir tree standing alone, broad triangular drooping dark green branches reaching low, short brown trunk, nothing else in the image. Show only this one object, whole and centered, with wide empty margins on every side. Soft even light from directly above. No cast shadow, no shadow on the ground, no dark ellipse under it, no ground, no grass, no base, no text. Plain solid flat magenta (#FF00FF) background.",
+    "negative": "pixel art, photo, 3d render, cast shadow, ground shadow, dark ellipse under object, strong directional light, ground, grass base, text, frame, ground tile, diorama, base platform, houses, people, multiple trees, broadleaf, cast shadow, drop shadow, ground shadow, contact shadow, shadow under object, ground, grass, terrain, base, pedestal, border, frame, text, watermark, multiple objects, cropped, cut off",
+    "seed": 2854694335,
+    "references": [
+      "game/assets/iso_demo/human/h_tree.png"
+    ],
+    "wholeReference": true,
+    "base": null,
+    "candidateId": "20261212-102956-cc0c-2854694335",
+    "generatedAt": "2026-12-12T10:37:53",
+    "approvedAt": "2026-12-12T11:19:34",
+    "deliveredAt": "2026-12-12T11:19:35"
+  }
+}

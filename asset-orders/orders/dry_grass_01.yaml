@@ -1,0 +1,11 @@
+id: dry_grass_01
+file: game/assets/iso/dry_grass_01.png
+style: painted
+footprint: [1, 1]
+height: 0.4
+fit: height
+stand: center
+whole_reference: game/assets/iso_demo/human/h_dry_grass.png
+prompt: "a single sparse tuft of thin dry brown grass blades leaning to one side, nothing else in the image"
+negative: "ground tile, soil base, flowers, green grass, trees, diorama, village, houses, huts, tree"
+note: 自然の物の描き分け（2026-12-12）。地図で同じ絵が繰り返して見えるので、種類ごとに絵を増やす。高さは仮。

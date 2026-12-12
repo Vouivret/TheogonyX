@@ -43,7 +43,7 @@ public sealed class VillageGround
     private static readonly Color Snow = Color.Color8(232, 236, 240);
 
     private readonly VillageTerrain _terrain;
-    private readonly IReadOnlyDictionary<IsoProp, IsoArt> _hand;
+    private readonly IReadOnlyDictionary<IsoProp, IReadOnlyList<IsoArt>> _hand;
     private readonly Texture2D _atlas;
     private readonly ShaderMaterial _ground;
     private readonly ShaderMaterial _plant;
@@ -64,7 +64,7 @@ public sealed class VillageGround
     private readonly List<(Sprite2D Sprite, Sprite2D Shadow, float Metres)> _near = [];
     private List<(double X, double Y)> _pads = [];
 
-    public VillageGround(VillageTerrain terrain, IReadOnlyDictionary<IsoProp, IsoArt> hand, Texture2D atlas, Color fog)
+    public VillageGround(VillageTerrain terrain, IReadOnlyDictionary<IsoProp, IReadOnlyList<IsoArt>> hand, Texture2D atlas, Color fog)
     {
         _terrain = terrain;
         _hand = hand;
@@ -394,12 +394,15 @@ public sealed class VillageGround
             VillagePlantKind.IceShard => IsoProp.IceShard,
             _ => IsoProp.DryGrass,
         };
-        if (!_hand.TryGetValue(prop, out var art))
+        if (!_hand.TryGetValue(prop, out var arts))
         {
             var variant = (int)(Math.Abs(plant.X * 7) % 2);
             return (IsoPropArt.RegionOf(prop, variant), IsoPropArt.Foot, 30f);
         }
-        return (IsoPropArt.HandRegion(_hand, prop), art.Anchor, art.Anchor.Y - art.Used.Position.Y);
+        // 描き分けの絵は、場所から決まった 1 枚を選ぶ（いつ描いても同じ絵）
+        var picked = (int)(Math.Abs((plant.X * 12.9898f) + (plant.Y * 78.233f)) * 7f) % arts.Count;
+        var art = arts[picked];
+        return (IsoPropArt.HandRegion(_hand, prop, picked), art.Anchor, art.Anchor.Y - art.Used.Position.Y);
     }
 
     private (ArrayMesh? Art, ArrayMesh? Shadow) PlantMeshes(List<VillagePlant> plants)

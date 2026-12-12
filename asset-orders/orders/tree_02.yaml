@@ -1,0 +1,10 @@
+id: tree_02
+file: game/assets/iso/tree_02.png
+style: painted
+footprint: [1, 1]
+height: 2.8
+fit: height
+stand: center
+prompt: "a single isolated slender broadleaf tree standing alone, rounded bright green crown made of small leaf clumps on a thin slightly curved brown trunk, nothing else in the image"
+negative: "dirt patch, soil circle, paved stone base, stone tiles, ground tile, diorama, base platform, soil block, houses, huts, fence, buildings, people, multiple trees, blocky voxel leaves"
+note: 自然の物の描き分け（2026-12-12）。地図で同じ絵が繰り返して見えるので、種類ごとに絵を増やす。高さは仮。 1 回目は台座や木が描かれたので、作り直す。

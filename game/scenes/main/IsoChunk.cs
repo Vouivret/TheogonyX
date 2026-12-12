@@ -7,7 +7,7 @@ using TheogonyX.Data;
 namespace TheogonyX.Scenes.Main;
 
 /// <summary>まとまりを描くときに使う、全体で 1 つのシェーダーの素材と絵。</summary>
-public sealed record IsoMaterials(ShaderMaterial Ground, ShaderMaterial Prop, ShaderMaterial Shadow, Texture2D Atlas, IReadOnlyDictionary<IsoProp, IsoArt> Hand);
+public sealed record IsoMaterials(ShaderMaterial Ground, ShaderMaterial Prop, ShaderMaterial Shadow, Texture2D Atlas, IReadOnlyDictionary<IsoProp, IReadOnlyList<IsoArt>> Hand);
 
 /// <summary>
 /// 斜め見下ろしの地図の、地域 1 つ分（12 × 12 マス）のまとまり。斜めの列（列 + 行）ごとの帯に分けて、地面・影・物を持つ。
@@ -234,11 +234,14 @@ public sealed class IsoChunk
                     {
                         bands[band] = list = [];
                     }
-                    var art = materials.Hand.GetValueOrDefault(prop);
-                    var region = art is not null ? IsoPropArt.HandRegion(materials.Hand, prop) : IsoPropArt.RegionOf(prop, (int)(Draw(5) * 60));
+                    // 描き分けの絵があれば、場所ごとに 1 枚を選ぶ
+                    var arts = materials.Hand.GetValueOrDefault(prop);
+                    var variant = arts is null ? 0 : Math.Min((int)(Draw(5) * arts.Count), arts.Count - 1);
+                    var art = arts?[variant];
+                    var region = art is not null ? IsoPropArt.HandRegion(materials.Hand, prop, variant) : IsoPropArt.RegionOf(prop, (int)(Draw(5) * 60));
                     var foot = art?.Anchor ?? IsoPropArt.Foot;
                     var perPixel = (art?.MapPerPixel ?? scale) * (0.9f + (Draw(6) * 0.25f));
-                    // 針葉樹・岩・切り株・氷の塊は絵が 1 枚ずつなので、半分を左右反転して変化を付ける
+                    // 広葉樹のほかは、半分を左右反転して変化を付ける
                     var flipped = art is not null && prop != IsoProp.Broadleaf && Draw(7) < 0.5f;
                     list.Add(new PropItem(depth, Screen(x, y, height), new Vector2(x, y), region, foot, perPixel, flipped));
                 }

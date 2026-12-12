@@ -47,22 +47,34 @@ public static class IsoPropArt
     // コードの絵と手描きふうの絵の間と、手描きふうの絵どうしの間の余白（px。縮小の絵で色がにじまないように）
     private const int ArtGap = 32;
 
-    public static IReadOnlyDictionary<IsoProp, IsoArt> LoadHandArt() => HandKinds.ToDictionary(kind => kind.Prop, kind => IsoArt.Load(kind.Name));
+    // 1 種類あたりの描き分けの絵の数の上限（<名前>_01 から）
+    private const int MaxVariants = 9;
 
-    /// <summary>まとめた絵の中の、手描きふうの絵の範囲（px）。コードの絵の右に、横一列に並べる。</summary>
-    public static Rect2 HandRegion(IReadOnlyDictionary<IsoProp, IsoArt> hand, IsoProp prop)
+    /// <summary>種類ごとの手描きふうの絵。最初が <c>&lt;名前&gt;</c>、続けて納品済みの <c>&lt;名前&gt;_01</c> から。</summary>
+    public static IReadOnlyDictionary<IsoProp, IReadOnlyList<IsoArt>> LoadHandArt() => HandKinds.ToDictionary(
+        kind => kind.Prop,
+        kind => (IReadOnlyList<IsoArt>)[
+            IsoArt.Load(kind.Name),
+            .. Enumerable.Range(1, MaxVariants).Select(number => $"{kind.Name}_{number:00}").Where(IsoArt.Exists).Select(IsoArt.Load)]);
+
+    /// <summary>まとめた絵の中の、手描きふうの絵 1 枚の範囲（px）。コードの絵の右に、横一列に並べる。</summary>
+    /// <exception cref="ArgumentOutOfRangeException">その種類に <paramref name="variant"/> 番の絵が無い。</exception>
+    public static Rect2 HandRegion(IReadOnlyDictionary<IsoProp, IReadOnlyList<IsoArt>> hand, IsoProp prop, int variant)
     {
         var x = CellWidth * AtlasColumns;
         foreach (var (kind, _) in HandKinds)
         {
-            x += ArtGap;
-            if (kind == prop)
+            for (var i = 0; i < hand[kind].Count; i++)
             {
-                break;
+                x += ArtGap;
+                if (kind == prop && i == variant)
+                {
+                    return new Rect2(new Vector2(x, 0), hand[kind][i].Texture.GetSize());
+                }
+                x += hand[kind][i].Texture.GetWidth();
             }
-            x += hand[kind].Texture.GetWidth();
         }
-        return new Rect2(new Vector2(x, 0), hand[prop].Texture.GetSize());
+        throw new ArgumentOutOfRangeException(nameof(variant), $"{prop} の {variant} 番の絵が無い");
     }
 
     /// <summary>コードで描いた絵（広葉樹）の番号の、まとめた絵の中の範囲（px）。</summary>
@@ -81,9 +93,11 @@ public static class IsoPropArt
         return new Rect2(index % AtlasColumns * CellWidth, index / AtlasColumns * CellHeight, CellWidth, CellHeight);
     }
 
-    public static Texture2D CreateAtlas(IReadOnlyDictionary<IsoProp, IsoArt> hand)
+    public static Texture2D CreateAtlas(IReadOnlyDictionary<IsoProp, IReadOnlyList<IsoArt>> hand)
     {
-        var regions = HandKinds.Select(kind => (Art: hand[kind.Prop], Region: HandRegion(hand, kind.Prop))).ToList();
+        var regions = HandKinds
+            .SelectMany(kind => hand[kind.Prop].Select((art, variant) => (Art: art, Region: HandRegion(hand, kind.Prop, variant))))
+            .ToList();
         var width = (int)regions[^1].Region.End.X;
         var height = Math.Max(CellHeight * AtlasRows, (int)regions.Max(item => item.Region.End.Y));
         var atlas = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);

@@ -46,7 +46,7 @@ public sealed class VillageView : IMapAnchor
     private readonly int _seed;
     private readonly ResidentView _residents;
     private readonly CarvingView _carvings;
-    private readonly IReadOnlyDictionary<IsoProp, IsoArt> _hand;
+    private readonly IReadOnlyDictionary<IsoProp, IReadOnlyList<IsoArt>> _hand;
     private readonly Texture2D _atlas;
     private readonly SubViewport _viewport;
     private readonly TextureRect _screen;
