@@ -38,6 +38,7 @@ public sealed class IsoActorView : IMapAnchor
 
     // 毎フレーム比べるので、StringName を作り直さないよう 1 度だけ作る
     private static readonly StringName ShadowName = "Shadow";
+    private const string GraveName = "Grave";
     private static readonly StringName ResidentsName = "Residents";
 
     private static readonly string[] HiddenNames = ["Building", "Ruin", "Scaffold", "ConstructionLog", "Resident", "NeedIcons", "Prophet", "GodProphet"];
@@ -73,9 +74,12 @@ public sealed class IsoActorView : IMapAnchor
     private readonly Node2D _root;
     private readonly Dictionary<ulong, Proxy> _proxies = [];
     private readonly List<Proxy> _roots = [];
-    private readonly IsoArt _hut = IsoArt.Load("hut");
+    // 村の印の家の絵（hut と、納品済みの描き分け hut_NN）。家ごとに、地域と並びの番号から選ぶ
+    private readonly IsoArt[] _huts = Variants("hut");
+    // 墓の手描きふうの絵。今の地図の墓のドット絵と同じ高さで置く
+    private readonly IsoArt _grave = IsoArt.Load("grave");
     // 廃墟の絵（ruin と、納品済みの描き分け ruin_NN）。村の印の家ごとに、地域と並びの番号から選ぶ
-    private readonly IsoArt[] _ruins = [IsoArt.Load("ruin"), .. Enumerable.Range(1, 9).Select(number => $"ruin_{number:00}").Where(IsoArt.Exists).Select(IsoArt.Load)];
+    private readonly IsoArt[] _ruins = Variants("ruin");
 
     // 地域の村の印（地域の番号から）。家 1 軒ずつの絵と影と、足元の地図の座標
     private readonly Dictionary<int, (VillageMark Mark, List<(Sprite2D House, Sprite2D Shadow, IsoArt Art, Vector2 Offset)> Houses)> _villages = [];
@@ -231,7 +235,8 @@ public sealed class IsoActorView : IMapAnchor
             var houses = new List<(Sprite2D, Sprite2D, IsoArt, Vector2)>();
             foreach (var offset in MarkLayouts[Math.Clamp(mark.Houses, 1, MarkLayouts.Length) - 1])
             {
-                var art = mark.Ruined ? _ruins[(mark.Region + houses.Count) % _ruins.Length] : _hut;
+                var arts = mark.Ruined ? _ruins : _huts;
+                var art = arts[(mark.Region + houses.Count) % arts.Length];
                 var house = new Sprite2D
                 {
                     Name = $"VillageMark{mark.Region}",
@@ -453,7 +458,7 @@ public sealed class IsoActorView : IMapAnchor
         }
     }
 
-    private static Proxy Create(Node source, Proxy? parent)
+    private Proxy Create(Node source, Proxy? parent)
     {
         Node2D node = source switch
         {
@@ -468,6 +473,7 @@ public sealed class IsoActorView : IMapAnchor
             Casts = parent is null && source is Sprite2D && !name.Contains("Flame", StringComparison.Ordinal),
             IsFlame = parent is null && name == "CampfireFlame",
             IsMark = parent is null && name.StartsWith("Mark", StringComparison.Ordinal),
+            Art = parent is null && source is Sprite2D && name.StartsWith(GraveName, StringComparison.Ordinal) ? _grave : null,
         };
         if (proxy.Casts)
         {
@@ -597,9 +603,21 @@ public sealed class IsoActorView : IMapAnchor
                 proxy.FrameSize = size;
                 var topLeft = source.Centered ? source.Offset - (size / 2f) : source.Offset;
                 proxy.FootLocal = topLeft + new Vector2(size.X / 2f, size.Y);
+                if (proxy.Art is { } art)
+                {
+                    // 手描きふうの絵に差し替える。足元をドット絵の足元に合わせ、ドット絵と同じ高さに縮める
+                    proxy.ArtFactor = size.Y / art.Used.Size.Y;
+                    copy.Texture = art.Texture;
+                    copy.Hframes = 1;
+                    copy.Vframes = 1;
+                    copy.Offset = -art.Anchor + (proxy.FootLocal / proxy.ArtFactor);
+                    copy.Centered = false;
+                    copy.RegionEnabled = false;
+                    copy.TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps;
+                }
             }
         }
-        if (copy.Frame != source.Frame)
+        if (proxy.Art is null && copy.Frame != source.Frame)
         {
             copy.Frame = source.Frame;
         }
@@ -668,7 +686,7 @@ public sealed class IsoActorView : IMapAnchor
             proxy.Depth = column + proxy.BaseTile.Y;
             var view = new Vector2((column - proxy.BaseTile.Y) * IsoTerrain.HalfWidth, ((column + proxy.BaseTile.Y - 1f) * IsoTerrain.HalfHeight) - proxy.Height);
             proxy.ViewFoot = view;
-            Set(node, view - (proxy.FootLocal * scale * ArtScale).Rotated(rotation), rotation, scale * ArtScale);
+            Set(node, view - (proxy.FootLocal * scale * ArtScale).Rotated(rotation), rotation, scale * ArtScale * proxy.ArtFactor);
             var band = (int)MathF.Ceiling(proxy.Depth - ((IsoTerrain.Sub + 1f) / IsoTerrain.Sub));
             proxy.Band = band;
             node.ZAsRelative = false;
@@ -756,17 +774,21 @@ public sealed class IsoActorView : IMapAnchor
         if (shadow.Texture != copy.Texture)
         {
             shadow.Texture = copy.Texture;
-            shadow.Material = null;
+            shadow.Material = proxy.Art is { } art ? ArtShadowMaterial(art) : null;
             shadow.Hframes = copy.Hframes;
             shadow.Offset = copy.Offset;
             shadow.Centered = copy.Centered;
         }
         shadow.Frame = copy.Frame;
         shadow.FlipH = copy.FlipH;
-        var k = sun.ShadowVector(proxy.Tile.Y) * scale.Y * ArtScale;
-        shadow.Transform = new Transform2D(new Vector2(scale.X * ArtScale, 0f), -k, copy.Position);
+        var k = sun.ShadowVector(proxy.Tile.Y) * scale.Y * ArtScale * proxy.ArtFactor;
+        shadow.Transform = new Transform2D(new Vector2(scale.X * ArtScale * proxy.ArtFactor, 0f), -k, copy.Position);
         shadow.ZIndex = ShadowZ(proxy);
     }
+
+    // <名前> の絵と、納品済みの描き分け <名前>_NN の絵（承認されなかった番号は抜ける）
+    private static IsoArt[] Variants(string name) =>
+        [IsoArt.Load(name), .. Enumerable.Range(1, 99).Select(number => $"{name}_{number:00}").Where(IsoArt.Exists).Select(IsoArt.Load)];
 
     // 手描きふうの絵（村の印）の影の、自分の絵と重なる所を抜くマテリアル
     private ShaderMaterial ArtShadowMaterial(IsoArt art)
@@ -884,6 +906,12 @@ public sealed class IsoActorView : IMapAnchor
 
         /// <summary>読みの跡の印か（足元の置き方が違う）。</summary>
         public bool IsMark { get; init; }
+
+        /// <summary>ドット絵の代わりに置く手描きふうの絵（墓）。無ければドット絵をそのまま写す。</summary>
+        public IsoArt? Art { get; init; }
+
+        /// <summary>手描きふうの絵の 1 px を、ドット絵の何 px にするか。ドット絵をそのまま写すなら 1。</summary>
+        public float ArtFactor { get; set; } = 1f;
 
         public Vector2 Tile { get; set; }
 
